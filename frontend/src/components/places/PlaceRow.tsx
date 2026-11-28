@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useBrandData } from '../../brands/useBrandData';
 import { useLanguage } from '../../i18n/useLanguage';
 import { useMapStore } from '../../store/useMapStore';
 import { usePlaceStore } from '../../store/usePlaceStore';
@@ -74,7 +75,8 @@ const PlaceThumbBox: React.FC<{ place: Place }> = ({ place }) => {
       alive = false;
     };
   }, [curated]);
-  const thumb = placeThumb(place, curated);
+  const brands = useBrandData(Boolean(place.brand_key));
+  const thumb = placeThumb(place, curated, brands);
   const mapThumb = useMapThumb(thumb.map, ROW_THUMB_SIZE);
   const src = thumb.src ?? mapThumb.src;
   const meta = CATEGORY_METADATA[thumb.category] ?? CATEGORY_METADATA.OTHER;
@@ -84,7 +86,7 @@ const PlaceThumbBox: React.FC<{ place: Place }> = ({ place }) => {
       ref={mapThumb.ref}
       aria-hidden="true"
       data-testid="place-thumb"
-      data-thumb={thumb.src ? 'photo' : mapThumb.src ? 'map' : 'icon'}
+      data-thumb={thumb.src ? (thumb.brand ? 'brand' : 'photo') : mapThumb.src ? 'map' : 'icon'}
       className={`shrink-0 inline-flex items-center justify-center overflow-hidden rounded-field w-[72px] h-[72px] md:w-[84px] md:h-[84px] ${meta.bg} ${meta.text}`}
     >
       {src ? (

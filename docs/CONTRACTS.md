@@ -206,6 +206,7 @@ CREATE TABLE places (
     external_id VARCHAR(100) NULL,
     google_place_id VARCHAR(300) NULL,
     cuisine VARCHAR(100) NULL,
+    brand_key VARCHAR(120) NULL, -- CR-20 (migration 007)
     opening_hours_raw VARCHAR(255) NULL,
     coords_source VARCHAR(20) NULL,
     coords_fetched_at TIMESTAMP WITH TIME ZONE NULL,
@@ -485,6 +486,7 @@ Khi có lỗi (status $\ge 400$):
   "close_minute": 1380
 }
 ```
+- **Trường tuỳ chọn khác** (CR-02, CR-20): `source`, `external_id`, `google_place_id`, `cuisine`, `brand_key`, `opening_hours_raw`, `coords_source`. `brand_key` (CR-20) chỉ để frontend chọn ảnh đại diện thương hiệu; `PATCH` không đổi nó.
 - **Response 201 Created**:
 *(Lưu ý: Hệ thống chạy `PlaceCategoryDetector` tự động chuyển `category` từ `OTHER` thành `DRINK` do phát hiện từ khoá "Cà Phê")*
 ```json
@@ -1441,6 +1443,7 @@ export interface Place {
   external_id?: string | null; // CR-02
   google_place_id?: string | null; // CR-02
   cuisine?: string | null; // CR-02
+  brand_key?: string | null; // CR-20
   opening_hours_raw?: string | null; // CR-02
   coords_source?: string | null; // CR-02
   coords_fetched_at?: string | null; // CR-02
@@ -1663,6 +1666,7 @@ export interface CreatePlaceRequest {
   external_id?: string; // CR-02
   google_place_id?: string; // CR-02
   cuisine?: string; // CR-02
+  brand_key?: string; // CR-20: ^[a-z0-9]+(-[a-z0-9]+)*$, ≤120 ký tự; lấy từ Poi.brand_key
   opening_hours_raw?: string; // CR-02
   coords_source?: string; // CR-02
 }

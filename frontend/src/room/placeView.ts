@@ -1,6 +1,7 @@
 // Logic thuần cho thẻ quán ngang (PlaceRow), thanh "x/y đã chọn" và khối hoà phiếu (DESIGN gđ5 §5, §8).
 // Không đụng store/React để test được bằng dữ liệu giả.
 import type { DeciderHint, Member, Place, PlaceCategory, PriorityLabel, Room } from '../types';
+import { brandPhoto, brandsLoaded, type BrandData, type BrandPhoto } from '../brands/brands';
 import { curatedLoaded, curatedPhotos, findCurated, type CuratedData, type CuratedEntry } from './curated';
 
 /** Quán ACCEPTED/REJECTED không còn trong cuộc đua phiếu. */
@@ -146,6 +147,8 @@ export interface PlaceThumb {
   category: PlaceCategory;
   /** Tầng đáy (T-117): toạ độ để vẽ bản đồ thu nhỏ khi chưa có ảnh thật; null khi có ảnh hoặc thiếu toạ độ. */
   map: { lat: number; lng: number; category: PlaceCategory } | null;
+  /** T-118: `src` là ảnh đại diện thương hiệu (không phải ảnh đúng quán) → thẻ nhỏ không cần ghi công, chi tiết thì có. */
+  brand?: BrandPhoto;
 }
 
 /** Toạ độ cho bản đồ thu nhỏ: chỉ khi chưa có ảnh thật và có đủ lat/lng (0,0 coi như thiếu). */
@@ -161,18 +164,26 @@ export function mapThumbTarget(
 }
 
 /**
- * Ảnh thu nhỏ từ bộ tuyển chọn (T-71 nối, dữ liệu T-70) khi `loadCurated()` đã xong và quán khớp + có ảnh;
- * còn lại là bản đồ thu nhỏ (`map`, T-117) nếu có toạ độ, rồi minh hoạ danh mục. Chưa nạp xong thì cũng thế
- * (thẻ vẽ lại khi có dữ liệu).
+ * Ảnh thu nhỏ theo thứ tự tầng (PLAN gđ10 §4.1): ảnh tuyển chọn (T-71 nối, dữ liệu T-70) khi `loadCurated()` đã xong và
+ * quán khớp + có ảnh → ảnh đại diện thương hiệu (T-118, quán có `brand_key` và thương hiệu có ảnh hợp lệ) → bản đồ thu nhỏ
+ * (`map`, T-117) nếu có toạ độ → minh hoạ danh mục. Chưa nạp xong thì rơi xuống tầng dưới (thẻ vẽ lại khi có dữ liệu).
  */
 export function placeThumb(
-  place: Pick<Place, 'category'> & Partial<Pick<Place, 'name' | 'external_id' | 'latitude' | 'longitude'>>,
+  place: Pick<Place, 'category'> & Partial<Pick<Place, 'name' | 'external_id' | 'latitude' | 'longitude' | 'brand_key'>>,
   data: CuratedData | null = curatedLoaded(),
+  brands: BrandData | null = brandsLoaded(),
 ): PlaceThumb {
   const entry = data ? findCurated({ ...place, name: place.name ?? '' }, data) : null;
   const first = entry ? curatedPhotos(entry, data)[0] : undefined;
-  const src = first?.thumb ?? null;
-  return { src, category: place.category, map: mapThumbTarget(src, place.category, place.latitude, place.longitude) };
+  const brand = first ? null : brandPhoto(place.brand_key, brands);
+  const src = first?.thumb ?? brand?.thumb ?? null;
+  const out: PlaceThumb = {
+    src,
+    category: place.category,
+    map: mapThumbTarget(src, place.category, place.latitude, place.longitude),
+  };
+  if (brand) out.brand = brand;
+  return out;
 }
 
 // ── Người đã chọn ───────────────────────────────────────────────────────────────────────────────

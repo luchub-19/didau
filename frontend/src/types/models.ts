@@ -97,6 +97,8 @@ export interface Place {
   external_id?: string | null;
   google_place_id?: string | null;
   cuisine?: string | null;
+  /** CR-20: khoá thương hiệu (cùng `Poi.brand_key`) để chọn ảnh đại diện thương hiệu; null/thiếu với quán cũ. */
+  brand_key?: string | null;
   opening_hours_raw?: string | null;
   coords_source?: string | null;
   coords_fetched_at?: string | null;

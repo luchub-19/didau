@@ -580,6 +580,7 @@ async def test_create_place_persists_cr02_fields(client: AsyncClient) -> None:
             "source": "OSM",
             "external_id": "osm:node/1",
             "cuisine": "vietnamese",
+            "brand_key": "phuc-long",
             "opening_hours_raw": "Mo-Su 08:00-22:00",
             "coords_source": "OSM",
         },
@@ -591,6 +592,7 @@ async def test_create_place_persists_cr02_fields(client: AsyncClient) -> None:
     assert body["source"] == "OSM"
     assert body["external_id"] == "osm:node/1"
     assert body["cuisine"] == "vietnamese"
+    assert body["brand_key"] == "phuc-long"
     assert body["opening_hours_raw"] == "Mo-Su 08:00-22:00"
     assert body["coords_source"] == "OSM"
 

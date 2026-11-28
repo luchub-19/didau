@@ -37,6 +37,8 @@ import { InternalReviews, reviewKeyFor } from '../reviews';
 import { GooglePlaceCard } from '../map/GooglePlaceCard';
 import { MapEmbed } from '../map/MapEmbed';
 import { flyToPlace } from '../map/flyToPlace';
+import { brandPhoto } from '../../brands/brands';
+import { useBrandData } from '../../brands/useBrandData';
 import { PhotoGallery, type GalleryPhoto } from './PhotoGallery';
 
 export interface PlaceDetailProps {
@@ -132,16 +134,28 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
     () => findCurated({ name, external_id: externalId, latitude: lat, longitude: lng }, curatedData),
     [name, externalId, lat, lng, curatedData],
   );
-  const photos = useMemo<GalleryPhoto[]>(
-    () =>
-      curated
-        ? curatedPhotos(curated, curatedData).map((p) => ({
-            src: p.src,
-            alt: t('place.detail.photoAlt', { name, kind: t(`place.detail.photoKind.${p.kind}`) }),
-          }))
-        : [],
-    [curated, curatedData, name, t],
-  );
+  // Tầng 3 (T-118): không có ảnh tuyển chọn mà quán thuộc thương hiệu có ảnh hợp lệ → một ảnh thương hiệu kèm ghi công
+  const brandKey = existing?.brand_key || poi?.brand_key || null;
+  const brandData = useBrandData(Boolean(brandKey));
+  const photos = useMemo<GalleryPhoto[]>(() => {
+    const own = curated
+      ? curatedPhotos(curated, curatedData).map((p) => ({
+          src: p.src,
+          alt: t('place.detail.photoAlt', { name, kind: t(`place.detail.photoKind.${p.kind}`) }),
+        }))
+      : [];
+    if (own.length > 0) return own;
+    const brand = brandPhoto(brandKey, brandData);
+    return brand
+      ? [
+          {
+            src: brand.src,
+            alt: t('place.detail.brandPhotoAlt', { brand: brand.name }),
+            brand: { name: brand.name, author: brand.author, license: brand.license, href: brand.href },
+          },
+        ]
+      : [];
+  }, [curated, curatedData, brandKey, brandData, name, t]);
 
   // Tầng 2 → 3: UI Kit thử trước, hỏng/quá 4 s thì iframe Embed
   const hasKey = Boolean(GOOGLE_MAPS_BROWSER_KEY);
@@ -149,7 +163,7 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
   useEffect(() => setUiKit('pending'), [identity]);
   const tiers = detailTiers({
     curated,
-    curatedPhotoCount: photos.length,
+    curatedPhotoCount: photos.filter((p) => !p.brand).length, // ảnh thương hiệu không phải ảnh tuyển chọn
     hasKey,
     canMatchGoogle: Boolean(googlePlaceId || (externalId && lat != null && lng != null)),
     canEmbed: Boolean(name || (lat != null && lng != null)),

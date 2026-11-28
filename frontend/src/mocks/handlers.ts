@@ -838,6 +838,7 @@ export const handlers = [
       external_id: body.external_id ?? null,
       google_place_id: body.google_place_id ?? null,
       cuisine: body.cuisine ?? null,
+      brand_key: body.brand_key ?? null,
       opening_hours_raw: body.opening_hours_raw ?? null,
       coords_source: body.coords_source ?? null,
       url: body.url ?? null,

@@ -46,6 +46,12 @@ class CreatePlaceRequest(BaseModel):
     )
     google_place_id: str | None = Field(default=None, max_length=300, description="Google Place ID")
     cuisine: str | None = Field(default=None, max_length=100, description="Ẩm thực/chuyên món")
+    brand_key: str | None = Field(
+        default=None,
+        max_length=120,
+        pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$",
+        description="CR-20: khoá thương hiệu (Poi.brand_key), vd. 'phuc-long'",
+    )
     opening_hours_raw: str | None = Field(
         default=None, max_length=255, description="Chuỗi opening_hours gốc từ OSM"
     )
@@ -105,6 +111,7 @@ class PlaceResponse(BaseModel):
     external_id: str | None = None
     google_place_id: str | None = None
     cuisine: str | None = None
+    brand_key: str | None = None
     opening_hours_raw: str | None = None
     coords_source: str | None = None
     coords_fetched_at: datetime | None = None

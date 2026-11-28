@@ -110,6 +110,7 @@ export const usePlaceStore = create<PlaceState>((set, get) => ({
       source: 'OSM',
       external_id: poi.external_id,
       cuisine: poi.cuisine ?? undefined,
+      brand_key: poi.brand_key ?? undefined,
       opening_hours_raw: poi.opening_hours_raw ?? undefined,
       open_minute: poi.open_minute ?? undefined,
       close_minute: poi.close_minute ?? undefined,

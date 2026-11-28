@@ -18,6 +18,7 @@ import { useNearbyPois, type NearbyPois } from '../map/NearbySuggestions';
 import type { PeerMap } from '../../stage/presence/rules';
 import type { GroupCenterResponse, Poi } from '../../types';
 import { COLLECTION_CODES, type CollectionCode } from '../../room/curated';
+import { useBrandData } from '../../brands/useBrandData';
 import { useCuratedData } from '../../room/useCuratedData';
 import {
   collectionItems,
@@ -128,6 +129,7 @@ export const DiscoveryRails: React.FC<DiscoveryRailsProps> = ({
   const { t } = useTranslation();
   const lang = useLanguage().lang;
   const data = useCuratedData();
+  const brands = useBrandData();
   const storePois = useMapStore((s) => s.poisById);
   const storePeers = usePresenceStore((s) => s.peers);
   const storeNearby = useNearbyPois(room);
@@ -175,9 +177,9 @@ export const DiscoveryRails: React.FC<DiscoveryRailsProps> = ({
   const nearbyItems = useMemo(
     () =>
       centerPoint && groupCenter
-        ? groupNearbyItems(groupCenter.nearby_pois, centerPoint, data)
-        : nearby.pois.map((p) => itemFromPoi(p, nearby.origin, data)),
-    [centerPoint, groupCenter, nearby.pois, nearby.origin, data],
+        ? groupNearbyItems(groupCenter.nearby_pois, centerPoint, data, undefined, brands)
+        : nearby.pois.map((p) => itemFromPoi(p, nearby.origin, data, brands)),
+    [centerPoint, groupCenter, nearby.pois, nearby.origin, data, brands],
   );
 
   // Dải 2 — bộ sưu tập (chip chủ đề)
@@ -300,7 +302,7 @@ export const DiscoveryRails: React.FC<DiscoveryRailsProps> = ({
               key={w.place.id}
               name={w.place.name}
               category={w.place.category}
-              thumb={placeThumb(w.place, data).src}
+              thumb={placeThumb(w.place, data, brands).src}
               lat={w.place.latitude}
               lng={w.place.longitude}
               meta={w.place.address || t((CATEGORY_METADATA[w.place.category] ?? CATEGORY_METADATA.OTHER).labelKey)}

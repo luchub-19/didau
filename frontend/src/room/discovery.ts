@@ -13,6 +13,7 @@ import {
   type CuratedData,
   type CuratedEntry,
 } from './curated';
+import { brandPhoto, type BrandData } from '../brands/brands';
 import { hoursFit, haversineMeters } from './placeView';
 
 /** Một thẻ gợi ý: quán chưa (hoặc đã) trong danh sách, đủ dữ liệu để mở trang chi tiết và thêm một chạm. */
@@ -60,8 +61,9 @@ export function groupNearbyItems(
   center: LatLng,
   data: CuratedData | null,
   limit = NEARBY_LIMIT,
+  brands: BrandData | null = null,
 ): DiscoveryItem[] {
-  return pois.slice(0, limit).map((p) => itemFromPoi(p, center, data));
+  return pois.slice(0, limit).map((p) => itemFromPoi(p, center, data, brands));
 }
 
 /** Điểm hẹn của phòng; chưa đặt thì tâm thành phố (kèm cờ để hiện dòng nhắc). */
@@ -119,8 +121,13 @@ export function curatedToPoi(entry: CuratedEntry, loaded?: Poi | null): Poi {
   };
 }
 
-/** Dựng thẻ từ một POI (dải 1). Có mục tuyển chọn khớp thì lấy giá + ảnh. */
-export function itemFromPoi(poi: Poi, origin: LatLng, data: CuratedData | null): DiscoveryItem {
+/** Dựng thẻ từ một POI (dải 1). Có mục tuyển chọn khớp thì lấy giá + ảnh; chưa có ảnh thì ảnh thương hiệu (T-118). */
+export function itemFromPoi(
+  poi: Poi,
+  origin: LatLng,
+  data: CuratedData | null,
+  brands: BrandData | null = null,
+): DiscoveryItem {
   const curated = findCurated({ name: poi.name, external_id: poi.external_id, latitude: poi.lat, longitude: poi.lng }, data);
   const photo = curated ? curatedPhotos(curated, data)[0] : undefined;
   return {
@@ -133,7 +140,7 @@ export function itemFromPoi(poi: Poi, origin: LatLng, data: CuratedData | null):
     curated,
     priceVnd: curated && curated.price_per_person > 0 ? curated.price_per_person : null,
     distanceKm: haversineMeters(origin.lat, origin.lng, poi.lat, poi.lng) / 1000,
-    thumb: photo?.thumb ?? null,
+    thumb: photo?.thumb ?? brandPhoto(poi.brand_key, brands)?.thumb ?? null,
   };
 }
 

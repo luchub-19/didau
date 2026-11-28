@@ -1,0 +1,60 @@
+// Ảnh đại diện thương hiệu (gđ10 T-118, PLAN §4.3): manifest do `scripts/brand_images.py` sinh ra, nạp lười như bộ tuyển chọn.
+// Ảnh nằm ở `public/brands/`; mỗi ảnh có tác giả + license (CC0/PD/CC-BY/CC-BY-SA) và PHẢI hiện ghi công ở trang chi tiết.
+
+export interface BrandEntry {
+  file: string;
+  thumb: string;
+  name: string;
+  qid: string;
+  author: string;
+  license: string;
+  license_url?: string | null;
+  source_url?: string | null;
+}
+
+export interface BrandData {
+  brands: Record<string, BrandEntry>;
+}
+
+export interface BrandPhoto {
+  src: string;
+  thumb: string;
+  name: string;
+  author: string;
+  license: string;
+  /** Trang tệp trên Commons (hoặc URL license nếu thiếu); dùng cho liên kết ghi công. */
+  href: string | null;
+}
+
+let cache: BrandData | null = null;
+let loading: Promise<BrandData> | null = null;
+
+/** Nạp bằng import động → JSON thành chunk riêng, chỉ tải khi có quán mang `brand_key`. */
+export function loadBrands(): Promise<BrandData> {
+  if (cache) return Promise.resolve(cache);
+  loading ??= import('./brands.json').then((m) => {
+    cache = { brands: (m.default as unknown as BrandData).brands ?? {} };
+    return cache;
+  });
+  return loading;
+}
+
+/** Dữ liệu đã nạp, hoặc `null` nếu `loadBrands()` chưa xong. */
+export function brandsLoaded(): BrandData | null {
+  return cache;
+}
+
+/** Ảnh của thương hiệu `brandKey`; `null` nếu thiếu khoá, chưa nạp, hoặc thương hiệu không có ảnh hợp lệ. */
+export function brandPhoto(brandKey: string | null | undefined, data: BrandData | null = cache): BrandPhoto | null {
+  if (!brandKey || !data) return null;
+  const e = Object.prototype.hasOwnProperty.call(data.brands, brandKey) ? data.brands[brandKey] : undefined;
+  if (!e) return null;
+  return {
+    src: `/brands/${e.file}`,
+    thumb: `/brands/${e.thumb}`,
+    name: e.name,
+    author: e.author,
+    license: e.license,
+    href: e.source_url || e.license_url || null,
+  };
+}

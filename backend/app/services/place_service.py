@@ -103,6 +103,7 @@ class PlaceService:
             "external_id": place.external_id,
             "google_place_id": place.google_place_id,
             "cuisine": place.cuisine,
+            "brand_key": getattr(place, "brand_key", None),
             "opening_hours_raw": place.opening_hours_raw,
             "coords_source": place.coords_source,
             "coords_fetched_at": place.coords_fetched_at,
@@ -215,6 +216,7 @@ class PlaceService:
             "external_id": data.get("external_id"),
             "google_place_id": data.get("google_place_id"),
             "cuisine": data.get("cuisine"),
+            "brand_key": data.get("brand_key"),
             "opening_hours_raw": data.get("opening_hours_raw"),
             "coords_source": data.get("coords_source"),
         }

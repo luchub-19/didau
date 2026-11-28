@@ -1,0 +1,28 @@
+{
+  "_": "Ghi đè tay brand_key → Q-id Wikidata (đã kiểm nhãn/mô tả trên Wikidata 2026-11-28). Nhiều brand_key (biến thể tên của Overture) có thể cùng một Q-id: chỉ tải ảnh một lần. `skip` = brand_key không làm ảnh.",
+  "qid": {
+    "the-coffee-house": "Q60775742",
+    "cong-caphe": "Q63864181",
+    "rap-chieu-phim-cgv": "Q135400010",
+    "cgv-cinemas-vietnam": "Q135400010",
+    "pizza-4p-s": "Q126283127",
+    "the-pizza-company-vietnam": "Q2413520",
+    "tous-les-jours": "Q3535609",
+    "domino-s-pizza": "Q839466",
+    "popeyes-louisiana-kitchen": "Q1330910",
+    "sieu-thi-winmart": "Q113236478",
+    "gong-cha-vietnam": "Q5581670",
+    "trung-nguyen-e-coffee": "Q3541154",
+    "trung-nguyen-legend-cafe": "Q3541154",
+    "highlands-coffee-hung-vuong-viet-tri": "Q5759361",
+    "vincom": "Q123378049"
+  },
+  "skip": [
+    "burger-king",
+    "starbucks",
+    "domino-s-pizza",
+    "domino-s",
+    "swensen-s"
+  ],
+  "_skip": "Ảnh P18 là toà nhà văn phòng/món ăn không liên quan tới quán (đã xem contact sheet 2026-11-28): để rơi xuống bản đồ thu nhỏ."
+}

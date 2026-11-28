@@ -118,6 +118,7 @@ export interface CreatePlaceRequest {
   external_id?: string;
   google_place_id?: string;
   cuisine?: string;
+  brand_key?: string;
   opening_hours_raw?: string;
   coords_source?: string;
 }

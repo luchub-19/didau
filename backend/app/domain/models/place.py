@@ -139,6 +139,11 @@ class Place(Base):
         String(100),
         nullable=True,
     )
+    # CR-20: khoá thương hiệu của quán (cùng `Poi.brand_key`) để FE chọn ảnh đại diện thương hiệu
+    brand_key: Mapped[str | None] = mapped_column(
+        String(120),
+        nullable=True,
+    )
     opening_hours_raw: Mapped[str | None] = mapped_column(
         String(255),
         nullable=True,

@@ -1,0 +1,255 @@
+{
+ "version": 1,
+ "brands": {
+  "baskin-robbins": {
+   "file": "baskin-robbins.webp",
+   "thumb": "baskin-robbins.thumb.webp",
+   "name": "Baskin-Robbins",
+   "qid": "Q584601",
+   "author": "Minnaert",
+   "license": "CC BY-SA 3.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:BaskinRobbinsMelrose.jpg"
+  },
+  "dairy-queen": {
+   "file": "dairy-queen.webp",
+   "thumb": "dairy-queen.thumb.webp",
+   "name": "Dairy Queen",
+   "qid": "Q1141226",
+   "author": "Florida Keys--Public Libraries from Key West, Fla., USA",
+   "license": "CC BY 2.0",
+   "license_url": "https://creativecommons.org/licenses/by/2.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Dairy_Queen,_Key_West,_FL.jpg"
+  },
+  "gong-cha": {
+   "file": "gong-cha.webp",
+   "thumb": "gong-cha.thumb.webp",
+   "name": "Gong Cha",
+   "qid": "Q5581670",
+   "author": "Wpcpey",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Gong_Cha_in_QV_Square_2017.jpg"
+  },
+  "gong-cha-vietnam": {
+   "file": "gong-cha.webp",
+   "thumb": "gong-cha.thumb.webp",
+   "name": "Gong Cha Vietnam",
+   "qid": "Q5581670",
+   "author": "Wpcpey",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Gong_Cha_in_QV_Square_2017.jpg"
+  },
+  "haagen-dazs": {
+   "file": "haagen-dazs.webp",
+   "thumb": "haagen-dazs.thumb.webp",
+   "name": "Häagen-Dazs",
+   "qid": "Q1143333",
+   "author": "Gtx5841",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:H%C3%A4agen-Dazs_.jpg"
+  },
+  "highlands-coffee": {
+   "file": "highlands-coffee.webp",
+   "thumb": "highlands-coffee.thumb.webp",
+   "name": "Highlands Coffee",
+   "qid": "Q5759361",
+   "author": "Chainwit.",
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Hu%E1%BA%BF_2024_-_Vincom_Plaza_-_img_03.jpg"
+  },
+  "highlands-coffee-hung-vuong-viet-tri": {
+   "file": "highlands-coffee.webp",
+   "thumb": "highlands-coffee.thumb.webp",
+   "name": "Highlands Coffee Hùng Vương Việt Trì",
+   "qid": "Q5759361",
+   "author": "Chainwit.",
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Hu%E1%BA%BF_2024_-_Vincom_Plaza_-_img_03.jpg"
+  },
+  "ippudo": {
+   "file": "ippudo.webp",
+   "thumb": "ippudo.thumb.webp",
+   "name": "Ippudo",
+   "qid": "Q6065417",
+   "author": "そらみみ",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Daimyo_Main_Store_of_Hakata_Ippudo_20180622.jpg"
+  },
+  "jollibee": {
+   "file": "jollibee.webp",
+   "thumb": "jollibee.thumb.webp",
+   "name": "Jollibee",
+   "qid": "Q37614",
+   "author": "Minghong",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Jollibee,_Central,_Hong_Kong_1.jpg"
+  },
+  "kfc": {
+   "file": "kfc.webp",
+   "thumb": "kfc.thumb.webp",
+   "name": "KFC",
+   "qid": "Q524757",
+   "author": "Harrison Keely",
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:A_modern_KFC_restaurant_in_Murphy,_North_Carolina.jpg"
+  },
+  "lotteria": {
+   "file": "lotteria.webp",
+   "thumb": "lotteria.thumb.webp",
+   "name": "Lotteria",
+   "qid": "Q249525",
+   "author": "Taken by User:Visviva and released into the public domain.",
+   "license": "Public domain",
+   "license_url": null,
+   "source_url": "https://commons.wikimedia.org/wiki/File:Changnyeong_Lotteria.jpg"
+  },
+  "loving-hut": {
+   "file": "loving-hut.webp",
+   "thumb": "loving-hut.thumb.webp",
+   "name": "Loving Hut",
+   "qid": "Q3491655",
+   "author": "Cassiopeia321",
+   "license": "CC BY-SA 3.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Loving_Hut_in_Philadelphia.jpg"
+  },
+  "mcdonald-s": {
+   "file": "mcdonald-s.webp",
+   "thumb": "mcdonald-s.thumb.webp",
+   "name": "McDonald's",
+   "qid": "Q38076",
+   "author": "Dirk Tussing from Chicago IL, United States",
+   "license": "CC BY-SA 2.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/2.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:New-McDonald-HU-lg_(43261171540).jpg"
+  },
+  "mixue-ice-cream-tea": {
+   "file": "mixue-ice-cream-tea.webp",
+   "thumb": "mixue-ice-cream-tea.thumb.webp",
+   "name": "Mixue Ice Cream & Tea",
+   "qid": "Q107406476",
+   "author": "Windmemories",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:20250614_Mixue_Headquarters_01.jpg"
+  },
+  "pepper-lunch": {
+   "file": "pepper-lunch.webp",
+   "thumb": "pepper-lunch.thumb.webp",
+   "name": "Pepper Lunch",
+   "qid": "Q1016072",
+   "author": "MASA",
+   "license": "CC BY-SA 3.0",
+   "license_url": "http://creativecommons.org/licenses/by-sa/3.0/",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Pepper_Lunch.jpg"
+  },
+  "pizza-hut": {
+   "file": "pizza-hut.webp",
+   "thumb": "pizza-hut.thumb.webp",
+   "name": "Pizza Hut",
+   "qid": "Q191615",
+   "author": "Ed!(talk)(Hall of Fame)",
+   "license": "CC BY-SA 3.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Pizza_Hut_Athens_OH_USA.JPG"
+  },
+  "pizza-inn": {
+   "file": "pizza-inn.webp",
+   "thumb": "pizza-inn.thumb.webp",
+   "name": "Pizza Inn",
+   "qid": "Q4118850",
+   "author": "User:Ichabod",
+   "license": "CC BY-SA 3.0",
+   "license_url": "http://creativecommons.org/licenses/by-sa/3.0/",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Pizza_Inn_in_Popular_Bluff,_MO.jpg"
+  },
+  "popeyes": {
+   "file": "popeyes-louisiana-kitchen.webp",
+   "thumb": "popeyes-louisiana-kitchen.thumb.webp",
+   "name": "Popeyes",
+   "qid": "Q1330910",
+   "author": "Phillip Pessar",
+   "license": "CC BY 2.0",
+   "license_url": "https://creativecommons.org/licenses/by/2.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Popeyes_Louisiana_Kitchen_(51195358373).jpg"
+  },
+  "popeyes-louisiana-kitchen": {
+   "file": "popeyes-louisiana-kitchen.webp",
+   "thumb": "popeyes-louisiana-kitchen.thumb.webp",
+   "name": "Popeyes Louisiana Kitchen",
+   "qid": "Q1330910",
+   "author": "Phillip Pessar",
+   "license": "CC BY 2.0",
+   "license_url": "https://creativecommons.org/licenses/by/2.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Popeyes_Louisiana_Kitchen_(51195358373).jpg"
+  },
+  "sieu-thi-winmart": {
+   "file": "winmart.webp",
+   "thumb": "winmart.thumb.webp",
+   "name": "Siêu Thị WinMart",
+   "qid": "Q113236478",
+   "author": "Phan Minh Tuấn",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:VinMart,_Tr%E1%BA%A7n_V%C4%83n_Lai,_H%C3%A0_N%E1%BB%99i_001.JPG"
+  },
+  "the-coffee-bean-tea-leaf": {
+   "file": "the-coffee-bean-tea-leaf.webp",
+   "thumb": "the-coffee-bean-tea-leaf.thumb.webp",
+   "name": "The Coffee Bean & Tea Leaf",
+   "qid": "Q1141384",
+   "author": "Aditya Sengupta",
+   "license": "CC BY-SA 2.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/2.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Wikipedia_Wikimeetup1_Mumbai_The_Coffee_Bean_and_Tea_Leaf.jpg"
+  },
+  "trung-nguyen": {
+   "file": "trung-nguyen.webp",
+   "thumb": "trung-nguyen.thumb.webp",
+   "name": "Trung Nguyên",
+   "qid": "Q3541154",
+   "author": "Dragfyre",
+   "license": "CC BY-SA 3.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Trung_Nguyen_DAD_Airport.JPG"
+  },
+  "trung-nguyen-e-coffee": {
+   "file": "trung-nguyen.webp",
+   "thumb": "trung-nguyen.thumb.webp",
+   "name": "Trung Nguyên E-Coffee",
+   "qid": "Q3541154",
+   "author": "Dragfyre",
+   "license": "CC BY-SA 3.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Trung_Nguyen_DAD_Airport.JPG"
+  },
+  "trung-nguyen-legend-cafe": {
+   "file": "trung-nguyen.webp",
+   "thumb": "trung-nguyen.thumb.webp",
+   "name": "Trung Nguyen Legend Café",
+   "qid": "Q3541154",
+   "author": "Dragfyre",
+   "license": "CC BY-SA 3.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Trung_Nguyen_DAD_Airport.JPG"
+  },
+  "winmart": {
+   "file": "winmart.webp",
+   "thumb": "winmart.thumb.webp",
+   "name": "WinMart",
+   "qid": "Q113236478",
+   "author": "Phan Minh Tuấn",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:VinMart,_Tr%E1%BA%A7n_V%C4%83n_Lai,_H%C3%A0_N%E1%BB%99i_001.JPG"
+  }
+ }
+}

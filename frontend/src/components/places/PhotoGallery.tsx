@@ -10,6 +10,8 @@ import { mapThumbTarget } from '../../room/placeView';
 export interface GalleryPhoto {
   src: string;
   alt: string;
+  /** Ảnh đại diện thương hiệu (T-118, không phải đúng quán này): hiện chú thích + ghi công tác giả/license. */
+  brand?: { name: string; author: string; license: string; href: string | null };
 }
 
 export interface PhotoGalleryProps {
@@ -88,6 +90,35 @@ const EmptyGallery: React.FC<Pick<PhotoGalleryProps, 'category' | 'placeName' | 
     >
       <Icon size={size === 'screen' ? 96 : 80} weight="duotone" aria-hidden="true" />
     </div>
+  );
+};
+
+/**
+ * Chú thích ảnh thương hiệu (T-118): nói rõ không phải ảnh đúng chi nhánh + ghi công (CC-BY/CC-BY-SA bắt buộc).
+ * Dải nằm cuối khung, nền đặc (axe: không dùng opacity cho chữ nhỏ); không chiếm chỗ trong luồng → CLS 0.
+ */
+const BrandCredit: React.FC<{ brand: NonNullable<GalleryPhoto['brand']> }> = ({ brand }) => {
+  const { t } = useTranslation();
+  const credit = t('place.detail.brandCredit', { author: brand.author, license: brand.license });
+  return (
+    <p
+      data-testid="brand-credit"
+      className="absolute inset-x-0 bottom-0 m-0 flex flex-wrap items-center gap-x-2 bg-surface px-3 py-1 text-caption text-ink-2"
+    >
+      <span className="font-semibold text-ink">{t('place.detail.brandPhoto', { brand: brand.name })}</span>
+      {brand.href ? (
+        <a
+          href={brand.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="min-w-0 truncate underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
+        >
+          {credit}
+        </a>
+      ) : (
+        <span className="min-w-0 truncate">{credit}</span>
+      )}
+    </p>
   );
 };
 
@@ -173,6 +204,8 @@ export const PhotoGallery: React.FC<PhotoGalleryProps> = ({ photos, category, pl
           />
         ))}
       </div>
+
+      {photos[index]?.brand && <BrandCredit brand={photos[index].brand} />}
 
       {count > 1 && (
         <>

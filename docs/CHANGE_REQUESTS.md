@@ -626,3 +626,24 @@ kết quả tìm không phân biệt được chi nhánh; icon của bản đồ
 ### 3. Riêng tư (CR-11)
 Chỉ thêm id thành viên, không toạ độ hay hình học. Lộ thêm: mọi người trong phòng biết ai đi xa nhất **tới từng quán
 đang hoà** (hiện đã biết phút từng người tới quán đề xuất qua `members[]`). Không suy ra được vị trí.
+
+## CR-20: `brand_key` trong `Place` để chọn ảnh đại diện thương hiệu
+
+- **Người đề xuất**: session T-118 (gđ10), theo `docs/phase10/PLAN.md` §4.3 + câu G1 số 5
+- **Ngày tạo**: 2026-11-28
+- **Trạng thái**: **APPLIED** (người dùng duyệt "theo đề xuất" ở đầu session T-118, 2026-11-28; áp ở T-118: `CONTRACTS.md` endpoint `POST /rooms/{id}/places`, §6 `Place`/`CreatePlaceRequest`, DDL `places`)
+- **Task áp**: T-118. **Task đã DONE bị ảnh hưởng**: T-117 (`placeThumb`), mock MSW `POST /places`.
+
+### 1. Vấn đề
+Ảnh thương hiệu (gđ10 §4.3) khoá theo `brand_key`, nhưng `Place` của phòng không mang nó (chỉ `Poi` có, CR-17 A) — thẻ quán
+trong phòng không biết thuộc chuỗi nào.
+
+### 2. Đã áp
+- Cột `places.brand_key VARCHAR(120) NULL` (migration `007_place_brand_key`), không chỉ mục (không lọc theo cột này).
+- `CreatePlaceRequest.brand_key` (tuỳ chọn, `^[a-z0-9]+(-[a-z0-9]+)*$`, ≤120) và `PlaceResponse.brand_key`. **Frontend gửi** giá trị
+  `Poi.brand_key` khi thêm quán từ POI (cùng đường với `cuisine`); backend không tra snapshot. Khoá nghiêm ngặt vì nó thành
+  tên tệp `/brands/<khoá>.webp` — frontend còn chỉ tra khoá có trong manifest.
+- `PATCH` không đổi `brand_key`. Quán đã có trong phòng trước CR giữ NULL (không điền ngược) → vẫn rơi xuống bản đồ thu nhỏ.
+
+### 3. Riêng tư (CR-11)
+Chỉ thêm tên-khoá thương hiệu công khai, không toạ độ hay dữ liệu thành viên.
