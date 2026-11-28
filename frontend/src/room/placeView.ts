@@ -141,14 +141,29 @@ export function formatPriceShort(cost: number | null | undefined): string | null
 // ── Ảnh đại diện ────────────────────────────────────────────────────────────────────────────────
 
 export interface PlaceThumb {
-  /** Ảnh thật (T-70 nối ảnh tuyển chọn); null → vẽ minh hoạ theo danh mục. */
+  /** Ảnh thật (T-70 nối ảnh tuyển chọn); null → bản đồ thu nhỏ hoặc minh hoạ theo danh mục. */
   src: string | null;
   category: PlaceCategory;
+  /** Tầng đáy (T-117): toạ độ để vẽ bản đồ thu nhỏ khi chưa có ảnh thật; null khi có ảnh hoặc thiếu toạ độ. */
+  map: { lat: number; lng: number; category: PlaceCategory } | null;
+}
+
+/** Toạ độ cho bản đồ thu nhỏ: chỉ khi chưa có ảnh thật và có đủ lat/lng (0,0 coi như thiếu). */
+export function mapThumbTarget(
+  src: string | null,
+  category: PlaceCategory,
+  lat: number | null | undefined,
+  lng: number | null | undefined,
+): PlaceThumb['map'] {
+  if (src || lat == null || lng == null || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (lat === 0 && lng === 0) return null;
+  return { lat, lng, category };
 }
 
 /**
  * Ảnh thu nhỏ từ bộ tuyển chọn (T-71 nối, dữ liệu T-70) khi `loadCurated()` đã xong và quán khớp + có ảnh;
- * còn lại là minh hoạ danh mục. Chưa nạp xong thì cũng là minh hoạ (thẻ vẽ lại khi có dữ liệu).
+ * còn lại là bản đồ thu nhỏ (`map`, T-117) nếu có toạ độ, rồi minh hoạ danh mục. Chưa nạp xong thì cũng thế
+ * (thẻ vẽ lại khi có dữ liệu).
  */
 export function placeThumb(
   place: Pick<Place, 'category'> & Partial<Pick<Place, 'name' | 'external_id' | 'latitude' | 'longitude'>>,
@@ -156,7 +171,8 @@ export function placeThumb(
 ): PlaceThumb {
   const entry = data ? findCurated({ ...place, name: place.name ?? '' }, data) : null;
   const first = entry ? curatedPhotos(entry, data)[0] : undefined;
-  return { src: first?.thumb ?? null, category: place.category };
+  const src = first?.thumb ?? null;
+  return { src, category: place.category, map: mapThumbTarget(src, place.category, place.latitude, place.longitude) };
 }
 
 // ── Người đã chọn ───────────────────────────────────────────────────────────────────────────────

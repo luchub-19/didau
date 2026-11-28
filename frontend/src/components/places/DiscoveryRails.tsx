@@ -160,6 +160,8 @@ export const DiscoveryRails: React.FC<DiscoveryRailsProps> = ({
       name={it.name}
       category={it.category}
       thumb={it.thumb}
+      lat={it.lat}
+      lng={it.lng}
       meta={metaFor(it)}
       added={findAddedPlace(it.poi, places) !== null}
       adding={addingKeys.has(it.key)}
@@ -299,6 +301,8 @@ export const DiscoveryRails: React.FC<DiscoveryRailsProps> = ({
               name={w.place.name}
               category={w.place.category}
               thumb={placeThumb(w.place, data).src}
+              lat={w.place.latitude}
+              lng={w.place.longitude}
               meta={w.place.address || t((CATEGORY_METADATA[w.place.category] ?? CATEGORY_METADATA.OTHER).labelKey)}
               added
               onOpen={() => onOpenPlace(w.place)}

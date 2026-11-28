@@ -4,12 +4,20 @@ import type { Member, PlaceCategory } from '../../types';
 import { CATEGORY_METADATA } from '../common/categoryMetadata';
 import { Avatar } from '../ui/Avatar';
 import { Check, Plus } from '../ui/Icon';
+import { useMapThumb } from '../../room/mapThumb';
+import { mapThumbTarget } from '../../room/placeView';
+
+/** Ô ảnh 4:3 của thẻ 200 px. */
+const CARD_THUMB_SIZE = { width: 200, height: 150 };
 
 export interface DiscoveryCardProps {
   name: string;
   category: PlaceCategory;
-  /** Ảnh thu nhỏ thật; null → ô minh hoạ theo danh mục. */
+  /** Ảnh thu nhỏ thật; null → bản đồ thu nhỏ quanh quán (nếu có toạ độ), rồi ô minh hoạ theo danh mục. */
   thumb: string | null;
+  /** Toạ độ quán cho bản đồ thu nhỏ (T-117); thiếu thì chỉ có minh hoạ. */
+  lat?: number | null;
+  lng?: number | null;
   /** Một dòng meta (khoảng cách · giá · món). */
   meta: string;
   /** Đã trong danh sách → nút ＋ thành ✓ "Đã thêm". */
@@ -31,6 +39,8 @@ export const DiscoveryCard: React.FC<DiscoveryCardProps> = ({
   name,
   category,
   thumb,
+  lat,
+  lng,
   meta,
   added,
   adding = false,
@@ -43,6 +53,8 @@ export const DiscoveryCard: React.FC<DiscoveryCardProps> = ({
   const { t } = useTranslation();
   const cat = CATEGORY_METADATA[category] ?? CATEGORY_METADATA.OTHER;
   const Icon = cat.IconComponent;
+  const mapThumb = useMapThumb(mapThumbTarget(thumb, category, lat, lng), CARD_THUMB_SIZE);
+  const src = thumb ?? mapThumb.src;
 
   return (
     <div
@@ -56,11 +68,13 @@ export const DiscoveryCard: React.FC<DiscoveryCardProps> = ({
         className="block w-full rounded-card text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
       >
         <span
+          ref={mapThumb.ref}
           aria-hidden="true"
+          data-thumb={thumb ? 'photo' : mapThumb.src ? 'map' : 'icon'}
           className={`flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-t-card ${cat.bg} ${cat.text}`}
         >
-          {thumb ? (
-            <img src={thumb} alt="" loading="lazy" className="h-full w-full object-cover" />
+          {src ? (
+            <img src={src} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
           ) : (
             <Icon size={36} weight="duotone" />
           )}

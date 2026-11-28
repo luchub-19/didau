@@ -229,6 +229,8 @@ export const vi = {
       keyHint: 'quán trước / sau',
       embedTitle: 'Bản đồ Google: {{name}}',
       illustration: 'Minh hoạ {{category}}',
+      mapThumbAlt: 'Bản đồ quanh {{name}}',
+      mapAttribution: '© OpenFreeMap © OpenMapTiles © OpenStreetMap',
       galleryRole: 'bộ ảnh',
       galleryLabel: 'Ảnh {{name}}',
       galleryHint: 'Vuốt hoặc dùng phím ← → để xem ảnh',

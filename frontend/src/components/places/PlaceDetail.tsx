@@ -376,7 +376,7 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {/* 1. Ảnh */}
         <div className="relative">
-          <PhotoGallery photos={photos} category={category} placeName={name} size={variant} />
+          <PhotoGallery photos={photos} category={category} placeName={name} size={variant} lat={lat} lng={lng} />
           {variant === 'screen' ? (
             <IconButton
               icon={<ArrowLeft size={20} />}

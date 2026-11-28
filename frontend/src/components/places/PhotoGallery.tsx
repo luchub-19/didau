@@ -1,9 +1,11 @@
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CATEGORY_METADATA } from '../common/categoryMetadata';
 import { ArrowLeft, ArrowRight } from '../ui/Icon';
 import { useMotionTier } from '../../motion/useMotionTier';
 import type { PlaceCategory } from '../../types';
+import { useMapThumb } from '../../room/mapThumb';
+import { mapThumbTarget } from '../../room/placeView';
 
 export interface GalleryPhoto {
   src: string;
@@ -18,15 +20,82 @@ export interface PhotoGalleryProps {
   placeName: string;
   /** `panel` 230px (desktop), `screen` 280px (mobile toàn màn) — DESIGN gđ5 §6.1. */
   size: 'panel' | 'screen';
+  /** Toạ độ quán: không có ảnh thì vẽ bản đồ thu nhỏ quanh quán (T-117) thay minh hoạ. */
+  lat?: number | null;
+  lng?: number | null;
 }
 
 const HEIGHT = { panel: 'h-[230px]', screen: 'h-[280px]' } as const;
+const HEIGHT_PX = { panel: 230, screen: 280 } as const;
+/** Bề rộng mặc định trước khi đo được khung (panel = --ws-detail 500px; mobile ~ 440px). */
+const DEFAULT_WIDTH = { panel: 500, screen: 440 } as const;
+
+/** Làm tròn bề rộng lên bội 40 px để ít khoá cache, kẹp 320–1024. */
+const thumbWidth = (w: number) => Math.min(1024, Math.max(320, Math.ceil(w / 40) * 40));
+
+/** Không có ảnh: bản đồ thu nhỏ đầy khung khi vẽ xong (kèm ghi công OSM), còn lại là minh hoạ danh mục. */
+const EmptyGallery: React.FC<Pick<PhotoGalleryProps, 'category' | 'placeName' | 'size' | 'lat' | 'lng'>> = ({
+  category,
+  placeName,
+  size,
+  lat,
+  lng,
+}) => {
+  const { t } = useTranslation();
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  // Đo khung trước rồi mới xin ảnh (xin theo cỡ mặc định rồi đổi cỡ = vẽ hai lần, tạo map thừa)
+  const [width, setWidth] = useState<number | null>(null);
+  useEffect(() => {
+    setWidth(thumbWidth(boxRef.current?.clientWidth || DEFAULT_WIDTH[size]));
+  }, [size]);
+  const sizePx = useMemo(() => ({ width: width ?? DEFAULT_WIDTH[size], height: HEIGHT_PX[size] }), [width, size]);
+  const map = useMapThumb(width == null ? null : mapThumbTarget(null, category, lat, lng), sizePx);
+  const meta = CATEGORY_METADATA[category] ?? CATEGORY_METADATA.OTHER;
+  const Icon = meta.IconComponent;
+  const mapRef = map.ref;
+  const setRefs = useCallback(
+    (el: HTMLDivElement | null) => {
+      boxRef.current = el;
+      mapRef(el);
+    },
+    [mapRef],
+  );
+
+  if (map.src) {
+    return (
+      <div
+        ref={setRefs}
+        className={`relative ${HEIGHT[size]} w-full overflow-hidden ${meta.bg}`}
+        data-testid="gallery-map"
+        role="img"
+        aria-label={t('place.detail.mapThumbAlt', { name: placeName })}
+      >
+        <img src={map.src} alt="" decoding="async" draggable={false} className="h-full w-full object-cover" />
+        <span className="absolute bottom-2 right-2 rounded-chip bg-surface px-2 py-0.5 text-caption text-ink-2 shadow-float">
+          {t('place.detail.mapAttribution')}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={setRefs}
+      className={`${HEIGHT[size]} w-full flex items-center justify-center ${meta.bg} ${meta.text}`}
+      data-testid="gallery-illustration"
+      role="img"
+      aria-label={t('place.detail.illustration', { category: t(meta.labelKey) })}
+    >
+      <Icon size={size === 'screen' ? 96 : 80} weight="duotone" aria-hidden="true" />
+    </div>
+  );
+};
 
 /**
- * Bộ ảnh quán: cuộn ngang có snap (vuốt trên điện thoại), ← → khi focus vào vùng ảnh, nút trước/sau, chấm trang và
+ * Bộ ảnh quán (không có ảnh → bản đồ thu nhỏ quanh quán / minh hoạ): cuộn ngang có snap (vuốt trên điện thoại), ← → khi focus vào vùng ảnh, nút trước/sau, chấm trang và
  * "1/N". Khung cao cố định nên ảnh tải sau không xô bố cục (CLS 0). Ảnh `loading="lazy"`.
  */
-export const PhotoGallery: React.FC<PhotoGalleryProps> = ({ photos, category, placeName, size }) => {
+export const PhotoGallery: React.FC<PhotoGalleryProps> = ({ photos, category, placeName, size, lat, lng }) => {
   const { t } = useTranslation();
   const tier = useMotionTier();
   const trackId = useId();
@@ -71,18 +140,7 @@ export const PhotoGallery: React.FC<PhotoGalleryProps> = ({ photos, category, pl
   };
 
   if (count === 0) {
-    const meta = CATEGORY_METADATA[category] ?? CATEGORY_METADATA.OTHER;
-    const Icon = meta.IconComponent;
-    return (
-      <div
-        className={`${HEIGHT[size]} w-full flex items-center justify-center ${meta.bg} ${meta.text}`}
-        data-testid="gallery-illustration"
-        role="img"
-        aria-label={t('place.detail.illustration', { category: t(meta.labelKey) })}
-      >
-        <Icon size={size === 'screen' ? 96 : 80} weight="duotone" aria-hidden="true" />
-      </div>
-    );
+    return <EmptyGallery category={category} placeName={placeName} size={size} lat={lat} lng={lng} />;
   }
 
   return (

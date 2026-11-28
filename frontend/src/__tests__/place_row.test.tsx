@@ -109,7 +109,7 @@ describe('T-69: placeView (logic thuần)', () => {
   });
 
   it('ảnh đại diện tạm là minh hoạ danh mục (src null) cho tới khi T-70 nối ảnh', () => {
-    expect(placeThumb({ category: 'DRINK' })).toEqual({ src: null, category: 'DRINK' });
+    expect(placeThumb({ category: 'DRINK' })).toEqual({ src: null, category: 'DRINK', map: null });
   });
 
   it('người đã thích: lấy từ pulses theo quán, bỏ mình, không vượt số upvote', () => {

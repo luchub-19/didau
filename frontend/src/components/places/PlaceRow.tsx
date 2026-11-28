@@ -32,6 +32,7 @@ import {
   type PlaceBadge,
 } from '../../room/placeView';
 import { curatedLoaded, loadCurated } from '../../room/curated';
+import { useMapThumb } from '../../room/mapThumb';
 import type { Place, PlacePriority, PriorityLabel, Room } from '../../types';
 
 const ACCEPTED_TOAST_DELAY_MS = 800;
@@ -53,7 +54,13 @@ export interface PlaceRowProps {
   className?: string;
 }
 
-/** Ảnh đại diện: ảnh thật khi có (T-70), thiếu thì ô minh hoạ theo danh mục. */
+/** Ô 84 px (desktop) — map ẩn vẽ theo cỡ lớn nhất, ô 72 px trên điện thoại thu lại bằng `object-cover`. */
+const ROW_THUMB_SIZE = { width: 84, height: 84 };
+
+/**
+ * Ảnh đại diện: ảnh thật khi có (T-70); thiếu thì bản đồ thu nhỏ quanh quán (T-117), trong lúc chờ/không vẽ được
+ * thì ô minh hoạ theo danh mục. Ô cỡ cố định nên ảnh đến sau không xô bố cục.
+ */
 const PlaceThumbBox: React.FC<{ place: Place }> = ({ place }) => {
   // Bộ tuyển chọn nạp lười (chunk JSON riêng, T-71): xong thì vẽ lại để có ảnh thật
   const [curated, setCurated] = useState(curatedLoaded);
@@ -68,16 +75,20 @@ const PlaceThumbBox: React.FC<{ place: Place }> = ({ place }) => {
     };
   }, [curated]);
   const thumb = placeThumb(place, curated);
+  const mapThumb = useMapThumb(thumb.map, ROW_THUMB_SIZE);
+  const src = thumb.src ?? mapThumb.src;
   const meta = CATEGORY_METADATA[thumb.category] ?? CATEGORY_METADATA.OTHER;
   const Icon = meta.IconComponent;
   return (
     <span
+      ref={mapThumb.ref}
       aria-hidden="true"
       data-testid="place-thumb"
+      data-thumb={thumb.src ? 'photo' : mapThumb.src ? 'map' : 'icon'}
       className={`shrink-0 inline-flex items-center justify-center overflow-hidden rounded-field w-[72px] h-[72px] md:w-[84px] md:h-[84px] ${meta.bg} ${meta.text}`}
     >
-      {thumb.src ? (
-        <img src={thumb.src} alt="" loading="lazy" className="h-full w-full object-cover" />
+      {src ? (
+        <img src={src} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
       ) : (
         <Icon size={32} weight="duotone" />
       )}

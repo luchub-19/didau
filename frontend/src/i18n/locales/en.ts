@@ -231,6 +231,8 @@ export const en: Messages = {
       keyHint: 'previous / next place',
       embedTitle: 'Google map: {{name}}',
       illustration: '{{category}} illustration',
+      mapThumbAlt: 'Map around {{name}}',
+      mapAttribution: '© OpenFreeMap © OpenMapTiles © OpenStreetMap',
       galleryRole: 'carousel',
       galleryLabel: 'Photos of {{name}}',
       galleryHint: 'Swipe or use the ← → keys to browse photos',
