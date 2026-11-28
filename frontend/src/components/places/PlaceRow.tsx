@@ -59,7 +59,7 @@ export interface PlaceRowProps {
 const ROW_THUMB_SIZE = { width: 84, height: 84 };
 
 /**
- * Ảnh đại diện: ảnh thật khi có (T-70); thiếu thì bản đồ thu nhỏ quanh quán (T-117), trong lúc chờ/không vẽ được
+ * Ảnh đại diện: ảnh thật khi có (tuyển chọn T-70 → nguồn mở T-119 → thương hiệu T-118); thiếu thì bản đồ thu nhỏ quanh quán (T-117), trong lúc chờ/không vẽ được
  * thì ô minh hoạ theo danh mục. Ô cỡ cố định nên ảnh đến sau không xô bố cục.
  */
 const PlaceThumbBox: React.FC<{ place: Place }> = ({ place }) => {
@@ -86,7 +86,7 @@ const PlaceThumbBox: React.FC<{ place: Place }> = ({ place }) => {
       ref={mapThumb.ref}
       aria-hidden="true"
       data-testid="place-thumb"
-      data-thumb={thumb.src ? (thumb.brand ? 'brand' : 'photo') : mapThumb.src ? 'map' : 'icon'}
+      data-thumb={thumb.src ? (thumb.brand ? 'brand' : thumb.open ? 'open' : 'photo') : mapThumb.src ? 'map' : 'icon'}
       className={`shrink-0 inline-flex items-center justify-center overflow-hidden rounded-field w-[72px] h-[72px] md:w-[84px] md:h-[84px] ${meta.bg} ${meta.text}`}
     >
       {src ? (

@@ -8,6 +8,7 @@ import {
   distanceM,
   findCurated,
   normalizeName,
+  openPhotos,
   MATCH_RADIUS_M,
   type CollectionCode,
   type CuratedData,
@@ -121,7 +122,10 @@ export function curatedToPoi(entry: CuratedEntry, loaded?: Poi | null): Poi {
   };
 }
 
-/** Dựng thẻ từ một POI (dải 1). Có mục tuyển chọn khớp thì lấy giá + ảnh; chưa có ảnh thì ảnh thương hiệu (T-118). */
+/**
+ * Dựng thẻ từ một POI (dải 1). Có mục tuyển chọn khớp thì lấy giá + ảnh; chưa có ảnh thì ảnh nguồn mở của đúng quán
+ * (T-119), rồi ảnh thương hiệu (T-118).
+ */
 export function itemFromPoi(
   poi: Poi,
   origin: LatLng,
@@ -140,7 +144,7 @@ export function itemFromPoi(
     curated,
     priceVnd: curated && curated.price_per_person > 0 ? curated.price_per_person : null,
     distanceKm: haversineMeters(origin.lat, origin.lng, poi.lat, poi.lng) / 1000,
-    thumb: photo?.thumb ?? brandPhoto(poi.brand_key, brands)?.thumb ?? null,
+    thumb: photo?.thumb ?? openPhotos(poi.external_id, data)[0]?.thumb ?? brandPhoto(poi.brand_key, brands)?.thumb ?? null,
   };
 }
 
@@ -153,7 +157,7 @@ export function itemFromCurated(
 ): DiscoveryItem {
   const loaded = entry.external_id ? poisById[entry.external_id] : undefined;
   const poi = curatedToPoi(entry, loaded);
-  const photo = curatedPhotos(entry, data)[0];
+  const photo = curatedPhotos(entry, data)[0] ?? openPhotos(entry.external_id, data)[0];
   return {
     key: poi.external_id,
     name: entry.name,

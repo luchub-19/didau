@@ -2,7 +2,14 @@
 // Không đụng store/React để test được bằng dữ liệu giả.
 import type { DeciderHint, Member, Place, PlaceCategory, PriorityLabel, Room } from '../types';
 import { brandPhoto, brandsLoaded, type BrandData, type BrandPhoto } from '../brands/brands';
-import { curatedLoaded, curatedPhotos, findCurated, type CuratedData, type CuratedEntry } from './curated';
+import {
+  curatedLoaded,
+  curatedPhotos,
+  findCurated,
+  openPhotos,
+  type CuratedData,
+  type CuratedEntry,
+} from './curated';
 
 /** Quán ACCEPTED/REJECTED không còn trong cuộc đua phiếu. */
 const isAlive = (p: Pick<Place, 'status'>) => p.status !== 'REJECTED';
@@ -149,6 +156,8 @@ export interface PlaceThumb {
   map: { lat: number; lng: number; category: PlaceCategory } | null;
   /** T-118: `src` là ảnh đại diện thương hiệu (không phải ảnh đúng quán) → thẻ nhỏ không cần ghi công, chi tiết thì có. */
   brand?: BrandPhoto;
+  /** T-119: `src` là ảnh nguồn mở của đúng quán (tầng 2, Commons); ghi công hiện ở trang chi tiết. */
+  open?: true;
 }
 
 /** Toạ độ cho bản đồ thu nhỏ: chỉ khi chưa có ảnh thật và có đủ lat/lng (0,0 coi như thiếu). */
@@ -165,7 +174,7 @@ export function mapThumbTarget(
 
 /**
  * Ảnh thu nhỏ theo thứ tự tầng (PLAN gđ10 §4.1): ảnh tuyển chọn (T-71 nối, dữ liệu T-70) khi `loadCurated()` đã xong và
- * quán khớp + có ảnh → ảnh đại diện thương hiệu (T-118, quán có `brand_key` và thương hiệu có ảnh hợp lệ) → bản đồ thu nhỏ
+ * quán khớp + có ảnh → ảnh nguồn mở của đúng quán (T-119, theo `external_id`, nạp cùng bộ tuyển chọn) → ảnh đại diện thương hiệu (T-118, quán có `brand_key` và thương hiệu có ảnh hợp lệ) → bản đồ thu nhỏ
  * (`map`, T-117) nếu có toạ độ → minh hoạ danh mục. Chưa nạp xong thì rơi xuống tầng dưới (thẻ vẽ lại khi có dữ liệu).
  */
 export function placeThumb(
@@ -175,13 +184,15 @@ export function placeThumb(
 ): PlaceThumb {
   const entry = data ? findCurated({ ...place, name: place.name ?? '' }, data) : null;
   const first = entry ? curatedPhotos(entry, data)[0] : undefined;
-  const brand = first ? null : brandPhoto(place.brand_key, brands);
-  const src = first?.thumb ?? brand?.thumb ?? null;
+  const open = first ? undefined : openPhotos(place.external_id, data)[0];
+  const brand = first || open ? null : brandPhoto(place.brand_key, brands);
+  const src = first?.thumb ?? open?.thumb ?? brand?.thumb ?? null;
   const out: PlaceThumb = {
     src,
     category: place.category,
     map: mapThumbTarget(src, place.category, place.latitude, place.longitude),
   };
+  if (open) out.open = true;
   if (brand) out.brand = brand;
   return out;
 }

@@ -1,0 +1,571 @@
+{
+ "version": 1,
+ "places": {
+  "osm:relation/11084516": [
+   {
+    "file": "a81481095b8b.webp",
+    "thumb": "a81481095b8b.thumb.webp",
+    "author": "Kevin Rutherford from United States",
+    "license": "CC BY-SA 2.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:April_30_Park_(52680487582).jpg",
+    "via": "osm"
+   }
+  ],
+  "osm:relation/14939719": [
+   {
+    "file": "cb85a63000f4.webp",
+    "thumb": "cb85a63000f4.thumb.webp",
+    "author": "Daderot",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source_url": "https://commons.wikimedia.org/wiki/File:C%C3%B4ng_Vi%C3%AAn_23_Th%C3%A1ng_9_-_Ho_Chi_Minh_City,_Vietnam_-_DSC01084.JPG",
+    "via": "osm"
+   }
+  ],
+  "osm:relation/17583696": [
+   {
+    "file": "c3f8ee92754b.webp",
+    "thumb": "c3f8ee92754b.thumb.webp",
+    "author": "Karel Bilek",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Gia_Dinh_park_-_1.jpg",
+    "via": "wikidata"
+   }
+  ],
+  "osm:relation/17758150": [
+   {
+    "file": "aa4112d5b4c1.webp",
+    "thumb": "aa4112d5b4c1.thumb.webp",
+    "author": "Nguyễn Thanh Quang",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Vietnam_History_Museum_HCMC.JPG",
+    "via": "osm"
+   }
+  ],
+  "osm:relation/21381215": [
+   {
+    "file": "56629951b01f.webp",
+    "thumb": "56629951b01f.thumb.webp",
+    "author": "The Hanoian",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Tr%C3%A0ng_Ti%E1%BB%81n_Plaza_-_2022-09-02_01.jpg",
+    "via": "osm"
+   }
+  ],
+  "osm:relation/21390321": [
+   {
+    "file": "bb1cc388ceca.webp",
+    "thumb": "bb1cc388ceca.thumb.webp",
+    "author": "The Hanoian",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Nh%C3%A0_b%C3%A1t_gi%C3%A1c_H%E1%BB%93_G%C6%B0%C6%A1m_-_2022-09-02_03.jpg",
+    "via": "osm"
+   }
+  ],
+  "osm:relation/21425134": [
+   {
+    "file": "b35028cb6119.webp",
+    "thumb": "b35028cb6119.thumb.webp",
+    "author": "Smuconlaw.",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Vietnam_National_Museum_of_Fine_Arts,_Hanoi,_Vietnam_-_20131030-03.JPG",
+    "via": "osm"
+   }
+  ],
+  "osm:relation/4848313": [
+   {
+    "file": "4286a7834e1e.webp",
+    "thumb": "4286a7834e1e.thumb.webp",
+    "author": "trungydang",
+    "license": "CC BY 3.0",
+    "license_url": "https://creativecommons.org/licenses/by/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Vincom_center_saigon_-_panoramio.jpg",
+    "via": "wikidata"
+   }
+  ],
+  "osm:way/1019050231": [
+   {
+    "file": "9392e4c52e1a.webp",
+    "thumb": "9392e4c52e1a.thumb.webp",
+    "author": "Mztourist",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:B-52_tail_section_and_museum_building.jpg",
+    "via": "osm"
+   }
+  ],
+  "osm:way/1056572948": [
+   {
+    "file": "fa96ff228666.webp",
+    "thumb": "fa96ff228666.thumb.webp",
+    "author": "Kevin Rutherford from United States",
+    "license": "CC BY-SA 2.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Bach_Dang_Quay_(52681304130).jpg",
+    "via": "osm"
+   }
+  ],
+  "osm:way/1148571536": [
+   {
+    "file": "3bef8f5f26c4.webp",
+    "thumb": "3bef8f5f26c4.thumb.webp",
+    "author": "The Hanoian",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:B%E1%BA%A3o_t%C3%A0ng_L%E1%BB%8Bch_s%E1%BB%AD_Qu%C3%A2n_s%E1%BB%B1_Vi%E1%BB%87t_Nam,_12-01-2025.jpg",
+    "via": "osm"
+   }
+  ],
+  "osm:way/1168427916": [
+   {
+    "file": "a15950dc9e20.webp",
+    "thumb": "a15950dc9e20.thumb.webp",
+    "author": "Prenn",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:T%C3%A0u_l%E1%BB%99n_v%C3%B2ng_si%C3%AAu_t%E1%BB%91c,_C%C3%B4ng_vi%C3%AAn_%C4%90%E1%BA%A7m_Sen.JPG",
+    "via": "wikidata"
+   }
+  ],
+  "osm:way/1219524639": [
+   {
+    "file": "07cac8efba5e.webp",
+    "thumb": "07cac8efba5e.thumb.webp",
+    "author": "JtWang",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:%E7%A9%BA%E5%86%9B%E5%8D%9A%E7%89%A9%E9%A6%86_-_panoramio.jpg",
+    "via": "osm"
+   }
+  ],
+  "osm:way/136258265": [
+   {
+    "file": "b5ff02cffade.webp",
+    "thumb": "b5ff02cffade.thumb.webp",
+    "author": "Quenhitran",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Vietnam_National_Cinema_Center,_Hanoi_(IMG_0027).JPG",
+    "via": "osm"
+   }
+  ],
+  "osm:way/165491103": [
+   {
+    "file": "8a639e649af7.webp",
+    "thumb": "8a639e649af7.thumb.webp",
+    "author": "xiquinhosilva",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Chi_Lang_Park.jpg",
+    "via": "osm"
+   }
+  ],
+  "osm:way/178995315": [
+   {
+    "file": "ca3e644c42c0.webp",
+    "thumb": "ca3e644c42c0.thumb.webp",
+    "author": "Nguyễn Thanh Quang",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:H%E1%BB%93_V%C4%83n.JPG",
+    "via": "osm"
+   }
+  ],
+  "osm:way/186249226": [
+   {
+    "file": "a679ed9b4d6c.webp",
+    "thumb": "a679ed9b4d6c.thumb.webp",
+    "author": "Christophe95",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:War_Remnants_Museum.jpg",
+    "via": "osm"
+   },
+   {
+    "file": "38c601df924c.webp",
+    "thumb": "38c601df924c.thumb.webp",
+    "author": "Prenn",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:War_Remnants_Museum,_HCMC,_front.JPG",
+    "via": "osm"
+   }
+  ],
+  "osm:way/187895181": [
+   {
+    "file": "34eb1043a675.webp",
+    "thumb": "34eb1043a675.thumb.webp",
+    "author": "Vano111ru",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:B%C3%A1ch_T%C3%B9ng_Di%E1%BB%87p_Park.jpg",
+    "via": "osm"
+   }
+  ],
+  "osm:way/188114097": [
+   {
+    "file": "2bddf136175d.webp",
+    "thumb": "2bddf136175d.thumb.webp",
+    "author": "trungydang",
+    "license": "CC BY 3.0",
+    "license_url": "https://creativecommons.org/licenses/by/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Nguyen_van_Linh_tan_phu,_q7_hcmvn_-_panoramio.jpg",
+    "via": "wikidata"
+   }
+  ],
+  "osm:way/208255133": [
+   {
+    "file": "9bd8685fe85c.webp",
+    "thumb": "9bd8685fe85c.thumb.webp",
+    "author": "Grenouille vert",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Hanoi_Museum.jpg",
+    "via": "osm"
+   }
+  ],
+  "osm:way/28945667": [
+   {
+    "file": "9e65f7829374.webp",
+    "thumb": "9e65f7829374.thumb.webp",
+    "author": "Nguyễn Thanh Quang",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:C%C3%B4ng_vi%C3%AAn_Th%E1%BB%A7_L%E1%BB%87.JPG",
+    "via": "osm"
+   }
+  ],
+  "osm:way/32735038": [
+   {
+    "file": "91b8247d8dda.webp",
+    "thumb": "91b8247d8dda.thumb.webp",
+    "author": "Hoangvantoanajc",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:H%E1%BB%93_n%C6%B0%E1%BB%9Bc_%E1%BB%9F_Th%E1%BA%A3o_C%E1%BA%A7m_Vi%C3%AAn.JPG",
+    "via": "osm"
+   },
+   {
+    "file": "0a1c40ec4f76.webp",
+    "thumb": "0a1c40ec4f76.thumb.webp",
+    "author": "trungydang",
+    "license": "CC BY 3.0",
+    "license_url": "https://creativecommons.org/licenses/by/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Thao_cam_vien_,_Phuong_Da_kao,_quan_1,_tphcmvn_-_panoramio.jpg",
+    "via": "osm"
+   }
+  ],
+  "osm:way/32735042": [
+   {
+    "file": "1f4ef48c70ef.webp",
+    "thumb": "1f4ef48c70ef.thumb.webp",
+    "author": "Phương Huy",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:CV_L%C3%AA_Th%E1%BB%8B_Ri%C3%AAng_2022_(gi%E1%BA%A3_s%C6%A1n)_(4).jpg",
+    "via": "wikidata"
+   }
+  ],
+  "osm:way/32735045": [
+   {
+    "file": "38ec0d0c81bd.webp",
+    "thumb": "38ec0d0c81bd.thumb.webp",
+    "author": "Cenyic",
+    "license": "CC BY 3.0",
+    "license_url": "https://creativecommons.org/licenses/by/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Van_Thanh_Park,_Saigon_-_panoramio.jpg",
+    "via": "wikidata"
+   }
+  ],
+  "osm:way/32735046": [
+   {
+    "file": "a15950dc9e20.webp",
+    "thumb": "a15950dc9e20.thumb.webp",
+    "author": "Prenn",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:T%C3%A0u_l%E1%BB%99n_v%C3%B2ng_si%C3%AAu_t%E1%BB%91c,_C%C3%B4ng_vi%C3%AAn_%C4%90%E1%BA%A7m_Sen.JPG",
+    "via": "osm"
+   }
+  ],
+  "osm:way/32735082": [
+   {
+    "file": "49f9b853beda.webp",
+    "thumb": "49f9b853beda.thumb.webp",
+    "author": "TrungLH",
+    "license": "CC BY 3.0",
+    "license_url": "https://creativecommons.org/licenses/by/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Le_Van_Tam_park.JPG",
+    "via": "osm"
+   }
+  ],
+  "osm:way/339936730": [
+   {
+    "file": "59ebf194e2ff.webp",
+    "thumb": "59ebf194e2ff.thumb.webp",
+    "author": "Nam Hy Hoàng Phong",
+    "license": "CC BY 3.0",
+    "license_url": "https://creativecommons.org/licenses/by/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Tr%E1%BB%91ng_%C4%90%E1%BB%93ng_building,_Vietnam_Museum_of_Ethnology.jpg",
+    "via": "osm"
+   }
+  ],
+  "osm:way/340128580": [
+   {
+    "file": "35ab9b152449.webp",
+    "thumb": "35ab9b152449.thumb.webp",
+    "author": "Wikimedia Commons",
+    "license": "Public domain",
+    "license_url": null,
+    "source_url": "https://commons.wikimedia.org/wiki/File:HanoiHilton.jpg",
+    "via": "osm"
+   }
+  ],
+  "osm:way/362000989": [
+   {
+    "file": "f2c6375885be.webp",
+    "thumb": "f2c6375885be.thumb.webp",
+    "author": "trungydang",
+    "license": "CC BY 3.0",
+    "license_url": "https://creativecommons.org/licenses/by/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Trung_tan_thuong_mai_SCVivo_,_phuong_Tan_phong_,_quan_7,_tp_hcm_vn_-_panoramio.jpg",
+    "via": "osm"
+   }
+  ],
+  "osm:way/37629143": [
+   {
+    "file": "1acebb91c223.webp",
+    "thumb": "1acebb91c223.thumb.webp",
+    "author": "Aaron from san francisco, United States",
+    "license": "CC BY-SA 2.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Ho_Chi_Minh_museum,_Hanoi_2.jpg",
+    "via": "osm"
+   }
+  ],
+  "osm:way/376923094": [
+   {
+    "file": "98edbaa5cd95.webp",
+    "thumb": "98edbaa5cd95.thumb.webp",
+    "author": "Tucker Smallwood",
+    "license": "CC BY 3.0",
+    "license_url": "https://creativecommons.org/licenses/by/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Vietnam-021-3rd-Field-front.jpg",
+    "via": "osm"
+   }
+  ],
+  "osm:way/37933258": [
+   {
+    "file": "2b5a6f37e337.webp",
+    "thumb": "2b5a6f37e337.thumb.webp",
+    "author": "Rungbachduong",
+    "license": "Public domain",
+    "license_url": null,
+    "source_url": "https://commons.wikimedia.org/wiki/File:Vietnam_Museum_of_Revolution.JPG",
+    "via": "osm"
+   }
+  ],
+  "osm:way/463548000": [
+   {
+    "file": "e82ca8b5d58f.webp",
+    "thumb": "e82ca8b5d58f.thumb.webp",
+    "author": "Syced",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source_url": "https://commons.wikimedia.org/wiki/File:July_2023_Suoi_Tien_Park.jpg",
+    "via": "osm"
+   }
+  ],
+  "osm:way/472074784": [
+   {
+    "file": "fa96ff228666.webp",
+    "thumb": "fa96ff228666.thumb.webp",
+    "author": "Kevin Rutherford from United States",
+    "license": "CC BY-SA 2.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Bach_Dang_Quay_(52681304130).jpg",
+    "via": "osm"
+   }
+  ],
+  "osm:way/500888743": [
+   {
+    "file": "2c0bf302e634.webp",
+    "thumb": "2c0bf302e634.thumb.webp",
+    "author": "Vano111ru",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Tao_Dan_Park.jpg",
+    "via": "osm"
+   }
+  ],
+  "osm:way/556234623": [
+   {
+    "file": "217724d049e2.webp",
+    "thumb": "217724d049e2.thumb.webp",
+    "author": "Blueconcorde",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Van_Hanh_Mall_(2).jpg",
+    "via": "osm"
+   }
+  ],
+  "osm:way/704147278": [
+   {
+    "file": "23a4ddef1f24.webp",
+    "thumb": "23a4ddef1f24.thumb.webp",
+    "author": "Aumusee",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Vietnamese_Women%27s_Museum,_Women%27s_Fashion_section.JPG",
+    "via": "osm"
+   }
+  ],
+  "osm:way/802157425": [
+   {
+    "file": "bde08f2c1a14.webp",
+    "thumb": "bde08f2c1a14.thumb.webp",
+    "author": "thalling55",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Museum_of_Fine_Arts,_HCMC.jpg",
+    "via": "osm"
+   }
+  ],
+  "osm:way/808022726": [
+   {
+    "file": "b4551243c61c.webp",
+    "thumb": "b4551243c61c.thumb.webp",
+    "author": "Gary Todd",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Ho_Chi_Minh_Museum,_Saigon.jpg",
+    "via": "osm"
+   }
+  ],
+  "ovt:0ad5ed62-904c-4c90-a1b9-c738264e58dd": [
+   {
+    "file": "55527c377bd5.webp",
+    "thumb": "55527c377bd5.thumb.webp",
+    "author": "Clay Gilliland",
+    "license": "CC BY-SA 2.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Hanoi,_Vietnam_(12036443176).jpg",
+    "via": "osm"
+   }
+  ],
+  "ovt:45c3aefa-2c12-47aa-b217-1fc926b9872c": [
+   {
+    "file": "d1c63ca75ee1.webp",
+    "thumb": "d1c63ca75ee1.thumb.webp",
+    "author": "Prenn",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Diamond_Plaza,_Ho_Chi_Minh_City.JPG",
+    "via": "wikidata"
+   }
+  ],
+  "ovt:47c5dec0-a297-4559-9f83-6ac3ceea904d": [
+   {
+    "file": "020ee11409f9.webp",
+    "thumb": "020ee11409f9.thumb.webp",
+    "author": "Bùi Thụy Đào Nguyên",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:%C4%90%C3%ACnh_Ch%C3%AD_H%C3%B2a.jpg",
+    "via": "wikidata"
+   }
+  ],
+  "ovt:7865dfcb-1314-432d-b434-2f68db45f95f": [
+   {
+    "file": "77eab4720b85.webp",
+    "thumb": "77eab4720b85.thumb.webp",
+    "author": "Lacessori",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Ch%E1%BB%A3_Kim_Bi%C3%AAn_06_2022.jpg",
+    "via": "wikidata"
+   }
+  ],
+  "ovt:84db8493-c750-4992-bf7b-4efefe223f1b": [
+   {
+    "file": "9bd8685fe85c.webp",
+    "thumb": "9bd8685fe85c.thumb.webp",
+    "author": "Grenouille vert",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Hanoi_Museum.jpg",
+    "via": "wikidata"
+   }
+  ],
+  "ovt:9e810826-0d3c-4c85-81b2-d7b465f70729": [
+   {
+    "file": "3c94bfc1609a.webp",
+    "thumb": "3c94bfc1609a.thumb.webp",
+    "author": "Juliana Ng from Singapore",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Dong_Xuan_market.jpg",
+    "via": "wikidata"
+   }
+  ],
+  "ovt:d24d67f4-961b-4489-b09d-9349b4539f8c": [
+   {
+    "file": "a679ed9b4d6c.webp",
+    "thumb": "a679ed9b4d6c.thumb.webp",
+    "author": "Christophe95",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:War_Remnants_Museum.jpg",
+    "via": "wikidata"
+   },
+   {
+    "file": "38c601df924c.webp",
+    "thumb": "38c601df924c.thumb.webp",
+    "author": "Prenn",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:War_Remnants_Museum,_HCMC,_front.JPG",
+    "via": "wikidata"
+   }
+  ],
+  "ovt:e21059dd-9e60-4945-ad43-5f0bb66fae15": [
+   {
+    "file": "38ec0d0c81bd.webp",
+    "thumb": "38ec0d0c81bd.thumb.webp",
+    "author": "Cenyic",
+    "license": "CC BY 3.0",
+    "license_url": "https://creativecommons.org/licenses/by/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Van_Thanh_Park,_Saigon_-_panoramio.jpg",
+    "via": "wikidata"
+   }
+  ],
+  "ovt:eae0618c-471a-4e61-ad92-5f5373e17214": [
+   {
+    "file": "38ec0d0c81bd.webp",
+    "thumb": "38ec0d0c81bd.thumb.webp",
+    "author": "Cenyic",
+    "license": "CC BY 3.0",
+    "license_url": "https://creativecommons.org/licenses/by/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Van_Thanh_Park,_Saigon_-_panoramio.jpg",
+    "via": "wikidata"
+   }
+  ],
+  "ovt:ebe226c4-ab54-4d5f-9c36-1acfd8788c3a": [
+   {
+    "file": "23a4ddef1f24.webp",
+    "thumb": "23a4ddef1f24.thumb.webp",
+    "author": "Aumusee",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Vietnamese_Women%27s_Museum,_Women%27s_Fashion_section.JPG",
+    "via": "wikidata"
+   }
+  ]
+ }
+}

@@ -14,7 +14,14 @@ import { usePresenceStore } from '../../store/usePresenceStore';
 import { useSharedTransitionName } from '../../motion/viewTransition';
 import { getMotionTier } from '../../motion/useMotionTier';
 import { duration } from '../../motion/tokens';
-import { curatedLoaded, curatedPhotos, findCurated, loadCurated, type CuratedData } from '../../room/curated';
+import {
+  curatedLoaded,
+  curatedPhotos,
+  findCurated,
+  loadCurated,
+  openPhotos,
+  type CuratedData,
+} from '../../room/curated';
 import {
   adjacentPlaceId,
   detailKeyAction,
@@ -142,9 +149,17 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
       ? curatedPhotos(curated, curatedData).map((p) => ({
           src: p.src,
           alt: t('place.detail.photoAlt', { name, kind: t(`place.detail.photoKind.${p.kind}`) }),
+          ...(p.credit ? { credit: p.credit } : {}),
         }))
       : [];
     if (own.length > 0) return own;
+    // Tầng 2 (T-119): ảnh Commons của đúng quán theo `external_id`, có ghi công
+    const open = openPhotos(curated?.external_id || externalId, curatedData).map((p) => ({
+      src: p.src,
+      alt: t('place.detail.openPhotoAlt', { name }),
+      credit: p.credit,
+    }));
+    if (open.length > 0) return open;
     const brand = brandPhoto(brandKey, brandData);
     return brand
       ? [
@@ -155,7 +170,7 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
           },
         ]
       : [];
-  }, [curated, curatedData, brandKey, brandData, name, t]);
+  }, [curated, curatedData, externalId, brandKey, brandData, name, t]);
 
   // Tầng 2 → 3: UI Kit thử trước, hỏng/quá 4 s thì iframe Embed
   const hasKey = Boolean(GOOGLE_MAPS_BROWSER_KEY);
@@ -163,7 +178,7 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
   useEffect(() => setUiKit('pending'), [identity]);
   const tiers = detailTiers({
     curated,
-    curatedPhotoCount: photos.filter((p) => !p.brand).length, // ảnh thương hiệu không phải ảnh tuyển chọn
+    curatedPhotoCount: photos.filter((p) => !p.brand).length, // ảnh thương hiệu không phải ảnh của quán; ảnh nguồn mở thì là
     hasKey,
     canMatchGoogle: Boolean(googlePlaceId || (externalId && lat != null && lng != null)),
     canEmbed: Boolean(name || (lat != null && lng != null)),

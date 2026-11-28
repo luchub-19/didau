@@ -235,6 +235,8 @@ export const en: Messages = {
       brandPhoto: '{{brand}} brand photo',
       brandPhotoAlt: '{{brand}} brand photo',
       brandCredit: '{{author}} · {{license}}',
+      photoCredit: 'Photo: {{author}} · {{license}}',
+      openPhotoAlt: 'Photo of {{name}} on Wikimedia Commons',
       mapAttribution: '© OpenFreeMap © OpenMapTiles © OpenStreetMap',
       galleryRole: 'carousel',
       galleryLabel: 'Photos of {{name}}',

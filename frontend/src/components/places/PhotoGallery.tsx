@@ -12,6 +12,8 @@ export interface GalleryPhoto {
   alt: string;
   /** Ảnh đại diện thương hiệu (T-118, không phải đúng quán này): hiện chú thích + ghi công tác giả/license. */
   brand?: { name: string; author: string; license: string; href: string | null };
+  /** Ảnh nguồn mở của đúng quán (T-119, Commons; cả ảnh tuyển chọn lấy từ Commons): ghi công tác giả/license. */
+  credit?: { author: string; license: string; href: string | null };
 }
 
 export interface PhotoGalleryProps {
@@ -94,29 +96,36 @@ const EmptyGallery: React.FC<Pick<PhotoGalleryProps, 'category' | 'placeName' | 
 };
 
 /**
- * Chú thích ảnh thương hiệu (T-118): nói rõ không phải ảnh đúng chi nhánh + ghi công (CC-BY/CC-BY-SA bắt buộc).
- * Dải nằm cuối khung, nền đặc (axe: không dùng opacity cho chữ nhỏ); không chiếm chỗ trong luồng → CLS 0.
+ * Dải ghi công ở cuối khung (CC-BY/CC-BY-SA bắt buộc): ảnh thương hiệu (T-118) thêm nhãn "Ảnh của thương hiệu X" để nói
+ * rõ không phải ảnh đúng chi nhánh; ảnh nguồn mở (T-119) chỉ ghi "Ảnh: tác giả · license". Nền đặc (axe: không dùng
+ * opacity cho chữ nhỏ); dải đè lên ảnh, không chiếm chỗ trong luồng → CLS 0.
  */
-const BrandCredit: React.FC<{ brand: NonNullable<GalleryPhoto['brand']> }> = ({ brand }) => {
+const CreditStrip: React.FC<{ photo: GalleryPhoto }> = ({ photo }) => {
   const { t } = useTranslation();
-  const credit = t('place.detail.brandCredit', { author: brand.author, license: brand.license });
+  const c = photo.brand ?? photo.credit;
+  if (!c) return null;
+  const text = photo.brand
+    ? t('place.detail.brandCredit', { author: c.author, license: c.license })
+    : t('place.detail.photoCredit', { author: c.author, license: c.license });
   return (
     <p
-      data-testid="brand-credit"
-      className="absolute inset-x-0 bottom-0 m-0 flex flex-wrap items-center gap-x-2 bg-surface px-3 py-1 text-caption text-ink-2"
+      data-testid={photo.brand ? 'brand-credit' : 'photo-credit'}
+      className="absolute inset-x-0 bottom-0 m-0 flex h-7 flex-nowrap items-center gap-x-2 overflow-hidden bg-surface px-3 text-caption text-ink-2"
     >
-      <span className="font-semibold text-ink">{t('place.detail.brandPhoto', { brand: brand.name })}</span>
-      {brand.href ? (
+      {photo.brand && (
+        <span className="shrink-0 font-semibold text-ink">{t('place.detail.brandPhoto', { brand: photo.brand.name })}</span>
+      )}
+      {c.href ? (
         <a
-          href={brand.href}
+          href={c.href}
           target="_blank"
           rel="noopener noreferrer"
           className="min-w-0 truncate underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
         >
-          {credit}
+          {text}
         </a>
       ) : (
-        <span className="min-w-0 truncate">{credit}</span>
+        <span className="min-w-0 truncate">{text}</span>
       )}
     </p>
   );
@@ -170,6 +179,9 @@ export const PhotoGallery: React.FC<PhotoGalleryProps> = ({ photos, category, pl
     }
   };
 
+  // Ảnh hiện tại có dải ghi công (cao 28 px) → nhấc "1/N" và chấm trang lên trên dải
+  const credited = Boolean(photos[index]?.brand || photos[index]?.credit);
+
   if (count === 0) {
     return <EmptyGallery category={category} placeName={placeName} size={size} lat={lat} lng={lng} />;
   }
@@ -205,17 +217,20 @@ export const PhotoGallery: React.FC<PhotoGalleryProps> = ({ photos, category, pl
         ))}
       </div>
 
-      {photos[index]?.brand && <BrandCredit brand={photos[index].brand} />}
+      {photos[index] && <CreditStrip photo={photos[index]} />}
 
       {count > 1 && (
         <>
           <span
-            className="absolute right-3 bottom-3 rounded-chip bg-ink/70 px-2.5 py-0.5 text-caption font-semibold text-bg tabular-nums"
+            className={`absolute right-3 ${credited ? 'bottom-10' : 'bottom-3'} rounded-chip bg-ink/70 px-2.5 py-0.5 text-caption font-semibold text-bg tabular-nums`}
             aria-live="polite"
           >
             {t('place.detail.photoCount', { current: index + 1, total: count })}
           </span>
-          <div className="absolute inset-x-0 bottom-4 flex justify-center gap-1.5 pointer-events-none" aria-hidden="true">
+          <div
+            className={`absolute inset-x-0 ${credited ? 'bottom-11' : 'bottom-4'} flex justify-center gap-1.5 pointer-events-none`}
+            aria-hidden="true"
+          >
             {photos.map((p, i) => (
               <span
                 key={p.src}

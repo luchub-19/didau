@@ -83,6 +83,12 @@ Trang chi tiết: bộ ảnh lấy tầng 1–3 (nhiều ảnh), nếu không c�
 - Mọi ảnh nguồn mở hiện **ghi công** trong `PhotoGallery` (tác giả · license · link) — bắt buộc với CC-BY-SA.
 - 38 quán tuyển chọn: script đề xuất ứng viên vào `curated-inbox/` kèm `source` đầy đủ (URL, tác giả, license); người duyệt bằng
   `docs/phase5/curated-checklist.html` (một lượt bấm giữ/bỏ, không phải đi chụp). `curated_images.py` ghi `source` thật thay `"user"`.
+- **Đã làm (T-119, 2026-11-28) — chỉ Commons** (người dùng chọn: Mapillary để task sau khi có token + trả lời G1 câu 1).
+  `scripts/place_photos.py`: ngoài geosearch còn 2 nguồn chính xác hơn — thẻ OSM của quán (`wikimedia_commons`/`image`/`wikidata`
+  có toạ độ ≤ 500 m) và mục Wikidata có ảnh mà nhãn **trùng nguyên** tên quán (hoặc đoạn đầu trước " - ") ≤ 150 m (≤ 60 m với
+  FOOD/DRINK). Khớp lỏng theo từ bị bỏ (đo: 331 khớp, đa số là quán trong mall/cạnh địa danh). Manifest
+  `frontend/src/curated/open.json` nạp cùng `loadCurated()`; ứng viên tuyển chọn ở `curated-inbox/candidates/`, duyệt bằng
+  checkbox trong checklist → lệnh `curated_images.py --keep`.
 
 ## 5. Câu hỏi cho người dùng (G1, trả lời sau khi xem số đo T-116 + ảnh mẫu T-117)
 1. Mapillary: nếu ≥ X % quán có ảnh nhìn về quán trong 50 m **và** contact sheet trông dùng được thì đưa vào tầng 2. Đề xuất

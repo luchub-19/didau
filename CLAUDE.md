@@ -13,7 +13,7 @@ Trang chủ `/` = landing "Sài Gòn về đêm" (`frontend/src/landing/**`): he
 
 ## Giai đoạn 10 "Ảnh quán" (T-116 → T-121) — PLAN lập 2026-11-21, CHỜ G0 (duyệt plan); làm sau buổi trình bày 2026-11-23
 Thẻ quán chưa có ảnh (snapshot 44 226 quán không có ảnh; 38 tuyển chọn T-70 có 0 file). Tầng ảnh: tuyển chọn → nguồn mở có ghi công → ảnh thương hiệu → bản đồ thu nhỏ (luôn có).
-Plan + nguồn đã loại: `docs/phase10/PLAN.md`; tiến độ: `docs/phase10/PROGRESS.md`. T-117 (bản đồ thu nhỏ) + T-118 (ảnh thương hiệu, CR-20) xong 2026-11-28.
+Plan + nguồn đã loại: `docs/phase10/PLAN.md`; tiến độ: `docs/phase10/PROGRESS.md`. T-117 (bản đồ thu nhỏ) + T-118 (ảnh thương hiệu, CR-20) + T-119 (ảnh Commons đúng quán `curated/open.json`, chỉ Commons — Mapillary chờ token) xong 2026-11-28.
 - **Bẫy:** không ảnh người dùng, không cào FB/Foody, không ảnh AI, không Place Photos API ở thẻ; Google chỉ UI Kit ở trang chi tiết (đã code). Ảnh CC-BY-SA phải hiện ghi công.
 
 ## Giai đoạn 9 "Quả cầu tải bản đồ" (T-110 → T-115) — T-115 XONG 2026-11-21, CHỜ G2 (người dùng xem bản build thật, quyết trần trễ + sửa khoá 30 fps)
