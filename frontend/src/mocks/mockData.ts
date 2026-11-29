@@ -14,7 +14,7 @@ export const MOCK_MEMBER_TOKEN = 'b2c3d4e5-f6a7-8b9c-0d1e-2f3a4b5c6d7e';
 
 export const mockRoom: Room = {
   id: 'c1f7a0b3-6c8a-4d45-9e28-86d48e89ef21',
-  code: 'DIDAU8',
+  code: 'TRIP08',
   title: 'Cuối tuần ăn sập Sài Gòn',
   description: 'Lên kèo ăn uống từ sáng tới đêm thứ 7',
   event_date: '2026-10-24',

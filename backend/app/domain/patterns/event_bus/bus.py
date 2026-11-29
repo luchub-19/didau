@@ -63,7 +63,7 @@ class IEventBus(ABC):
 
 
 class InMemoryEventBus(IEventBus):
-    """EventBus vận hành trong bộ nhớ (In-Memory Pub/Sub) cho ứng dụng Đi Đâu.
+    """EventBus vận hành trong bộ nhớ (In-Memory Pub/Sub) cho ứng dụng Tripper.
 
     Hỗ trợ:
     - Đăng ký IEventHandler hoặc async callable.

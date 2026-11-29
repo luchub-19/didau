@@ -32,11 +32,11 @@ describe('T-16: Token Storage & Global Zustand Stores', () => {
     expect(tokenStorage.hasToken()).toBe(false);
 
     tokenStorage.setToken('test-token-123');
-    tokenStorage.setRoomCode('DIDAU8');
+    tokenStorage.setRoomCode('TRIP08');
 
     expect(tokenStorage.getToken()).toBe('test-token-123');
     expect(tokenStorage.hasToken()).toBe(true);
-    expect(tokenStorage.getRoomCode()).toBe('DIDAU8');
+    expect(tokenStorage.getRoomCode()).toBe('TRIP08');
 
     tokenStorage.clearToken();
     expect(tokenStorage.getToken()).toBeNull();

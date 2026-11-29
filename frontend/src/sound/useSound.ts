@@ -1,13 +1,18 @@
-// Công tắc âm thanh toàn app, lưu ở localStorage 'didau.sound' ('on' | 'off', mặc định tắt).
+// Công tắc âm thanh toàn app, lưu ở localStorage 'tripper.sound' ('on' | 'off', mặc định tắt).
 // Nút bật/tắt: góc header trang chủ + Cài đặt tab Nhóm (làm ở T-61, docs/phase4/DESIGN.md §5).
 import { useCallback, useSyncExternalStore } from 'react';
 import { createSoundEngine, type SoundEngine, type SoundName } from './sound';
 
-export const SOUND_STORAGE_KEY = 'didau.sound';
+export const SOUND_STORAGE_KEY = 'tripper.sound';
+const LEGACY_SOUND_STORAGE_KEY = 'didau.sound';
 
 function readSaved(): boolean {
   try {
-    return typeof window !== 'undefined' && window.localStorage?.getItem(SOUND_STORAGE_KEY) === 'on';
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    const saved =
+      window.localStorage.getItem(SOUND_STORAGE_KEY) ??
+      window.localStorage.getItem(LEGACY_SOUND_STORAGE_KEY);
+    return saved === 'on';
   } catch {
     // localStorage bị chặn (trình duyệt riêng tư): coi như tắt
     return false;

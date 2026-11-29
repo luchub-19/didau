@@ -1,18 +1,18 @@
 services:
   db:
     image: postgres:15-alpine
-    container_name: didau_db
+    container_name: tripper_db
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: didau
+      POSTGRES_DB: tripper
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d didau"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d tripper"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -21,12 +21,12 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: didau_backend
+    container_name: tripper_backend
     restart: unless-stopped
     ports:
       - "8000:8000"
     environment:
-      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@db:5432/didau
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@db:5432/tripper
       - APP_ENV=development
       - HOST=0.0.0.0
       - PORT=8000
@@ -48,7 +48,7 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    container_name: didau_frontend
+    container_name: tripper_frontend
     restart: unless-stopped
     ports:
       - "5173:5173"

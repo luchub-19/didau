@@ -2,7 +2,7 @@ from typing import Any
 
 
 class AppException(Exception):
-    """Exception cơ sở cho mọi lỗi nghiệp vụ trong hệ thống Đi Đâu."""
+    """Exception cơ sở cho mọi lỗi nghiệp vụ trong hệ thống Tripper."""
 
     def __init__(
         self,

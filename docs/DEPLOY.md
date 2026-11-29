@@ -1,6 +1,6 @@
-# HƯỚNG DẪN TRIỂN KHAI HỆ THỐNG "ĐI ĐÂU" (DEPLOYMENT GUIDE)
+# HƯỚNG DẪN TRIỂN KHAI HỆ THỐNG "TRIPPER" (DEPLOYMENT GUIDE)
 
-Tài liệu này cung cấp hướng dẫn chi tiết về kiến trúc triển khai, danh sách biến môi trường, quy trình cập nhật và các lưu ý vận hành khi đưa ứng dụng "Đi Đâu" lên môi trường Production.
+Tài liệu này cung cấp hướng dẫn chi tiết về kiến trúc triển khai, danh sách biến môi trường, quy trình cập nhật và các lưu ý vận hành khi đưa ứng dụng "Tripper" lên môi trường Production.
 
 ---
 
@@ -43,7 +43,7 @@ flowchart TD
 | `PORT` | Không | `8000` (Render tự cấp cổng) | Cổng mạng Uvicorn lắng nghe. |
 | `DATABASE_URL` | Có | `postgresql://user:pass@ep-xyz.aws.neon.tech/neondb?sslmode=require` | Chuỗi kết nối Neon PostgreSQL (Direct connection). Mã nguồn tự động chuẩn hóa sang asyncpg driver. |
 | `ALLOWED_ORIGINS` | Có | `https://your-app.vercel.app` | Danh sách domain frontend được phép gọi API (CORS) và mở kết nối WebSocket (kiểm tra `Origin`). Phân tách bằng dấu phẩy. Không chứa dấu `/` ở cuối. |
-| `NOMINATIM_USER_AGENT` | Không | `DiDau/1.0 (student project)` | Header User-Agent gửi kèm khi gọi OpenStreetMap / Nominatim API theo quy định OSM Policy. |
+| `NOMINATIM_USER_AGENT` | Không | `Tripper/1.0 (student project)` | Header User-Agent gửi kèm khi gọi OpenStreetMap / Nominatim API theo quy định OSM Policy. |
 | `SEED_DEMO` | Không | `false` | Nếu đặt `true`, container sẽ chạy nạp dữ liệu mẫu (`app.core.seed`) mỗi khi khởi động. |
 | `PLACES_PROVIDER` | Không | `osm` | `osm` (mặc định, không cần key) hoặc `google` (bật khớp `place_id`). Thiếu key hoặc vượt quota thì tự lùi về `osm`. |
 | `GOOGLE_MAPS_SERVER_KEY` | Chỉ khi `google` | _(trống)_ | Key phía server, chỉ bật *Places API (New)*. Để trống thì `/pois/google-match` trả `reason=NO_KEY`. |
@@ -112,7 +112,7 @@ flowchart TD
 1. **Cơ chế ngủ đông của Render (Spin-down on Idle):**
    - Trên gói Free của Render, web service sẽ **tự động ngủ (spin down)** nếu không có request nào gửi tới trong vòng **15 phút**.
    - Khi có request đầu tiên đánh thức server: Render cần khoảng **50 giây đến 1 phút 15 giây** để khởi động lại container.
-   - **Xử lý phía Client:** Frontend "Đi Đâu" đã được tích hợp bộ phát hiện Cold Start: nếu request đầu tiên chưa có phản hồi sau 3 giây, ứng dụng sẽ hiển thị thông báo thân thiện: *"Đang đánh thức máy chủ, chờ khoảng 1 phút nhé…"*, tự động gửi lại request kiểm tra mỗi 5 giây (tối đa 2 phút) và WebSocket client duy trì kết nối retry liên tục.
+   - **Xử lý phía Client:** Frontend "Tripper" đã được tích hợp bộ phát hiện Cold Start: nếu request đầu tiên chưa có phản hồi sau 3 giây, ứng dụng sẽ hiển thị thông báo thân thiện: *"Đang đánh thức máy chủ, chờ khoảng 1 phút nhé…"*, tự động gửi lại request kiểm tra mỗi 5 giây (tối đa 2 phút) và WebSocket client duy trì kết nối retry liên tục.
 2. **Neon Serverless Compute Suspension:**
    - Database trên Neon tự động suspend khi không có truy vấn trong 5 phút. Khi Uvicorn gửi query, Neon khôi phục lại chỉ trong vòng vài trăm mili-giây.
 3. **Giới hạn số worker:**

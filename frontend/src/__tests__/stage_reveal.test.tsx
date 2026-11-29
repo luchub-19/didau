@@ -278,11 +278,11 @@ describe('T-61: nút thật sau màn công bố (actions)', () => {
     expect(fallback).toContain('DTSTART:20261030T170000');
   });
 
-  it('T-98: PRODID Hangoutplanner và UID @hangoutplanner', () => {
+  it('PRODID Tripper và UID @tripper', () => {
     const ics = buildIcs({ room, place, url: 'u' });
-    expect(ics).toContain('PRODID:-//Hangoutplanner//VN');
-    expect(ics).toMatch(/UID:r1-p1@hangoutplanner/);
-    expect(ics).not.toMatch(/Di Dau|@didau/);
+    expect(ics).toContain('PRODID:-//Tripper//VN');
+    expect(ics).toMatch(/UID:r1-p1@tripper/);
+    expect(ics).not.toMatch(/Di Dau|@didau|Hangoutplanner|@hangoutplanner/);
   });
 
   it('khung giờ qua nửa đêm: giờ kết thúc sang ngày sau', () => {
@@ -301,8 +301,8 @@ describe('T-61: nút thật sau màn công bố (actions)', () => {
   });
 
   it('tên tệp lịch không dấu', () => {
-    expect(icsFileName('Đông Phương Quán')).toBe('hangoutplanner-dong-phuong-quan.ics');
-    expect(icsFileName('!!!')).toBe('hangoutplanner-plan.ics');
+    expect(icsFileName('Đông Phương Quán')).toBe('tripper-dong-phuong-quan.ics');
+    expect(icsFileName('!!!')).toBe('tripper-plan.ics');
   });
 });
 
