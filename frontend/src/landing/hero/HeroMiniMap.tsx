@@ -18,7 +18,7 @@ import {
   snapshotAndRelease,
   type PointMap,
 } from '../map';
-import { WIDE_MIN } from './riders';
+import { WIDE_MIN } from './riderAnimation';
 
 export interface PinModel {
   id: PlaceId;

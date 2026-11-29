@@ -1,7 +1,7 @@
 // Dàn nhân vật của landing (gđ11, PLAN §3 mục 10): đúng ca demo gđ8. Tên nhân vật chỉ nằm ở file này
 // (và chuỗi i18n dùng chung tên) để đổi một lần là xong nếu bị hỏi bản quyền.
 // CR-11: bốn bạn chỉ gắn với MÃ QUẬN, không bao giờ có toạ độ nhà; toạ độ quận đại diện nằm ở data/demoCase.json (T-122).
-import { characterDataUri } from '../components/ui/characterAvatar';
+import { characterDataUri } from '../components/ui/characterAvatarUtils';
 
 /** 12 quận có chip "Bạn ở quận nào?" (nhãn ở i18n `landing.district.*`). */
 export const DISTRICT_CODES = ['q1', 'q3', 'q5', 'q7', 'bt', 'pn', 'tb', 'gv', 'td', 'q12', 'btn', 'nb'] as const;

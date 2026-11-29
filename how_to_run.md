@@ -1,4 +1,4 @@
-# Hướng dẫn cài đặt & chạy Hangout Planner trên Localhost
+# Hướng dẫn cài đặt & chạy Tripper trên Localhost
 
 Tài liệu này dành cho cả thành viên dùng **Windows (PowerShell)** và **Linux (Ubuntu/Debian — Bash)**.
 
@@ -116,15 +116,15 @@ Bạn **không cần cài lẻ từng thư viện** — chỉ cần chạy 1 l�
 
 ### Cách 1: Chạy nhanh chế độ Mock (MSW) — Chỉ cần Frontend
 
-> **Phù hợp khi:** muốn mở web lên test giao diện, luồng tạo phòng, bỏ phiếu, phá hoà OMP + *"Vì sao?"*, kéo-thả lịch, xuất kế hoạch ngay lập tức mà **không cần cài Docker hay PostgreSQL**.
+> **Phù hợp khi:** muốn mở web lên test giao diện, luồng **Kho quán → Chuỗi Hoạt động → Bỏ phiếu & Sổ ghi chú chung → Gợi ý OMP + DP → Kéo-thả lịch giờ → Xuất kế hoạch** ngay lập tức mà **không cần cài Docker hay PostgreSQL**.
 >
-> **Giới hạn:** dữ liệu sống tạm trong RAM trình duyệt (F5 sẽ reset về phòng mẫu `DIDAU8`) và không đồng bộ WebSocket giữa nhiều máy/nhiều tab thật.
+> **Giới hạn:** dữ liệu hoạt động/ghi chú lưu trong trình duyệt (`localStorage`) và backend mock chạy trong RAM (tải lại phòng mẫu **`TRIP08`** hoặc bí danh `DIDAU8`), chưa đồng bộ WebSocket giữa nhiều máy thật.
 
-- **Windows (PowerShell):**
+- **Windows (PowerShell):** *(dùng `npm.cmd` nếu PowerShell chặn file `npm.ps1`)*
   ```powershell
   cd frontend
   $env:VITE_ENABLE_MOCK="true"
-  npm run dev
+  npm.cmd run dev
   ```
 - **Linux (Bash):**
   ```bash
@@ -133,7 +133,7 @@ Bạn **không cần cài lẻ từng thư viện** — chỉ cần chạy 1 l�
   ```
 
 - **Truy cập:** `http://localhost:5173`
-- **Phòng mẫu có sẵn:** nhập mã **`DIDAU8`** (hoặc tự tạo phòng mới).
+- **Phòng mẫu có sẵn:** bấm **Nhập mã** → mã **`TRIP08`** (hoặc `DIDAU8`), tên **`HoangNam`** (vai Chủ phòng; tên khác là Thành viên). Hoặc bấm **Tạo phòng** để tạo phòng mới từ đầu với Kho quán trống.
 - **Mẹo test nhanh ca hoà phiếu OMP trong chế độ Mock:** mở DevTools (`F12`) → tab **Console** → chạy:
   ```js
   localStorage.setItem('didau.mock.tieDemo', '1'); location.reload();
@@ -174,7 +174,7 @@ Chạy đầy đủ cả **Database PostgreSQL thật (`:5432`)**, **Backend Fas
 
 #### Nhánh 3A — Chạy 1 lệnh bằng Docker Compose *(khuyên dùng nhất)*
 
-Tự động dựng PostgreSQL 15, chạy migration Alembic, nạp ~70.000 quán (HCM & HN) vào DB, tạo phòng mẫu `DIDAU8`, bật Backend và Frontend.
+Tự động dựng PostgreSQL 15, chạy migration Alembic, nạp ~70.000 quán (HCM & HN) vào DB, tạo phòng mẫu `TRIP08`, bật Backend và Frontend.
 
 - **Windows (PowerShell)** *(nhớ mở app **Docker Desktop** chạy sẵn trước)*:
   ```powershell
@@ -191,7 +191,7 @@ Tự động dựng PostgreSQL 15, chạy migration Alembic, nạp ~70.000 quán
 - **Truy cập:**
   - Web Frontend: `http://localhost:5173`
   - Tài liệu API (Swagger): `http://localhost:8000/docs`
-  - Phòng mẫu: **`DIDAU8`**
+  - Phòng mẫu: **`TRIP08`** (chủ phòng: `HoangNam`)
 - **Dừng và dọn container:**
   - Nhấn `Ctrl + C`, sau đó chạy (giống nhau trên cả Windows & Linux):
     ```bash
@@ -212,7 +212,7 @@ Dùng Docker chỉ để bật riêng PostgreSQL (`:5432`), còn Backend chạy 
 ```bash
 docker compose up -d db
 ```
-*(Nếu bạn tự cài PostgreSQL trực tiếp trên máy không qua Docker, hãy tạo database tên `didau` với user/password là `postgres`/`postgres` ở cổng `5432` rồi bỏ qua bước 1.)*
+*(Nếu bạn tự cài PostgreSQL trực tiếp trên máy không qua Docker, hãy tạo database tên `tripper` với user/password là `postgres`/`postgres` ở cổng `5432` rồi bỏ qua bước 1.)*
 
 **Bước 2 — Terminal 1: Chạy Backend (`:8000`):**
 
@@ -264,7 +264,7 @@ poetry run python ../scripts/seed_demo_genz.py http://localhost:8000 --frontend 
 
 *(Giống nhau trên Windows PowerShell & Linux Bash)*
 
-- **Kiểm tra Frontend:**
+- **Kiểm tra Frontend:** *(trên Windows PowerShell dùng `npm.cmd` nếu máy chặn `npm.ps1`)*
   ```bash
   cd frontend
   npm run lint

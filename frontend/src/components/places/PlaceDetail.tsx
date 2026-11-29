@@ -11,6 +11,9 @@ import { usePlaceStore } from '../../store/usePlaceStore';
 import { useRoomStore } from '../../store/useRoomStore';
 import { useMapStore } from '../../store/useMapStore';
 import { usePresenceStore } from '../../store/usePresenceStore';
+import { useActivityStore } from '../../store/useActivityStore';
+import { activityOfPlace, sortActivities } from '../../room/activities';
+import { PlaceNotesSection } from './PlaceNotesSection';
 import { useSharedTransitionName } from '../../motion/viewTransition';
 import { getMotionTier } from '../../motion/useMotionTier';
 import { duration } from '../../motion/tokens';
@@ -99,6 +102,10 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
   const members = useRoomStore((s) => s.members);
   const currentMemberId = useRoomStore((s) => s.currentMember?.id);
   const pulses = usePresenceStore((s) => s.pulses);
+  const activityRoomId = useActivityStore((s) => s.roomId);
+  const activities = useActivityStore((s) => s.activities);
+  const assignPlace = useActivityStore((s) => s.assignPlace);
+  const [pickActivityOpen, setPickActivityOpen] = useState(false);
 
   // Quán đã có trong phòng (kể cả khi mở từ POI đã được thêm)
   const existing = useMemo(() => {
@@ -191,7 +198,16 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
       .slice(0, MAX_LIKER_AVATARS);
   }, [existing, pulses, currentMemberId, members]);
 
-  const finalized = room.status === 'FINALIZED' || room.status === 'COMPLETED';
+  const activitySystemActive = activityRoomId === room.id;
+  const assignedActivity = useMemo(
+    () => (existing && activitySystemActive ? activityOfPlace(existing.id, activities) : null),
+    [existing, activitySystemActive, activities],
+  );
+  const inPoolOnly = Boolean(existing && activitySystemActive && !assignedActivity);
+  const orderedActivities = useMemo(() => sortActivities(activities), [activities]);
+  const finalized = assignedActivity
+    ? assignedActivity.lockedPlaceId === existing?.id
+    : room.status === 'FINALIZED' || room.status === 'COMPLETED';
   const reviewKey = reviewKeyFor(existing, poi);
   const intro = curated ? curated.intro[lang] : null;
   const tryList = curated ? curated.try[lang] : [];
@@ -460,7 +476,8 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
             </section>
           )}
 
-          {/* 5. Đánh giá: bạn bè rồi Google (UI Kit, chỉ khi có key) */}
+          {/* 5. Sổ ghi chú chung & Đánh giá */}
+          {existing && <PlaceNotesSection placeId={existing.id} />}
           <section className="flex flex-col gap-3" aria-label={t('place.detail.reviews')}>
             {reviewKey && (
               <InternalReviews
@@ -525,6 +542,43 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
           <Button variant="primary" size="lg" className="w-full" loading={adding} onClick={add}>
             {t('map.place.add')}
           </Button>
+        ) : inPoolOnly ? (
+          <div className="space-y-2" data-testid="detail-pool-bar">
+            <p className="text-caption text-ink-2">{t('workspace.detail.inPoolNotice')}</p>
+            {orderedActivities.length > 0 && (
+              <>
+                <Button
+                  variant="primary"
+                  size="md"
+                  className="w-full"
+                  onClick={() => setPickActivityOpen((v) => !v)}
+                >
+                  {t('workspace.detail.addToActivityBtn')}
+                </Button>
+                {pickActivityOpen && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {orderedActivities.map((act) => (
+                      <button
+                        key={act.id}
+                        type="button"
+                        onClick={() => {
+                          assignPlace(existing.id, act.id);
+                          setPickActivityOpen(false);
+                        }}
+                        className="rounded-full border border-line bg-surface-2 px-3 py-1 text-caption font-medium text-ink hover:border-accent-text hover:bg-accent-soft hover:text-accent-text"
+                      >
+                        +{' '}
+                        {act.customTitle?.trim() ||
+                          (act.presetKey
+                            ? t(`workspace.activities.presets.${act.presetKey}`)
+                            : t('workspace.activities.presets.hangout'))}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
         ) : finalized ? (
           <a
             href={directionsUrl(existing)}

@@ -19,7 +19,7 @@ import {
   type HeroAction,
   type HeroState,
 } from '../heroState';
-import { ARRIVAL, arrivalEndMs, riderSlots, runArrival, type Animatable, RIDER_W } from '../riders';
+import { ARRIVAL, arrivalEndMs, riderSlots, runArrival, type Animatable, RIDER_W } from '../riderAnimation';
 import { SIGNS, SIGN_LIMIT, STREET_W, buildStreet } from '../street';
 
 const noop = () => {};

@@ -16,7 +16,7 @@ import {
   seqDelay,
   unreadAt,
   type ChatMsg,
-} from './chatStory';
+} from './chatStoryScript';
 import './sections.css';
 
 export const ChatStory: React.FC = () => {

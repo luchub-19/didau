@@ -3,7 +3,8 @@ import { useCallback, useSyncExternalStore } from 'react';
 export type Theme = 'system' | 'light' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
 
-export const THEME_STORAGE_KEY = 'didau.theme';
+export const THEME_STORAGE_KEY = 'tripper.theme';
+const LEGACY_THEME_STORAGE_KEY = 'didau.theme';
 
 const memoryStore = new Map<string, string>();
 
@@ -37,7 +38,8 @@ export function getSystemTheme(): ResolvedTheme {
  */
 export function getSavedTheme(): Theme {
   try {
-    const saved = getStorage().getItem(THEME_STORAGE_KEY);
+    const storage = getStorage();
+    const saved = storage.getItem(THEME_STORAGE_KEY) ?? storage.getItem(LEGACY_THEME_STORAGE_KEY);
     if (saved === 'light' || saved === 'dark' || saved === 'system') {
       return saved;
     }

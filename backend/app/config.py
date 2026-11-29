@@ -4,9 +4,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Cấu hình ứng dụng toàn cục cho Đi Đâu Backend."""
+    """Cấu hình ứng dụng toàn cục cho Tripper Backend."""
 
-    APP_NAME: str = "Đi Đâu API"
+    APP_NAME: str = "Tripper API"
     APP_VERSION: str = "1.0.0"
     APP_ENV: str = "development"
     DEBUG: bool = True
@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     TIMEZONE: str = "Asia/Ho_Chi_Minh"
 
     # PostgreSQL Database URL mặc định
-    DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/didau"
+    DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/tripper"
 
     # Allowed Origins (danh sách phân tách bằng dấu phẩy)
     ALLOWED_ORIGINS: str = "http://localhost:5173"
@@ -53,7 +53,7 @@ class Settings(BaseSettings):
     POI_DATA_DIR: str = ""
 
     # Nominatim User-Agent
-    NOMINATIM_USER_AGENT: str = "DiDau/1.0 (student project)"
+    NOMINATIM_USER_AGENT: str = "Tripper/1.0 (student project)"
 
     @property
     def cors_origins(self) -> list[str]:

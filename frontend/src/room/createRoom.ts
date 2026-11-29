@@ -2,7 +2,7 @@
 
 /** Khối ngân sách trong form tạo phòng đang ẩn (gđ6); bật lại = đổi một dòng. */
 export const SHOW_BUDGET_IN_CREATE = false;
-import { avatarUrlFor } from '../components/ui/characterAvatar';
+import { avatarUrlFor } from '../components/ui/characterAvatarUtils';
 import type { CreateRoomRequest, TieBreakStrategyName } from '../types';
 
 export type BudgetChoice = 'under200' | 'to500' | 'to1m' | 'none' | 'custom';

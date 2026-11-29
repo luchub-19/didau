@@ -300,7 +300,7 @@ const StageSection: React.FC = () => {
         {STAGE_FONT_CANDIDATES.map((f) => (
           <div key={f.family} data-font={f.family} className="border-t border-line pt-3">
             <p className="text-caption mb-1" style={{ color: 'rgb(var(--stage-ink-2))' }}>{f.family}</p>
-            <p style={{ fontFamily: `"${f.family}"`, fontSize: 96, lineHeight: 1.25, fontWeight: 800 }}>Ở Ữ Ặ Hangoutplanner</p>
+            <p style={{ fontFamily: `"${f.family}"`, fontSize: 96, lineHeight: 1.25, fontWeight: 800 }}>Ở Ữ Ặ Tripper</p>
             <p style={{ fontFamily: `"${f.family}"`, fontSize: 64, lineHeight: 1.2, fontWeight: 700 }}>{tVi('stage.tagline')}</p>
             <p style={{ fontFamily: `"${f.family}"`, fontSize: 64, lineHeight: 1.2, fontWeight: 700 }}>{tEn('stage.tagline')}</p>
             <p className="text-body mt-1">{tVi('stage.subline')} · {tEn('stage.subline')}</p>
@@ -449,7 +449,7 @@ export const StyleGuide: React.FC = () => {
           <LanguageSwitcher />
         </div>
         <h1 className="text-display font-bold text-ink mb-2">
-          Hangoutplanner — Bảng phong cách mẫu & Bộ khung UI Kit
+          Tripper — Bảng phong cách mẫu & Bộ khung UI Kit
         </h1>
         <p className="text-body text-ink-2 max-w-2xl">
           Trang mẫu tích hợp toàn bộ component UI Kit chuẩn hoá (`src/components/ui/`), token màu, font Be Vietnam Pro,
@@ -478,7 +478,7 @@ export const StyleGuide: React.FC = () => {
             <p className="text-caption text-ink-2">{t('app.tagline')}</p>
           </div>
           <div className="p-3 rounded-field bg-surface-2 border border-line">
-            <span className="text-caption text-ink-3 block mb-2">Wordmark C (44px) + ô &quot;H.&quot;</span>
+            <span className="text-caption text-ink-3 block mb-2">Wordmark Tripper + biểu tượng T</span>
             <div className="flex flex-wrap items-end gap-4">
               <Wordmark size={44} />
               <Wordmark variant="mark" size={32} />
@@ -639,7 +639,7 @@ export const StyleGuide: React.FC = () => {
           <div>
             <span className="text-caption font-mono text-ink-3 block mb-1">Mã phòng & Số (tabular-nums .num + 0.08em tracking)</span>
             <p className="text-heading font-bold text-accent-text tracking-[0.08em] num">
-              DIDAU8 · 17:30 – 21:00 · ₫45,000 · 12/15 phiếu
+              TRIP08 · 17:30 – 21:00 · ₫45,000 · 12/15 phiếu
             </p>
           </div>
         </div>

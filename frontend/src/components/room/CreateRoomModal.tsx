@@ -6,7 +6,7 @@ import { describeRoomError } from './roomErrors';
 import { BudgetChips } from './BudgetChips';
 import { minuteToTimeString, timeStringToMinute } from '../../i18n/format';
 import { SHOW_BUDGET_IN_CREATE, buildCreatePayload, localIsoDate, type BudgetChoice } from '../../room/createRoom';
-import { DEFAULT_PLACE_LIMIT, PLACE_LIMIT_CHOICES } from '../../room/placeLimit';
+import { PLACE_LIMIT_CHOICES } from '../../room/placeLimit';
 import type { TieBreakStrategyName } from '../../types';
 
 export interface CreateRoomModalProps {
@@ -57,7 +57,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
   const [customBudget, setCustomBudget] = useState('');
   const [strategy, setStrategy] = useState<TieBreakStrategyName>(DEFAULT_STRATEGY);
   const [description, setDescription] = useState('');
-  const [maxPlaces, setMaxPlaces] = useState<number | null>(DEFAULT_PLACE_LIMIT);
+  const [maxPlaces, setMaxPlaces] = useState<number | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
 
   const handleSubmit = async (e: React.FormEvent) => {

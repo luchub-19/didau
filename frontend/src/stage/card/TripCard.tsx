@@ -4,7 +4,7 @@ import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Member, Place, Room, ScheduleItem } from '../../types';
 import { CATEGORY_METADATA } from '../../components/common/categoryMetadata';
-import { characterDataUri, resolveAvatarSeed } from '../../components/ui/characterAvatar';
+import { characterDataUri, resolveAvatarSeed } from '../../components/ui/characterAvatarUtils';
 import { formatDistance, formatTimeWindow, formatTime } from '../../i18n/format';
 import type { Language } from '../../i18n/useLanguage';
 import { CARD_HEIGHT, CARD_WIDTH } from './exportCard';

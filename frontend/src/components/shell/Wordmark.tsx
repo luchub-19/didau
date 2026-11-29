@@ -1,20 +1,21 @@
 import React from 'react';
 import '@fontsource/bricolage-grotesque/latin-800.css';
+import logoTripper from '../../assets/logo-tripper.png';
 
 /** Tên thương hiệu cố định (không dịch): nhãn cho trình đọc màn hình của logo chữ. */
-export const BRAND_NAME = 'Hangoutplanner';
+export const BRAND_NAME = 'Tripper';
 
 export interface WordmarkProps {
   /**
-   * 'full': logo chữ C "Hai tầng" (`Hangout` to + `PLANNER` giãn chữ, coral).
-   * 'mark': ô vuông bo góc nền tối, chữ `H` + chấm coral — cho chỗ hẹp (thanh trên trong phòng).
+   * 'full': biểu tượng logo chữ T trong suốt + chữ "Tripper".
+   * 'mark': chỉ biểu tượng logo chữ T — cho chỗ hẹp (thanh trên trong phòng, mobile).
    */
   variant?: 'full' | 'mark';
-  /** Cỡ chữ dòng `Hangout` (px) với 'full'; cạnh ô vuông (px) với 'mark'. */
+  /** Cỡ chữ "Tripper" (px) với 'full'; cạnh khung logo (px) với 'mark'. */
   size?: number;
   /**
    * Màu CSS viết thẳng (dùng trong thẻ PNG, nơi palette đổi độc lập với trang).
-   * Bỏ trống thì lấy token trang: `text-ink` / `text-accent-text`.
+   * Bỏ trống thì lấy token trang: `text-ink`.
    */
   inkColor?: string;
   accentColor?: string;
@@ -22,14 +23,12 @@ export interface WordmarkProps {
 }
 
 const DISPLAY_FONT = "'Bricolage Grotesque', 'Be Vietnam Pro', system-ui, sans-serif";
-const BODY_FONT = "'Be Vietnam Pro', system-ui, sans-serif";
 
-/** Logo chữ Hangoutplanner (quyết định 19, PLAN gđ7). Hai dòng chữ `aria-hidden`, phần tử ngoài là `role="img"`. */
+/** Logo & chữ thương hiệu Tripper. Phần tử ngoài mang `role="img"` + `aria-label={BRAND_NAME}`. */
 export const Wordmark: React.FC<WordmarkProps> = ({
   variant = 'full',
   size,
   inkColor,
-  accentColor,
   className = '',
 }) => {
   if (variant === 'mark') {
@@ -38,30 +37,36 @@ export const Wordmark: React.FC<WordmarkProps> = ({
       <span
         role="img"
         aria-label={BRAND_NAME}
-        className={`inline-flex shrink-0 items-center justify-center rounded-[28%] bg-[rgb(var(--brand-mark-bg))] ring-1 ring-inset ring-[rgb(var(--brand-mark-ink)/0.2)] ${className}`}
+        className={`inline-flex shrink-0 items-center justify-center ${className}`}
         style={{ width: side, height: side }}
       >
-        <span
+        <img
+          src={logoTripper}
+          alt=""
           aria-hidden="true"
-          className="text-[rgb(var(--brand-mark-ink))]"
-          style={{ fontFamily: DISPLAY_FONT, fontWeight: 800, fontSize: side * 0.62, lineHeight: 1, letterSpacing: '-0.02em' }}
-        >
-          H<span className="text-[rgb(var(--brand-mark-dot))]">.</span>
-        </span>
+          className="h-full w-full object-contain select-none"
+        />
       </span>
     );
   }
 
-  const top = size ?? 28;
-  // Khoảng cách hai dòng ≈ 6px ở cỡ 44px → tỉ lệ theo cỡ chữ.
-  const gap = Math.round(((top * 6) / 44) * 10) / 10;
+  const top = size ?? 26;
+  const markSize = Math.round(top * 1.18);
+  const gap = Math.max(6, Math.round(top * 0.28));
   return (
     <span
       role="img"
       aria-label={BRAND_NAME}
-      className={`inline-flex flex-col items-start ${className}`}
+      className={`inline-flex items-center ${className}`}
       style={{ gap }}
     >
+      <img
+        src={logoTripper}
+        alt=""
+        aria-hidden="true"
+        style={{ width: markSize, height: markSize, objectFit: 'contain' }}
+        className="shrink-0 select-none"
+      />
       <span
         aria-hidden="true"
         className={inkColor ? undefined : 'text-ink'}
@@ -69,28 +74,12 @@ export const Wordmark: React.FC<WordmarkProps> = ({
           fontFamily: DISPLAY_FONT,
           fontWeight: 800,
           fontSize: top,
-          lineHeight: 0.9,
+          lineHeight: 1,
           letterSpacing: '-0.025em',
           color: inkColor,
         }}
       >
-        Hangout
-      </span>
-      <span
-        aria-hidden="true"
-        className={accentColor ? undefined : 'text-accent-text'}
-        style={{
-          fontFamily: BODY_FONT,
-          fontWeight: 700,
-          fontSize: Math.round((top / 3) * 10) / 10,
-          lineHeight: 1,
-          letterSpacing: '0.42em',
-          // Bù khoảng giãn sau chữ cuối để khối chữ không lệch phải.
-          marginRight: '-0.42em',
-          color: accentColor,
-        }}
-      >
-        PLANNER
+        Tripper
       </span>
     </span>
   );

@@ -1,7 +1,7 @@
-"""Script seed dữ liệu mẫu khởi tạo cho ứng dụng Đi Đâu.
+"""Script seed dữ liệu mẫu khởi tạo cho ứng dụng Tripper.
 
 Tạo sẵn:
-- 1 Phòng hoàn chỉnh (Mã phòng: DIDAU8)
+- 1 Phòng hoàn chỉnh (Mã phòng: TRIP08)
 - 3 Thành viên (1 Host, 2 Members)
 - Điểm hẹn Q.1 (TP.HCM) và khung giờ 17:00-23:00 để demo bản đồ và tự lên lịch
 - 5 Địa điểm thêm tay thuộc nhiều danh mục (Food, Drink, Entertainment)
@@ -52,11 +52,11 @@ SCHEDULE_1_ID = UUID("4a5b6c7d-8e9f-0a1b-2c3d-4e5f6a7b8c9d")
 async def seed_data() -> None:
     """Nạp dữ liệu mẫu vào PostgreSQL."""
     async with AsyncSessionLocal() as session:
-        print("🌱 Bắt đầu nạp dữ liệu mẫu (Seeding Đi Đâu Database)...")
+        print("🌱 Bắt đầu nạp dữ liệu mẫu (Seeding Tripper Database)...")
 
-        # 1. Xóa dữ liệu cũ nếu phòng DIDAU8 đã tồn tại
+        # 1. Xóa dữ liệu cũ nếu phòng TRIP08 (hoặc DIDAU8 cũ) đã tồn tại
         existing_room = await session.scalar(
-            select(Room).where((Room.id == ROOM_ID) | (Room.code == "DIDAU8"))
+            select(Room).where((Room.id == ROOM_ID) | (Room.code.in_(["TRIP08", "DIDAU8"])))
         )
         if existing_room:
             print(f"🔄 Tìm thấy phòng cũ ({existing_room.code}), đang làm sạch...")
@@ -66,7 +66,7 @@ async def seed_data() -> None:
         # 2. Tạo phòng mẫu (Room)
         room = Room(
             id=ROOM_ID,
-            code="DIDAU8",
+            code="TRIP08",
             title="Cuối tuần ăn sập Sài Gòn",
             description="Lên kèo ăn uống từ sáng tới đêm thứ 7 cùng nhóm bạn thân",
             event_date=date(2026, 10, 24),
@@ -278,7 +278,7 @@ async def seed_data() -> None:
         print("✅ Đã tạo 1 mục lịch trình mẫu: Cà Phê Trứng 3T (17:00 - 18:00)")
 
         print("\n🎉 HOÀN THÀNH SEED DỮ LIỆU THÀNH CÔNG!")
-        print("👉 Mã phòng tham gia: DIDAU8")
+        print("👉 Mã phòng tham gia: TRIP08")
         print("👉 Token Host (HoangNam): a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d")
         print("👉 Token Member 2 (ThuTrang): b2c3d4e5-f6a7-8b9c-0d1e-2f3a4b5c6d7e")
         print("👉 Token Member 3 (MinhKhoa): c3d4e5f6-a7b8-9c0d-1e2f-3a4b5c6d7e8f")

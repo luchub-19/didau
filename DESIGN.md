@@ -1,6 +1,6 @@
 ---
-name: Hangoutplanner
-description: Phòng realtime để nhóm bạn đề xuất, bình chọn, chốt quán và xếp lịch chung, phá hoà phiếu công bằng.
+name: Tripper
+description: Phòng realtime để nhóm bạn gom quán vào Kho, chia chuỗi Hoạt động, bình chọn, chốt linh hoạt, xếp lịch chung và phá hoà công bằng.
 colors:
   accent: "#FF6B4A"
   accent-hover: "#F25C3C"
@@ -174,16 +174,13 @@ components:
     textColor: "{colors.ink}"
 ---
 
-# Design System: Hangoutplanner
+# Design System: Tripper
 
 ## Overview
 
 **Creative North Star: "Người sắp xếp kín tiếng"**
 
-Hangoutplanner là người bạn trong nhóm lo hết việc sắp xếp nhưng không bao giờ nói nhiều. Trong phòng, giao diện lùi về
-sau: nền xám ấm phẳng lặng, một họ chữ, bề mặt tách nhau bằng nấc màu thay vì đường kẻ hay bóng. Mỗi giai đoạn chỉ
-đưa ra đúng việc cần làm lúc đó với **một** nút coral. Phần còn lại ("Vì sao?", chi tiết quán, lịch đầy đủ) nằm sau một
-thao tác, sẵn đó khi người dùng hỏi tới, không bày sẵn ra màn hình.
+Tripper là người bạn trong nhóm lo hết việc sắp xếp nhưng không bao giờ nói nhiều. Trong phòng, giao diện giữ bố cục ổn định 3 cột (`Kho quán | Chuỗi Hoạt động | Bản đồ / Lịch giờ`) với nền ấm, một họ chữ và bề mặt phân tách rõ ràng; không khoá cứng cả phòng theo từng pha. Phần chi tiết ("Vì sao?", Sổ ghi chú chung của quán, lịch đầy đủ) nằm gọn sau một thao tác, sẵn đó khi người dùng hỏi tới.
 
 Hệ chia làm hai vùng có chủ đích. **Operate** (mọi thứ lặp lại trong phòng: danh sách, bản đồ, lịch, form, sheet) phẳng,
 yên, quen tay, dày vừa đủ để quét nhanh trên điện thoại 360px. **Stage** (trang chủ bản đồ 3D, quẹt phiếu, reveal chốt
@@ -380,9 +377,7 @@ Trên điện thoại là bottom sheet bo hai góc trên 16px, cao tối đa 90d
 `alert()`/`confirm()`: xác nhận đi qua `ConfirmSheet` có nêu rõ đối tượng ("Xoá *Phở Hoà* khỏi danh sách?").
 
 ### Wordmark (signature)
-`<Wordmark />` (`components/shell/Wordmark.tsx`) là cách duy nhất để hiện tên. Bản `full` gồm "Hangout" (Bricolage 800,
-−0.025em) đặt trên "PLANNER" (Be Vietnam Pro 700, cỡ bằng 1/3 dòng trên, giãn 0.42em, `accent-text`). Bản `mark` là ô bo 28% nền `brand-mark-bg`, chữ "H" kèm chấm
-`brand-mark-dot`. Không tự gõ tên thương hiệu thành chữ thường.
+`<Wordmark />` (`components/shell/Wordmark.tsx`) là cách duy nhất để hiện tên và logo. Bản `full` gồm biểu tượng logo chữ T trong suốt (`assets/logo-tripper.png`) kèm chữ `"Tripper"` (Bricolage 800, −0.025em). Bản `mark` chỉ hiển thị biểu tượng logo chữ T ở chỗ hẹp (thanh trên trong phòng, tab nhỏ). Không tự gõ tên thương hiệu thành chữ thường.
 
 ### Icons
 Một bộ duy nhất là `@phosphor-icons/react`: kiểu `regular` mặc định, `fill` cho trạng thái chọn, cỡ 20 (24 cho tab). Không

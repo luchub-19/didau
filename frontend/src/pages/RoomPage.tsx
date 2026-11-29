@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRoom } from '../hooks/useRoom';
 import { describeApiError, errorMessageKey } from '../i18n/serverText';
@@ -6,7 +6,9 @@ import { usePlaceStore } from '../store/usePlaceStore';
 import { useRoomStore } from '../store/useRoomStore';
 import { useMapStore } from '../store/useMapStore';
 import { useDecisionStore } from '../store/useDecisionStore';
-import type { Place, PlaceCategory } from '../types';
+import { useActivityStore } from '../store/useActivityStore';
+import { useScheduleStore } from '../store/useScheduleStore';
+import type { Place, SelfMember } from '../types';
 
 import {
   Button,
@@ -21,15 +23,18 @@ import {
 } from '../components/ui';
 
 import {
+  ActivityRoomLayout,
   IdentityMenu,
   RoomShell,
-  RoomWorkspace,
   ViewersButton,
   useRoomTab,
   useWorkspaceLayout,
+  type DesktopRightTab,
+  type MobileActivityTab,
 } from '../components/shell';
-import { PlacesPanel, MapPanel, SchedulePanel } from './room';
-import { PlaceForm } from '../components/places';
+import { MapPanel, SchedulePanel } from './room';
+import { PlaceForm, PoolPanel } from '../components/places';
+import { ActivitiesPanel } from '../components/activities';
 import { TieBreakSelectorModal } from '../components/voting';
 import { AddScheduleItemModal } from '../components/schedule';
 import { DecideModal, type DecideIntent } from '../components/decide';
@@ -38,7 +43,7 @@ import { OriginSetting } from '../components/algo/OriginSetting';
 import { hasMyOrigin } from '../room/origin';
 import { flyToPlace } from '../components/map/flyToPlace';
 import { useRoomPhase } from '../room/useRoomPhase';
-import { formatBudgetShort, planBudget } from '../room/budget';
+import { hasAnyLockedActivity, poolPlaces } from '../room/activities';
 import { getMotionTier } from '../motion/useMotionTier';
 import { withViewTransition } from '../motion/viewTransition';
 import { duration } from '../motion/tokens';
@@ -70,9 +75,20 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
   } = useRoom(roomId);
 
   const deletePlace = usePlaceStore((s) => s.deletePlace);
+  const updatePlace = usePlaceStore((s) => s.updatePlace);
   const updateRoom = useRoomStore((s) => s.updateRoom);
-  const selectedCategory = usePlaceStore((s) => s.selectedCategory);
-  const setSelectedCategory = usePlaceStore((s) => s.setSelectedCategory);
+  const addScheduleItem = useScheduleStore((s) => s.addItem);
+
+  const initActivityRoom = useActivityStore((s) => s.initForRoom);
+  const activities = useActivityStore((s) => s.activities);
+  const lockActivity = useActivityStore((s) => s.lockActivity);
+  const unlockActivity = useActivityStore((s) => s.unlockActivity);
+
+  useEffect(() => {
+    if (room) {
+      initActivityRoom(room.id, places);
+    }
+  }, [room, places, initActivityRoom]);
 
   const isDecideModalOpen = useDecisionStore((s) => s.isDecideModalOpen);
   const setDecideModalOpen = useDecisionStore((s) => s.setDecideModalOpen);
@@ -87,33 +103,94 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
   const [isAddScheduleOpen, setIsAddScheduleOpen] = useState(false);
   const [isTieBreakOpen, setIsTieBreakOpen] = useState(false);
   const [isJoinOpen, setIsJoinOpen] = useState(true);
-  // Tăng mỗi lần cần nhường chỗ cho bản đồ: sheet danh sách mobile thu về nấc thấp
-  const [mapFocusKey, setMapFocusKey] = useState(0);
+  const [rightTab, setRightTab] = useState<DesktopRightTab>('map');
+  const [mobileTab, setMobileTab] = useState<MobileActivityTab>('activities');
 
   // Quản lý xác nhận xoá quán qua ConfirmSheet (DESIGN §5)
   const [placeToDelete, setPlaceToDelete] = useState<string | null>(null);
   const [isDeletingPlace, setIsDeletingPlace] = useState(false);
 
-  // Chọn quán từ danh sách: không đổi tab nữa — chọn trên bản đồ (đang hiện cạnh danh sách) và bay tới (T-67)
+  // Chọn quán từ danh sách: chuyển về tab Bản đồ, sáng ghim trên bản đồ và bay tới
   const handleViewOnMap = (p: Place) => {
-    // Thẻ vừa bấm (PlaceRow đánh dấu) bay sang trang chi tiết quán (T-71, View Transitions; static → mở thẳng)
+    setRightTab('map');
+    if (layout === 'mobile') setMobileTab('map');
     withViewTransition(() => useMapStore.getState().selectPlace(p.id));
-    setMapFocusKey((k) => k + 1);
     const tier = getMotionTier();
     flyToPlace(p, {
       zoom: 16,
       pitch: 0,
       bearingDelta: 0,
       durationMs: tier === 'static' ? 0 : duration('fly'),
-      // Mobile: sheet chi tiết quán che nửa dưới, đẩy quán lên trên
-      offsetY: layout === 'mobile' ? -120 : 0,
+      offsetY: layout === 'mobile' ? -80 : 0,
     });
   };
 
-  // "Chọn trên bản đồ" từ form thêm quán: về tab Khám phá, nhường chỗ cho bản đồ
   const handleSwitchToMap = () => {
-    setTab('explore');
-    setMapFocusKey((k) => k + 1);
+    setTab('map');
+    setRightTab('map');
+    if (layout === 'mobile') setMobileTab('map');
+    setIsAddPlaceOpen(false);
+  };
+
+  const poolCount = useMemo(() => poolPlaces(places, activities).length, [places, activities]);
+  const lockedCount = useMemo(
+    () => activities.filter((a) => Boolean(a.lockedPlaceId && a.placeIds.includes(a.lockedPlaceId))).length,
+    [activities],
+  );
+  const calendarUnlocked = hasAnyLockedActivity(activities) || schedule.length > 0;
+
+  const ensurePlaceScheduled = async (placeId: string, baseStartOffsetIdx: number) => {
+    if (schedule.some((item) => item.place_id === placeId)) return;
+    const roomStart = room?.start_minute ?? 1020;
+    const latestEnd = schedule.reduce((m, s) => Math.max(m, s.end_minute), roomStart);
+    const startMin = Math.min(1379, latestEnd + baseStartOffsetIdx * 75);
+    const endMin = Math.min(1439, startMin + 60);
+    try {
+      await addScheduleItem(roomId, {
+        place_id: placeId,
+        day_offset: 0,
+        start_minute: startMin,
+        end_minute: endMin,
+      });
+    } catch {
+      // Bỏ qua nếu server từ chối hoặc đang ở chế độ chưa có lịch
+    }
+  };
+
+  const handleLockActivityPlace = async (activityId: string, placeId: string) => {
+    lockActivity(activityId, placeId);
+    try {
+      await updatePlace(roomId, placeId, { status: 'ACCEPTED' });
+    } catch {
+      // Giữ trạng thái chốt linh hoạt phía hoạt động
+    }
+    await ensurePlaceScheduled(placeId, 0);
+  };
+
+  const handleUnlockActivity = async (activityId: string) => {
+    const target = activities.find((a) => a.id === activityId);
+    const prevLockedId = target?.lockedPlaceId ?? null;
+    unlockActivity(activityId);
+    if (prevLockedId) {
+      try {
+        await updatePlace(roomId, prevLockedId, { status: 'VOTING' });
+      } catch {
+        // Bỏ qua lỗi mạng khi mở lại vote
+      }
+    }
+  };
+
+  const handleLockActivityChain = async (assignments: { activityId: string; placeId: string }[]) => {
+    for (let i = 0; i < assignments.length; i += 1) {
+      const { activityId, placeId } = assignments[i];
+      lockActivity(activityId, placeId);
+      try {
+        await updatePlace(roomId, placeId, { status: 'ACCEPTED' });
+      } catch {
+        // Tiếp tục chốt các chặng còn lại
+      }
+      await ensurePlaceScheduled(placeId, i);
+    }
   };
 
   const handleOriginChange = async (lat: number, lng: number) => {
@@ -257,10 +334,6 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
     );
   }
 
-  const isVotingDisabled = room.status === 'FINALIZED';
-  // Tổng ngân sách cả buổi cho dải Kế hoạch thu gọn (không phải hook: chỉ phép cộng trên vài mục)
-  const planTotals = planBudget({ schedule, places, budgetLimit: room.budget_limit });
-
   return (
     <RoomShell
       room={room}
@@ -270,6 +343,8 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
       onGoHome={onGoHome}
       phase={phaseState}
       hasConflicts={conflicts.length > 0}
+      hideStepper
+      hideBottomBar
       topBarViewers={
         <ViewersButton members={members} currentMember={currentMember} isConnected={ws.isConnected} />
       }
@@ -294,42 +369,42 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
         onClose={() => {}}
         required
       />
-      {/* Desktop 3 cột / mobile 2 tab; nội dung cột là panel cũ (T-69/72/73 thiết kế lại bên trong) */}
-      <RoomWorkspace
-        activeTab={activeTab}
-        phase={phaseState.phase}
-        viewStep={phaseState.viewStep}
-        placesCount={places.length}
+      {/* Bố cục mới: Kho quán | Chuỗi Hoạt động | Bản đồ / Lịch giờ */}
+      <ActivityRoomLayout
+        poolCount={poolCount}
+        activitiesCount={activities.length}
+        lockedCount={lockedCount}
         scheduleCount={schedule.length}
         hasConflicts={conflicts.length > 0}
-        budgetText={formatBudgetShort(planTotals.spent)}
-        budgetOver={planTotals.over}
-        mapFocusKey={mapFocusKey}
-        list={
-          <PlacesPanel
-            roomId={roomId}
+        calendarUnlocked={calendarUnlocked}
+        rightTab={rightTab}
+        onRightTabChange={setRightTab}
+        mobileTab={mobileTab}
+        onMobileTabChange={setMobileTab}
+        pool={
+          <PoolPanel
             room={room}
-            phase={phaseState.phase}
-            viewStep={phaseState.viewStep}
-            members={members}
-            onOriginChange={handleOriginChange}
             places={places}
-            selectedCategory={selectedCategory}
-            onSelectCategory={(cat: PlaceCategory | 'ALL') =>
-              setSelectedCategory(cat)
-            }
+            members={members}
             currentMemberId={currentMember?.id}
             isHost={isHost}
-            isVotingDisabled={isVotingDisabled}
+            onOriginChange={handleOriginChange}
             onOpenAddModal={() => setIsAddPlaceOpen(true)}
             onDeletePlace={handleRequestDeletePlace}
             onViewOnMap={handleViewOnMap}
-            onOpenDecide={(intent) => {
-              setDecideIntent(intent ?? null);
-              setDecideModalOpen(true);
-            }}
-            schedule={schedule}
-            onReviewVote={() => phaseState.setViewStep(2)}
+            onSwitchToMap={handleSwitchToMap}
+          />
+        }
+        activities={
+          <ActivitiesPanel
+            roomId={roomId}
+            places={places}
+            members={members as SelfMember[]}
+            isHost={isHost}
+            onViewOnMap={handleViewOnMap}
+            onLockPlace={handleLockActivityPlace}
+            onUnlockActivity={handleUnlockActivity}
+            onLockChain={handleLockActivityChain}
           />
         }
         map={
@@ -337,12 +412,12 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
             room={room}
             places={places}
             isHost={isHost}
-            isVotingDisabled={isVotingDisabled}
+            isVotingDisabled={false}
             onOriginChange={handleOriginChange}
-            showSearch={phaseState.viewStep !== 1}
+            showSearch
           />
         }
-        plan={
+        calendar={
           <SchedulePanel
             roomId={roomId}
             room={room}
@@ -351,7 +426,6 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
             members={members}
             isHost={isHost}
             onOpenAddModal={() => setIsAddScheduleOpen(true)}
-            onOpenDecideModal={() => setIsTieBreakOpen(true)}
           />
         }
       />
@@ -388,6 +462,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
         isHost={isHost}
         initialMode={decideIntent?.mode}
         startChoosing={decideIntent?.chooseMode}
+        hideRevealHost
       />
 
       <ConfirmSheet

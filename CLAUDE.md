@@ -1,4 +1,4 @@
-# Đi Đâu — hướng dẫn cho mỗi session AI
+# Tripper — hướng dẫn cho mỗi session AI
 
 Mỗi session CLI làm **đúng 1 task** (T-xx), rồi bàn giao qua file tiến độ của giai đoạn. Session sau không nhớ gì
 ngoài repo, nên mọi quyết định phát sinh phải ghi vào docs, không chỉ nói trong chat.
@@ -38,7 +38,7 @@ giải bằng DP; km từ Valhalla tự host (xe máy) + cache DB, lùi về ư�
 - Dữ liệu quán + bản đồ kiểu Google Maps (T-100 → T-103, CR-17 A + B APPROVED; T-102 xong: tìm Postgres `pg_trgm` + "Xem N chi nhánh"): `docs/phase7/MAP-POI.md`. Chỉ ẩn POI nền nhóm mình
   thay thế; quán chưa tới `minzoom` hiện chấm nhỏ không chữ; Overture `confidence ≥ 0,7`; mall/siêu thị/rạp/công viên được bình chọn (chốt 2026-11-15).
 - Lớp quán trên bản đồ (T-101 xong): 3 lớp symbol trong `PoiLayer.ts`, luôn bảng màu sáng cả theme tối. Lỗi dữ liệu quán → T-104.
-- Tên hiển thị: **Hangoutplanner** (T-98 xong) — logo dùng `components/shell/Wordmark.tsx` (`<Wordmark />`, ô `variant="mark"`), không tự viết tên.
+- Tên hiển thị: **Tripper** (đã thống nhất thay cho `Hangoutplanner` / `Đi Đâu`) — logo dùng `components/shell/Wordmark.tsx` (`<Wordmark />`, asset `src/assets/logo-tripper.png` + `public/favicon.png`), không tự viết tên cũ. Luồng phòng mới dùng bố cục ổn định 3 cột desktop (`Kho quán | Chuỗi Hoạt động | Bản đồ / Lịch giờ`) + chốt độc lập từng hoạt động + `MultiStageOmpCard` (OMP + Layered DP) + `PlaceNotesSection`.
 
 ## Giai đoạn 6 "Lịch chung & Algorithm Engine" (T-76 → T-92) — XONG (T-92 đóng 2026-11-14), G2/G3 chưa có góp ý
 Mạch A (FE): lịch kéo thả kiểu Google Calendar ở cột Kế hoạch, popup xem/sửa giờ + ghi chú, xuất kế hoạch (PNG, văn bản
@@ -104,7 +104,7 @@ Toàn bộ các task từ T-01 đến T-55 (Giai đoạn 1, 2 và 3) đã hoàn 
 cd backend && poetry run ruff check . && poetry run pytest
 cd frontend && npm run lint && npm test && npm run build
 ```
-Test tích hợp backend dùng Postgres thật qua `DATABASE_URL` (mặc định `localhost:5432/didau`): chạy
+Test tích hợp backend dùng Postgres thật qua `DATABASE_URL` (mặc định `localhost:5432/tripper`): chạy
 `docker compose up -d db` trước. Nếu không bật được DB, ghi rõ trong PROGRESS là test tích hợp **chưa chạy**,
 không được báo là pass.
 

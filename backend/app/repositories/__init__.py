@@ -1,4 +1,4 @@
-"""Khởi tạo và export tầng Repositories (Data Access Layer) của ứng dụng Đi Đâu."""
+"""Khởi tạo và export tầng Repositories (Data Access Layer) của ứng dụng Tripper."""
 
 from app.repositories.base import (
     BaseRepository,

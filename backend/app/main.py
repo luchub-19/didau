@@ -41,7 +41,7 @@ is_prod = settings.APP_ENV.lower() == "production"
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
-    description="Backend API cho hệ thống lập kế hoạch đi chơi Đi Đâu",
+    description="Backend API cho hệ thống lập kế hoạch đi chơi Tripper",
     lifespan=lifespan,
     docs_url=None if is_prod else "/docs",
     redoc_url=None if is_prod else "/redoc",

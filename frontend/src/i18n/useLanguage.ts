@@ -2,12 +2,13 @@ import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export type Language = 'vi' | 'en';
-export const STORAGE_KEY = 'didau.lang';
+export const STORAGE_KEY = 'tripper.lang';
+const LEGACY_STORAGE_KEY = 'didau.lang';
 
 export function getInitialLanguage(): Language {
   if (typeof window === 'undefined') return 'vi';
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const saved = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
     if (saved === 'vi' || saved === 'en') return saved;
   } catch {
     // localStorage may be unavailable

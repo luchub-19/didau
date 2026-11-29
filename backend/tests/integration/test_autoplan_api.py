@@ -362,13 +362,13 @@ async def test_autoplan_apply_stale_plan_hash_returns_409(client: AsyncClient) -
 
 
 async def _seed_test_data(session: AsyncSession) -> None:
-    """Nạp dữ liệu mẫu DIDAU8 độc lập vào session của test."""
-    await session.execute(delete(Room).where((Room.id == ROOM_ID) | (Room.code == "DIDAU8")))
+    """Nạp dữ liệu mẫu TRIP08 độc lập vào session của test."""
+    await session.execute(delete(Room).where((Room.id == ROOM_ID) | (Room.code == "TRIP08")))
     await session.flush()
 
     room = Room(
         id=ROOM_ID,
-        code="DIDAU8",
+        code="TRIP08",
         title="Cuối tuần ăn sập Sài Gòn",
         description="Lên kèo ăn uống từ sáng tới đêm thứ 7 cùng nhóm bạn thân",
         event_date=date(2026, 10, 24),
@@ -533,7 +533,7 @@ async def test_autoplan_apply_seed_data_conflict_free(
     room_id = str(ROOM_ID)
     host_token = "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"
 
-    # 1. Xem trước lịch trình trên phòng DIDAU8
+    # 1. Xem trước lịch trình trên phòng TRIP08
     preview_res = await client.post(
         f"/api/v1/rooms/{room_id}/schedule/auto-plan",
         headers={"X-Member-Token": host_token},

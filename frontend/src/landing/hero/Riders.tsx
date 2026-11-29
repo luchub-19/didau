@@ -4,7 +4,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { MotionTier } from '../../motion/useMotionTier';
 import { CAST, avatarFor } from '../cast';
-import { ARRIVAL, arrival, riderSlots, runArrival } from './riders';
+import { ARRIVAL, arrival, riderSlots, runArrival } from './riderAnimation';
 
 /** Ký hiệu xe tay ga (mock v3 `#i-scooter`), màu theo `currentColor`. */
 const Scooter: React.FC<{ color: string }> = ({ color }) => (

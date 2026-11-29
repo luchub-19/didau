@@ -25,7 +25,7 @@ def _extract_attr(obj: Any, attr: str, default: Any = None) -> Any:
 
 
 class DomainEvent(BaseModel):
-    """Lớp cơ sở cho mọi Domain Event trong hệ thống Đi Đâu."""
+    """Lớp cơ sở cho mọi Domain Event trong hệ thống Tripper."""
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
