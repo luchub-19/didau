@@ -1,5 +1,5 @@
 /**
- * Re-export tập trung các icon Phosphor dùng trong Đi Đâu.
+ * Re-export tập trung các icon Phosphor dùng trong Tripper.
  * Chỉ import icon qua file này, không import rời rạc khắp dự án (DESIGN.md §6).
  */
 export {
@@ -11,6 +11,7 @@ export {
   Bed,
   ShoppingBag,
   MapPin,
+  Compass,
 
   // Điều hướng và thao tác
   X,
@@ -24,10 +25,14 @@ export {
   MagnifyingGlass,
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
+  ArrowDown,
+  ArrowUUpLeft,
   CaretDown,
   CaretUp,
   CircleNotch,
   DotsThree,
+  PaperPlaneTilt,
 
   // Phòng và chức năng
   ForkKnife,
@@ -40,6 +45,11 @@ export {
   Heart,
   Clock,
   CurrencyCircleDollar,
+  ChatCircleText,
+  LockSimple,
+  LockSimpleOpen,
+  ListChecks,
+  Tray,
 
   // Thông báo và trạng thái
   CheckCircle,

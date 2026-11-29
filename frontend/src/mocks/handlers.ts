@@ -38,7 +38,6 @@ import type {
 import { encodePolyline } from '../components/algo/polyline';
 import {
   MOCK_HOST_TOKEN,
-  MOCK_MEMBER_TOKEN,
   mockConflicts,
   mockGuestMember,
   mockHostMember,
@@ -65,6 +64,8 @@ const decisionSwipes: Map<string, DecisionSwipe[]> = new Map();
 let stateVersion = 0;
 // CR-11: vị trí xuất phát riêng của từng thành viên (chỉ chính chủ đọc được toạ độ)
 const memberOrigins: Map<string, { lat: number; lng: number }> = new Map();
+// Ánh xạ token động (phòng tạo mới / thành viên mới tham gia) -> member.id
+const tokenToMemberId: Map<string, string> = new Map();
 
 function bumpStateVersion(): number {
   stateVersion += 1;
@@ -76,11 +77,23 @@ function versionHeaders(): Record<string, string> {
   return { 'X-State-Version': String(stateVersion) };
 }
 
-/** Thành viên ứng với token trong mock (token chủ phòng → chủ phòng, còn lại → khách đầu tiên). */
+/** Thành viên ứng với token trong mock (ưu tiên token đã đăng ký, fallback token mẫu cho test cũ). */
 function memberForToken(token: string | null): Member {
+  if (token) {
+    const mappedId = tokenToMemberId.get(token);
+    if (mappedId) {
+      const matched = membersList.find((m) => m.id === mappedId);
+      if (matched) return matched;
+    }
+  }
   return token === MOCK_HOST_TOKEN
-    ? (membersList.find((m) => m.id === mockHostMember.id) ?? mockHostMember)
+    ? (membersList.find((m) => m.role === 'HOST') ?? mockHostMember)
     : (membersList.find((m) => m.role === 'MEMBER') ?? mockGuestMember);
+}
+
+function isHostToken(token: string | null): boolean {
+  if (!token) return false;
+  return memberForToken(token).role === 'HOST';
 }
 
 function toSelfMember(member: Member): SelfMember {
@@ -472,6 +485,7 @@ function mockFeasibility(): ScheduleFeasibility {
 export function resetMockDb(): void {
   stateVersion = 0;
   memberOrigins.clear();
+  tokenToMemberId.clear();
   currentRoom = { ...mockRoom };
   membersList = [{ ...mockHostMember }, { ...mockGuestMember }];
   placesList = mockPlaces.map((p) => ({ ...p }));
@@ -579,6 +593,7 @@ export const handlers = [
     };
     stateVersion = 0;
     memberOrigins.clear();
+    tokenToMemberId.clear();
 
     const host: Member = {
       id: memberId,
@@ -592,6 +607,7 @@ export const handlers = [
     };
 
     membersList = [host];
+    tokenToMemberId.set(token, host.id);
     placesList = [];
     scheduleList = [];
 
@@ -608,10 +624,9 @@ export const handlers = [
   // 2. Tham gia phòng bằng mã
   http.post('*/api/v1/rooms/join', async ({ request }) => {
     const body = (await request.json()) as JoinRoomRequest;
-    if (
-      body.room_code.toUpperCase() !== currentRoom.code &&
-      body.room_code !== mockRoom.code
-    ) {
+    const normalizedCode = body.room_code.trim().toUpperCase();
+    const isDemoAlias = normalizedCode === mockRoom.code.toUpperCase() || normalizedCode === 'DIDAU8';
+    if (normalizedCode !== currentRoom.code.toUpperCase() && !isDemoAlias) {
       return HttpResponse.json(
         {
           error: {
@@ -623,8 +638,29 @@ export const handlers = [
       );
     }
 
+    // Nếu trước đó đã tạo phòng mới mà nay nhập mã phòng mẫu TRIP08/DIDAU8 thì khôi phục phòng mẫu
+    if (isDemoAlias && currentRoom.code.toUpperCase() !== mockRoom.code.toUpperCase()) {
+      resetMockDb();
+    }
+
+    // Nếu nhập đúng tên chủ phòng mẫu (HoangNam) vào phòng mẫu thì cấp quyền HOST mẫu để tiện test
+    if (
+      isDemoAlias &&
+      body.nickname.trim().toLowerCase() === mockHostMember.nickname.toLowerCase()
+    ) {
+      const host = membersList.find((m) => m.role === 'HOST') ?? mockHostMember;
+      return HttpResponse.json(
+        {
+          room: currentRoom,
+          member: toSelfMember(host),
+          member_token: MOCK_HOST_TOKEN,
+        },
+        { status: 200, headers: versionHeaders() },
+      );
+    }
+
     const memberId = crypto.randomUUID();
-    const token = MOCK_MEMBER_TOKEN;
+    const token = crypto.randomUUID();
     const newMember: Member = {
       id: memberId,
       room_id: currentRoom.id,
@@ -637,6 +673,7 @@ export const handlers = [
     };
 
     membersList.push(newMember);
+    tokenToMemberId.set(token, newMember.id);
     bumpStateVersion();
 
     return HttpResponse.json(
@@ -680,7 +717,7 @@ export const handlers = [
   // 3b. Cập nhật cấu hình phòng (CR-03, Host only)
   http.patch('*/api/v1/rooms/:roomId', async ({ request }) => {
     const token = request.headers.get('X-Member-Token');
-    if (token !== MOCK_HOST_TOKEN) {
+    if (!isHostToken(token)) {
       return HttpResponse.json(
         { error: { code: 'FORBIDDEN_HOST_ONLY', message: 'Thao tác này chỉ dành riêng cho Chủ phòng (HOST).' } },
         { status: 403 },
@@ -805,10 +842,13 @@ export const handlers = [
       }
     }
 
+    const token = request.headers.get('X-Member-Token');
+    const author = token ? memberForToken(token) : mockHostMember;
+
     // CR-14: giới hạn số quán mỗi người đề xuất (quán đã xoá không còn trong danh sách nên không tính)
     const limit = currentRoom.max_places_per_member;
     if (limit != null) {
-      const used = placesList.filter((p) => p.submitted_by_id === mockHostMember.id).length;
+      const used = placesList.filter((p) => p.submitted_by_id === author.id).length;
       if (used >= limit) {
         return HttpResponse.json(
           {
@@ -826,8 +866,8 @@ export const handlers = [
     const newPlace: Place = {
       id: crypto.randomUUID(),
       room_id: String(roomId),
-      submitted_by_id: mockHostMember.id,
-      submitted_by_nickname: mockHostMember.nickname,
+      submitted_by_id: author.id,
+      submitted_by_nickname: author.nickname,
       name: body.name,
       address: body.address ?? null,
       latitude: body.latitude ?? null,
@@ -1377,10 +1417,7 @@ export const handlers = [
   http.put('*/api/v1/reviews', async ({ request }) => {
     const body = (await request.json()) as CreateReviewRequest;
     const token = request.headers.get('X-Member-Token');
-    const member =
-      membersList.find((m) =>
-        token === MOCK_HOST_TOKEN ? m.role === 'HOST' : m.role === 'MEMBER',
-      ) || mockHostMember;
+    const member = token ? memberForToken(token) : mockHostMember;
 
     const existingIndex = reviewsList.findIndex(
       (r) => r.external_key === body.external_key && r.member_id === member.id,
@@ -1528,10 +1565,7 @@ export const handlers = [
     }
 
     const token = request.headers.get('X-Member-Token');
-    const member =
-      membersList.find((m) =>
-        token === MOCK_HOST_TOKEN ? m.role === 'HOST' : m.role === 'MEMBER',
-      ) || mockHostMember;
+    const member = token ? memberForToken(token) : mockHostMember;
 
     const swipes = decisionSwipes.get(sessionId as string) || [];
     const existingIndex = swipes.findIndex(

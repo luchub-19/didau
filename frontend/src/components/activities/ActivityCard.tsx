@@ -1,0 +1,416 @@
+import React, { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { Place } from '../../types';
+import { useActivityStore } from '../../store/useActivityStore';
+import { type ActivityItem } from '../../room/activities';
+import { formatPriceShort } from '../../room/placeView';
+import { CATEGORY_METADATA } from '../common/categoryMetadata';
+import { VoteButtons } from '../voting/VoteButtons';
+import {
+  ArrowDown,
+  ArrowUUpLeft,
+  ArrowUp,
+  CaretDown,
+  CaretUp,
+  ChatCircleText,
+  Check,
+  Clock,
+  LockSimple,
+  LockSimpleOpen,
+  PencilSimple,
+  Trash,
+} from '../ui/Icon';
+
+export interface ActivityCardProps {
+  activity: ActivityItem;
+  index: number;
+  totalCount: number;
+  roomId: string;
+  places: readonly Place[];
+  isHost: boolean;
+  onViewOnMap: (place: Place) => void;
+  onLockPlace: (activityId: string, placeId: string) => void;
+  onUnlockActivity: (activityId: string) => void;
+}
+
+export const ActivityCard: React.FC<ActivityCardProps> = ({
+  activity,
+  index,
+  totalCount,
+  roomId,
+  places,
+  isHost,
+  onViewOnMap,
+  onLockPlace,
+  onUnlockActivity,
+}) => {
+  const { t } = useTranslation();
+  const notes = useActivityStore((s) => s.notes);
+  const renameActivity = useActivityStore((s) => s.renameActivity);
+  const setActivityTime = useActivityStore((s) => s.setActivityTime);
+  const deleteActivity = useActivityStore((s) => s.deleteActivity);
+  const moveActivity = useActivityStore((s) => s.moveActivity);
+  const assignPlace = useActivityStore((s) => s.assignPlace);
+  const unassignPlace = useActivityStore((s) => s.unassignPlace);
+
+  const [isDragOver, setIsDragOver] = useState(false);
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState('');
+  const [editingTime, setEditingTime] = useState(false);
+  const [timeDraft, setTimeDraft] = useState(activity.optionalTime ?? '');
+  const [showBackups, setShowBackups] = useState(false);
+
+  const placeById = useMemo(() => new Map(places.map((p) => [p.id, p])), [places]);
+  const assignedPlaces = useMemo(
+    () => activity.placeIds.map((id) => placeById.get(id)).filter((p): p is Place => Boolean(p)),
+    [activity.placeIds, placeById],
+  );
+
+  const lockedPlace = activity.lockedPlaceId
+    ? assignedPlaces.find((p) => p.id === activity.lockedPlaceId) ?? null
+    : null;
+  const backupPlaces = lockedPlace
+    ? assignedPlaces.filter((p) => p.id !== lockedPlace.id)
+    : [];
+
+  const noteCountByPlace = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const n of notes) {
+      map.set(n.placeId, (map.get(n.placeId) ?? 0) + 1);
+    }
+    return map;
+  }, [notes]);
+
+  const title = activity.customTitle?.trim()
+    ? activity.customTitle.trim()
+    : activity.presetKey
+      ? t(`workspace.activities.presets.${activity.presetKey}`)
+      : t('workspace.activities.presets.hangout');
+
+  const startEditTitle = () => {
+    setTitleDraft(title);
+    setEditingTitle(true);
+  };
+
+  const commitTitle = () => {
+    if (titleDraft.trim() && titleDraft.trim() !== title) {
+      renameActivity(activity.id, titleDraft.trim());
+    }
+    setEditingTitle(false);
+  };
+
+  const commitTime = () => {
+    setActivityTime(activity.id, timeDraft);
+    setEditingTime(false);
+  };
+
+  return (
+    <article
+      data-testid="activity-card"
+      data-activity-id={activity.id}
+      onDragOver={(e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        if (!isDragOver) setIsDragOver(true);
+      }}
+      onDragLeave={() => setIsDragOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setIsDragOver(false);
+        const placeId = e.dataTransfer.getData('text/plain');
+        if (placeId) {
+          assignPlace(placeId, activity.id);
+        }
+      }}
+      className={`rounded-card border p-3.5 space-y-3 transition-colors ${
+        isDragOver
+          ? 'border-accent bg-accent-soft/40'
+          : lockedPlace
+            ? 'border-success/35 bg-surface shadow-sm'
+            : 'border-line bg-surface shadow-sm'
+      }`}
+    >
+      {/* Header Row */}
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {editingTitle ? (
+              <input
+                type="text"
+                autoFocus
+                value={titleDraft}
+                onChange={(e) => setTitleDraft(e.target.value)}
+                onBlur={commitTitle}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') commitTitle();
+                  if (e.key === 'Escape') setEditingTitle(false);
+                }}
+                className="h-7 rounded-field border border-accent-text bg-surface px-2 text-body font-bold text-ink focus:outline-none"
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={startEditTitle}
+                className="inline-flex items-center gap-1 text-left text-body font-bold text-ink hover:text-accent-text"
+              >
+                <span>{title}</span>
+                <PencilSimple size={13} className="text-ink-3" aria-hidden="true" />
+              </button>
+            )}
+
+            {lockedPlace && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-success/30 bg-success-soft px-2 py-0.5 text-[11px] font-semibold text-success">
+                <Check size={11} weight="bold" aria-hidden="true" />
+                <span>{t('workspace.activities.lockedBadge')}</span>
+              </span>
+            )}
+          </div>
+
+          {/* Optional time */}
+          {editingTime ? (
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                autoFocus
+                value={timeDraft}
+                onChange={(e) => setTimeDraft(e.target.value)}
+                onBlur={commitTime}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') commitTime();
+                  if (e.key === 'Escape') setEditingTime(false);
+                }}
+                placeholder={t('workspace.activities.timePlaceholder')}
+                className="h-7 w-28 rounded-field border border-line bg-surface-2 px-2 text-caption text-ink focus:border-accent-text focus:outline-none"
+              />
+              {activity.optionalTime && (
+                <button
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    setTimeDraft('');
+                    setActivityTime(activity.id, null);
+                    setEditingTime(false);
+                  }}
+                  className="text-[11px] text-ink-3 hover:text-danger"
+                >
+                  {t('workspace.activities.clearTime')}
+                </button>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setTimeDraft(activity.optionalTime ?? '');
+                setEditingTime(true);
+              }}
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-3 hover:text-ink"
+            >
+              <Clock size={12} aria-hidden="true" />
+              <span>{activity.optionalTime || t('workspace.activities.addTime')}</span>
+            </button>
+          )}
+        </div>
+
+        {/* Ordering + Delete Controls */}
+        <div className="flex shrink-0 items-center gap-0.5">
+          <button
+            type="button"
+            disabled={index === 0}
+            aria-label={t('workspace.activities.moveUp')}
+            onClick={() => moveActivity(index, index - 1)}
+            className="inline-flex h-7 w-7 items-center justify-center rounded-field text-ink-3 hover:bg-surface-2 hover:text-ink disabled:opacity-30"
+          >
+            <ArrowUp size={14} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            disabled={index === totalCount - 1}
+            aria-label={t('workspace.activities.moveDown')}
+            onClick={() => moveActivity(index, index + 1)}
+            className="inline-flex h-7 w-7 items-center justify-center rounded-field text-ink-3 hover:bg-surface-2 hover:text-ink disabled:opacity-30"
+          >
+            <ArrowDown size={14} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label={t('workspace.activities.deleteActivity')}
+            onClick={() => deleteActivity(activity.id)}
+            className="inline-flex h-7 w-7 items-center justify-center rounded-field text-ink-3 hover:bg-danger-soft hover:text-danger"
+          >
+            <Trash size={14} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      {/* Body: Locked View OR Voting Options */}
+      {lockedPlace ? (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2 rounded-field border border-success/30 bg-success-soft/50 p-2.5">
+            <button
+              type="button"
+              onClick={() => onViewOnMap(lockedPlace)}
+              className="min-w-0 flex-1 text-left"
+            >
+              <span className="block truncate text-label font-bold text-ink hover:underline">
+                {lockedPlace.name}
+              </span>
+              <span className="block truncate text-caption text-ink-2">
+                {lockedPlace.address || t((CATEGORY_METADATA[lockedPlace.category] ?? CATEGORY_METADATA.OTHER).labelKey)}
+              </span>
+            </button>
+
+            {isHost && (
+              <button
+                type="button"
+                onClick={() => onUnlockActivity(activity.id)}
+                data-testid="activity-unlock-btn"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-caption font-semibold text-ink hover:bg-surface-2"
+              >
+                <LockSimpleOpen size={13} aria-hidden="true" />
+                <span>{t('workspace.activities.unlockActivity')}</span>
+              </button>
+            )}
+          </div>
+
+          {backupPlaces.length > 0 && (
+            <div>
+              <button
+                type="button"
+                onClick={() => setShowBackups((v) => !v)}
+                className="inline-flex items-center gap-1 text-caption font-medium text-ink-2 hover:text-ink"
+              >
+                {showBackups ? <CaretUp size={13} aria-hidden="true" /> : <CaretDown size={13} aria-hidden="true" />}
+                <span>
+                  {showBackups
+                    ? t('workspace.activities.hideBackups')
+                    : t('workspace.activities.showBackups', { count: backupPlaces.length })}
+                </span>
+              </button>
+              {showBackups && (
+                <ul className="mt-1.5 space-y-1.5">
+                  {backupPlaces.map((bp) => (
+                    <li
+                      key={bp.id}
+                      className="flex items-center justify-between gap-2 rounded-field border border-line bg-surface-2 px-2.5 py-1.5 text-caption"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onViewOnMap(bp)}
+                        className="min-w-0 flex-1 truncate text-left font-medium text-ink-2 hover:text-ink"
+                      >
+                        {bp.name}
+                      </button>
+                      <span className="shrink-0 tabular-nums text-ink-3">{bp.score}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+      ) : assignedPlaces.length === 0 ? (
+        <div
+          className={`rounded-field border border-dashed px-3 py-4 text-center text-caption ${
+            isDragOver ? 'border-accent text-accent-text font-medium' : 'border-line text-ink-3'
+          }`}
+        >
+          {isDragOver ? t('workspace.activities.dropHere') : t('workspace.activities.emptyActivityHint')}
+        </div>
+      ) : (
+        <ul className="space-y-2">
+          {assignedPlaces.map((place) => {
+            const meta = CATEGORY_METADATA[place.category] ?? CATEGORY_METADATA.OTHER;
+            const Icon = meta.IconComponent;
+            const nCount = noteCountByPlace.get(place.id) ?? 0;
+            const priceText = place.estimated_cost > 0 ? formatPriceShort(place.estimated_cost) : null;
+
+            return (
+              <li
+                key={place.id}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData('text/plain', place.id);
+                  e.dataTransfer.effectAllowed = 'move';
+                }}
+                data-testid="activity-place-row"
+                data-place-id={place.id}
+                className="rounded-field border border-line bg-surface-2/60 p-2.5 transition-colors hover:border-ink-3/50"
+              >
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => onViewOnMap(place)}
+                    className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-field ${meta.bg} ${meta.text}`}
+                    aria-label={t('place.row.open', { name: place.name })}
+                  >
+                    <Icon size={18} weight="duotone" aria-hidden="true" />
+                  </button>
+
+                  <div className="min-w-0 flex-1">
+                    <button
+                      type="button"
+                      onClick={() => onViewOnMap(place)}
+                      className="block w-full truncate text-left text-label font-bold text-ink hover:text-accent-text"
+                    >
+                      {place.name}
+                    </button>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-ink-2">
+                      <span className="truncate">{priceText || t(meta.labelKey)}</span>
+                      {nCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => onViewOnMap(place)}
+                          className="inline-flex items-center gap-0.5 text-ink-2 hover:text-ink tabular-nums"
+                        >
+                          <ChatCircleText size={11} aria-hidden="true" />
+                          <span>{nCount}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Vote + Actions */}
+                  <div className="flex shrink-0 items-center gap-1">
+                    <VoteButtons
+                      variant="heart"
+                      roomId={roomId}
+                      placeId={place.id}
+                      upvotes={place.upvotes ?? 0}
+                      downvotes={place.downvotes ?? 0}
+                      score={place.score ?? 0}
+                      currentUserVote={place.current_user_vote ?? 0}
+                    />
+                    <button
+                      type="button"
+                      title={t('workspace.activities.returnToPool')}
+                      aria-label={t('workspace.activities.returnToPool')}
+                      onClick={() => unassignPlace(place.id, activity.id)}
+                      data-testid="activity-return-pool"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-field text-ink-3 hover:bg-surface hover:text-ink"
+                    >
+                      <ArrowUUpLeft size={14} aria-hidden="true" />
+                    </button>
+                    {isHost && (
+                      <button
+                        type="button"
+                        title={t('workspace.activities.lockPlace')}
+                        aria-label={t('workspace.activities.lockPlace')}
+                        onClick={() => onLockPlace(activity.id, place.id)}
+                        data-testid="activity-lock-place"
+                        className="inline-flex h-8 items-center gap-1 rounded-field border border-line bg-surface px-2 text-caption font-semibold text-ink hover:border-success hover:bg-success-soft hover:text-success transition-colors"
+                      >
+                        <LockSimple size={13} aria-hidden="true" />
+                        <span>{t('workspace.activities.lockShort')}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </article>
+  );
+};

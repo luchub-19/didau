@@ -22,6 +22,8 @@ export interface RoomShellProps {
   topBarViewers?: React.ReactNode;
   /** Menu avatar trên thanh đỉnh (IdentityMenu). */
   topBarIdentity?: React.ReactNode;
+  hideStepper?: boolean;
+  hideBottomBar?: boolean;
   children: React.ReactNode;
 }
 
@@ -36,6 +38,8 @@ export const RoomShell: React.FC<RoomShellProps> = ({
   hasConflicts,
   topBarViewers,
   topBarIdentity,
+  hideStepper = false,
+  hideBottomBar = false,
   children,
 }) => {
   return (
@@ -53,6 +57,7 @@ export const RoomShell: React.FC<RoomShellProps> = ({
         }
         viewers={topBarViewers}
         identity={topBarIdentity}
+        hideStepper={hideStepper}
       />
 
       {/* Dải thông báo mất kết nối lâu */}
@@ -68,7 +73,9 @@ export const RoomShell: React.FC<RoomShellProps> = ({
       </main>
 
       {/* Thanh tab đáy 2 mục cho mobile */}
-      <BottomTabBar activeTab={activeTab} onTabChange={onTabChange} hasConflicts={hasConflicts} />
+      {!hideBottomBar && (
+        <BottomTabBar activeTab={activeTab} onTabChange={onTabChange} hasConflicts={hasConflicts} />
+      )}
     </div>
   );
 };

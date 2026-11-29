@@ -5,3 +5,5 @@ export * from './PlaceList';
 export * from './DiscoveryCard';
 export * from './DiscoveryRails';
 export * from './GatherPanel';
+export * from './PlaceNotesSection';
+export * from './PoolPanel';

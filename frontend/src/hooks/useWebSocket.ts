@@ -39,8 +39,11 @@ export function getWsUrl(roomId: string, token: string): string {
 }
 
 export function useWebSocket(roomId?: string) {
+  const isMockMode = import.meta.env.VITE_ENABLE_MOCK === 'true';
   const clientRef = useRef<WebSocketClient | null>(null);
-  const [connectionStatus, setConnectionStatus] = useState<WsConnectionStatus>('CLOSED');
+  const [connectionStatus, setConnectionStatus] = useState<WsConnectionStatus>(
+    isMockMode ? 'OPEN' : 'CLOSED',
+  );
   const [isTypingMember, setIsTypingMember] = useState<{ nickname: string; isTyping: boolean } | null>(null);
 
   // Store actions
@@ -59,6 +62,12 @@ export function useWebSocket(roomId?: string) {
 
   useEffect(() => {
     if (!roomId) return;
+
+    // Chế độ Mock (VITE_ENABLE_MOCK=true) không có server WebSocket chạy nền → coi như đang kết nối để tránh banner mất kết nối lặp vô hạn
+    if (isMockMode) {
+      setConnectionStatus('OPEN');
+      return;
+    }
 
     const token = tokenStorage.getToken();
     if (!token) return;
@@ -254,6 +263,7 @@ export function useWebSocket(roomId?: string) {
       useAlgoStore.getState().reset();
     };
   }, [
+    isMockMode,
     roomId,
     setRoom,
     setMembers,

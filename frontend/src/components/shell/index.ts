@@ -1,6 +1,7 @@
 export * from './RoomShell';
 export * from './RoomTopBar';
 export * from './RoomWorkspace';
+export * from './ActivityRoomLayout';
 export * from './workspace';
 export * from './BottomTabBar';
 export * from './ConnectionBanner';

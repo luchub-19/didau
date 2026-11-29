@@ -22,6 +22,8 @@ export interface RoomTopBarProps {
   viewers?: React.ReactNode;
   /** Avatar + tên + vai trò (IdentityMenu) — cuối thanh. */
   identity?: React.ReactNode;
+  /** Ẩn thanh 4 bước cứng khi dùng bố cục Kho -> Hoạt động. */
+  hideStepper?: boolean;
 }
 
 export const RoomTopBar: React.FC<RoomTopBarProps> = ({
@@ -33,6 +35,7 @@ export const RoomTopBar: React.FC<RoomTopBarProps> = ({
   timeWindow,
   viewers,
   identity,
+  hideStepper = false,
 }) => {
   const { t } = useTranslation();
   const { lang } = useLanguage();
@@ -56,7 +59,7 @@ export const RoomTopBar: React.FC<RoomTopBarProps> = ({
             className="flex-shrink-0"
           />
 
-          {/* Logo gọn "H." — ẩn ở điện thoại để nhường chỗ cho tên phòng */}
+          {/* Logo Tripper — ẩn ở điện thoại để nhường chỗ cho tên phòng */}
           <Wordmark variant="mark" size={30} className="hidden sm:inline-flex" />
 
           <div className="min-w-0 flex items-center gap-2">
@@ -83,7 +86,9 @@ export const RoomTopBar: React.FC<RoomTopBarProps> = ({
         </div>
 
         {/* Giữa: thanh 4 bước (desktop) */}
-        <PhaseStepper step={step} viewStep={viewStep} onViewStep={setViewStep} className="hidden md:block flex-shrink-0" />
+        {!hideStepper && (
+          <PhaseStepper step={step} viewStep={viewStep} onViewStep={setViewStep} className="hidden md:block flex-shrink-0" />
+        )}
 
         {/* Bên phải: N đang xem · mời · avatar (viền avatar = trạng thái kết nối, DESIGN gđ5 §4) */}
         <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
@@ -100,15 +105,17 @@ export const RoomTopBar: React.FC<RoomTopBarProps> = ({
       </div>
 
       {/* Mobile: "Bước x/4 · tên" dưới tên phòng */}
-      <div className="md:hidden px-3 sm:px-4 pb-2 -mt-1">
-        <PhaseStepper
-          variant="compact"
-          step={step}
-          viewStep={viewStep}
-          onViewStep={setViewStep}
-          windowText={timeWindow ? formatTimeWindow(timeWindow.startMinute, timeWindow.endMinute, lang) : undefined}
-        />
-      </div>
+      {!hideStepper && (
+        <div className="md:hidden px-3 sm:px-4 pb-2 -mt-1">
+          <PhaseStepper
+            variant="compact"
+            step={step}
+            viewStep={viewStep}
+            onViewStep={setViewStep}
+            windowText={timeWindow ? formatTimeWindow(timeWindow.startMinute, timeWindow.endMinute, lang) : undefined}
+          />
+        </div>
+      )}
     </header>
   );
 };

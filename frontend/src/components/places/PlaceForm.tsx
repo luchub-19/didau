@@ -10,6 +10,7 @@ import { MapTrifold, CaretDown, CaretUp } from '../ui/Icon';
 import { toast } from '../ui/toastStore';
 import { CATEGORY_METADATA } from '../common/categoryMetadata';
 import { useRoomTab } from '../shell/useRoomTab';
+import { describeApiError } from '../../i18n/serverText';
 import type { PlaceCategory } from '../../types';
 
 export interface PlaceFormProps {
@@ -123,8 +124,8 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
       toast.success(t('place.form.success'));
       resetForm();
       onClose();
-    } catch {
-      setError(t('place.form.errGeneric'));
+    } catch (err: unknown) {
+      setError(describeApiError(err, t, 'place.form.errGeneric'));
     }
   };
 

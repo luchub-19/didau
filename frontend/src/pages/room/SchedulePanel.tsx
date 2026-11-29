@@ -13,7 +13,7 @@ export interface SchedulePanelProps {
   members: Member[];
   isHost: boolean;
   onOpenAddModal: () => void;
-  onOpenDecideModal: () => void;
+  onOpenDecideModal?: () => void;
 }
 
 /**
