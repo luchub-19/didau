@@ -2,7 +2,7 @@
 // Chữ lấy từ `landing.tie.verdict.*`; tên 'you' dịch qua `landing.tie.youInline`, km định dạng theo ngôn ngữ.
 import React from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { formatNumber } from '../sections/numbers';
+import { formatNumber } from '../sections/numberFormat';
 import type { WhoId } from '../logic/types';
 import type { VerdictLine, VerdictModel } from './model';
 

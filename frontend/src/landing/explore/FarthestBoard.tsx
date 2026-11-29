@@ -3,7 +3,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { YOU_SEED, avatarFor } from '../cast';
-import { formatNumber } from '../sections/numbers';
+import { formatNumber } from '../sections/numberFormat';
 import type { BoardModel } from './model';
 
 export interface FarthestBoardProps {

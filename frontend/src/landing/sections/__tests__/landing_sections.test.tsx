@@ -17,7 +17,7 @@ import {
   TYPING_START_MS,
   UNREAD_TOTAL,
   unreadAt,
-} from '../chatStory';
+} from '../chatStoryScript';
 import { initialOnceState } from '../../shell/useOnceInView';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/\x22/g, '&quot;').replace(/\x27/g, '&#x27;');
