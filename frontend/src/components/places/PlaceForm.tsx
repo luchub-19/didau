@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePlaceStore } from '../../store/usePlaceStore';
+import { useActivityStore } from '../../store/useActivityStore';
+import { sortActivities } from '../../room/activities';
 import { Sheet } from '../ui/Sheet';
 import { Button } from '../ui/Button';
 import { TextField } from '../ui/TextField';
@@ -11,13 +13,15 @@ import { toast } from '../ui/toastStore';
 import { CATEGORY_METADATA } from '../common/categoryMetadata';
 import { useRoomTab } from '../shell/useRoomTab';
 import { describeApiError } from '../../i18n/serverText';
-import type { PlaceCategory } from '../../types';
+import type { Place, PlaceCategory } from '../../types';
 
 export interface PlaceFormProps {
   isOpen: boolean;
   onClose: () => void;
   roomId: string;
   onSwitchToMap?: () => void;
+  initialActivityId?: string | null;
+  onPlaceCreated?: (place: Place, targetActivityId: string | null) => void;
 }
 
 // Chuyển chuỗi "HH:mm" thành số phút nguyên (0 - 1439)
@@ -46,14 +50,19 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
   onClose,
   roomId,
   onSwitchToMap,
+  initialActivityId = null,
+  onPlaceCreated,
 }) => {
   const { t } = useTranslation();
   const { setTab } = useRoomTab();
   const addPlace = usePlaceStore((s) => s.addPlace);
   const isLoading = usePlaceStore((s) => s.isLoading);
+  const activities = useActivityStore((s) => s.activities);
+  const orderedActivities = sortActivities(activities);
 
   const [nameOrUrl, setNameOrUrl] = useState('');
   const [category, setCategory] = useState<PlaceCategory>('OTHER');
+  const [targetActivityId, setTargetActivityId] = useState<string>(initialActivityId ?? '');
   const [address, setAddress] = useState('');
   const [url, setUrl] = useState('');
   const [estimatedCost, setEstimatedCost] = useState('');
@@ -65,9 +74,16 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
   const [showDetails, setShowDetails] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (isOpen) {
+      setTargetActivityId(initialActivityId ?? '');
+    }
+  }, [isOpen, initialActivityId]);
+
   const resetForm = () => {
     setNameOrUrl('');
     setCategory('OTHER');
+    setTargetActivityId(initialActivityId ?? '');
     setAddress('');
     setUrl('');
     setEstimatedCost('');
@@ -110,7 +126,7 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
       : trimmedInput;
 
     try {
-      await addPlace(roomId, {
+      const created = await addPlace(roomId, {
         name: finalName,
         category,
         address: address.trim() || undefined,
@@ -121,6 +137,7 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
         notes: notes.trim() || undefined,
       });
 
+      onPlaceCreated?.(created, targetActivityId || null);
       toast.success(t('place.form.success'));
       resetForm();
       onClose();
@@ -197,6 +214,32 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
                 {catKey === 'OTHER'
                   ? t('place.form.autoCategory')
                   : CATEGORY_METADATA[catKey].label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Chặng hoạt động */}
+        <div className="space-y-1.5">
+          <label
+            htmlFor="place-activity-select"
+            className="block text-label font-medium text-ink"
+          >
+            {t('workspace.activities.formActivityLabel')}
+          </label>
+          <select
+            id="place-activity-select"
+            value={targetActivityId}
+            onChange={(e) => setTargetActivityId(e.target.value)}
+            className="block w-full min-h-[44px] rounded-field border border-line bg-surface px-3 py-2 text-body text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
+          >
+            <option value="">{t('workspace.activities.formActivityAuto')}</option>
+            {orderedActivities.map((act) => (
+              <option key={act.id} value={act.id}>
+                {act.customTitle?.trim() ||
+                  (act.presetKey
+                    ? t(`workspace.activities.presets.${act.presetKey}`)
+                    : t('workspace.activities.presets.hangout'))}
               </option>
             ))}
           </select>

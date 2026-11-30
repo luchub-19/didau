@@ -1,19 +1,31 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Place, SelfMember } from '../../types';
+import type { Member, Place, Room, SelfMember } from '../../types';
 import { useActivityStore } from '../../store/useActivityStore';
-import { ACTIVITY_PRESET_KEYS, sortActivities, type ActivityPresetKey } from '../../room/activities';
-import { EmptyState } from '../ui';
-import { Check, ListChecks, Plus } from '../ui/Icon';
+import {
+  ACTIVITY_PRESET_KEYS,
+  poolPlaces,
+  sortActivities,
+  type ActivityPresetKey,
+} from '../../room/activities';
+import { GatherPanel } from '../places/GatherPanel';
+import { Button, EmptyState, Sheet } from '../ui';
+import { Check, Compass, ListChecks, Plus, Trash } from '../ui/Icon';
 import { ActivityCard } from './ActivityCard';
 import { MultiStageOmpCard } from './MultiStageOmpCard';
 
 export interface ActivitiesPanelProps {
   roomId: string;
+  room?: Room | null;
   places: readonly Place[];
   members: readonly SelfMember[];
+  currentMemberId?: string;
   isHost: boolean;
+  onOriginChange?: (lat: number, lng: number) => void;
+  onOpenAddModal?: (targetActivityId?: string | null) => void;
+  onDeletePlace?: (placeId: string) => void;
   onViewOnMap: (place: Place) => void;
+  onSwitchToMap?: () => void;
   onLockPlace: (activityId: string, placeId: string) => void;
   onUnlockActivity: (activityId: string) => void;
   onLockChain: (assignments: { activityId: string; placeId: string }[]) => void;
@@ -21,10 +33,16 @@ export interface ActivitiesPanelProps {
 
 export const ActivitiesPanel: React.FC<ActivitiesPanelProps> = ({
   roomId,
+  room,
   places,
   members,
+  currentMemberId,
   isHost,
+  onOriginChange,
+  onOpenAddModal,
+  onDeletePlace,
   onViewOnMap,
+  onSwitchToMap,
   onLockPlace,
   onUnlockActivity,
   onLockChain,
@@ -32,9 +50,12 @@ export const ActivitiesPanel: React.FC<ActivitiesPanelProps> = ({
   const { t } = useTranslation();
   const activities = useActivityStore((s) => s.activities);
   const addActivity = useActivityStore((s) => s.addActivity);
+  const assignPlace = useActivityStore((s) => s.assignPlace);
   const [customInput, setCustomInput] = useState('');
+  const [browseOpen, setBrowseOpen] = useState(false);
 
   const ordered = useMemo(() => sortActivities(activities), [activities]);
+  const unassigned = useMemo(() => poolPlaces(places, activities), [places, activities]);
   const existingPresets = useMemo(
     () =>
       new Set(
@@ -59,14 +80,48 @@ export const ActivitiesPanel: React.FC<ActivitiesPanelProps> = ({
 
   return (
     <div className="flex flex-col gap-3.5" data-testid="activities-panel">
-      {/* Header */}
+      {/* Header + Integrated Place Actions */}
       <div>
         <div className="flex items-center gap-2">
           <ListChecks size={18} className="shrink-0 text-accent-text" aria-hidden="true" />
           <h2 className="text-heading font-bold text-ink">{t('workspace.activities.title')}</h2>
+          {places.length > 0 && (
+            <span className="rounded-full bg-surface-2 px-2 py-0.5 text-caption font-semibold text-ink-2 tabular-nums">
+              {t('workspace.pool.count', { count: places.length })}
+            </span>
+          )}
         </div>
         <p className="mt-0.5 text-caption text-ink-2">{t('workspace.activities.subtitle')}</p>
       </div>
+
+      {(onOpenAddModal || room) && (
+        <div className="flex flex-wrap gap-2">
+          {onOpenAddModal && (
+            <Button
+              variant="primary"
+              size="md"
+              className="flex-1 whitespace-nowrap px-3 text-xs"
+              onClick={() => onOpenAddModal(null)}
+              leftIcon={<Plus size={15} weight="bold" />}
+              data-testid="pool-add-btn"
+            >
+              {t('workspace.pool.addPlace')}
+            </Button>
+          )}
+          {room && (
+            <Button
+              variant="secondary"
+              size="md"
+              className="flex-1 whitespace-nowrap px-3 text-xs"
+              onClick={() => setBrowseOpen(true)}
+              leftIcon={<Compass size={15} />}
+              data-testid="pool-browse-btn"
+            >
+              {t('workspace.pool.browseNearby')}
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* Quick Preset Chips + Custom Input */}
       <div className="rounded-card border border-line bg-surface-2/70 p-2.5 space-y-2">
@@ -143,13 +198,112 @@ export const ActivitiesPanel: React.FC<ActivitiesPanelProps> = ({
               totalCount={ordered.length}
               roomId={roomId}
               places={places}
+              currentMemberId={currentMemberId}
               isHost={isHost}
               onViewOnMap={onViewOnMap}
               onLockPlace={onLockPlace}
               onUnlockActivity={onUnlockActivity}
+              onAddPlaceForActivity={onOpenAddModal ? (id) => onOpenAddModal(id) : undefined}
+              onDeletePlace={onDeletePlace}
             />
           ))}
         </div>
+      )}
+
+      {/* Compact Unassigned Tray (only shown when user deleted an Activity leaving unassigned spots) */}
+      {unassigned.length > 0 && (
+        <div
+          data-testid="unassigned-places-tray"
+          className="rounded-card border border-dashed border-line bg-surface-2/60 p-3 space-y-2"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-caption font-semibold text-ink">
+              {t('workspace.activities.unassignedTitle')} ({unassigned.length})
+            </span>
+          </div>
+          <p className="text-[11px] text-ink-3">{t('workspace.activities.unassignedHint')}</p>
+          <ul className="space-y-1.5">
+            {unassigned.map((place) => (
+              <li
+                key={place.id}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData('text/plain', place.id);
+                  e.dataTransfer.effectAllowed = 'move';
+                }}
+                className="rounded-field border border-line bg-surface p-2 space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onViewOnMap(place)}
+                    className="min-w-0 flex-1 truncate text-left text-caption font-semibold text-ink hover:text-accent-text"
+                  >
+                    {place.name}
+                  </button>
+                  {onDeletePlace && (isHost || place.submitted_by_id === currentMemberId) && (
+                    <button
+                      type="button"
+                      aria-label={t('place.deletePlace')}
+                      onClick={() => onDeletePlace(place.id)}
+                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-field text-ink-3 hover:bg-danger-soft hover:text-danger"
+                    >
+                      <Trash size={13} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+                {ordered.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {ordered.map((act) => (
+                      <button
+                        key={act.id}
+                        type="button"
+                        onClick={() => assignPlace(place.id, act.id)}
+                        className="rounded-full border border-line bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-ink hover:border-accent-text hover:bg-accent-soft hover:text-accent-text"
+                      >
+                        +{' '}
+                        {act.customTitle?.trim() ||
+                          (act.presetKey
+                            ? t(`workspace.activities.presets.${act.presetKey}`)
+                            : t('workspace.activities.presets.hangout'))}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {room && (
+        <Sheet isOpen={browseOpen} onClose={() => setBrowseOpen(false)} title={t('workspace.pool.browseNearby')}>
+          <GatherPanel
+            room={room}
+            places={[...places]}
+            members={[...members] as Member[]}
+            currentMemberId={currentMemberId}
+            isHost={isHost}
+            onOpenPlace={(p) => {
+              setBrowseOpen(false);
+              onViewOnMap(p);
+            }}
+            onOpenAddModal={() => {
+              setBrowseOpen(false);
+              onOpenAddModal?.(null);
+            }}
+            onOriginChange={onOriginChange}
+            variant="sheet"
+            onNavigate={() => {
+              setBrowseOpen(false);
+              onSwitchToMap?.();
+            }}
+            onSwitchToMap={() => {
+              setBrowseOpen(false);
+              onSwitchToMap?.();
+            }}
+          />
+        </Sheet>
       )}
     </div>
   );

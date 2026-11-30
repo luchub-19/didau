@@ -1,17 +1,15 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CalendarBlank, ListChecks, MapTrifold, Tray } from '../ui';
+import { CalendarBlank, ListChecks, MapTrifold } from '../ui';
 import { useWorkspaceLayout } from './workspace';
 
-export type MobileActivityTab = 'pool' | 'activities' | 'map' | 'calendar';
+export type MobileActivityTab = 'activities' | 'map' | 'calendar';
 export type DesktopRightTab = 'map' | 'calendar';
 
 export interface ActivityRoomLayoutProps {
-  pool: React.ReactNode;
   activities: React.ReactNode;
   map: React.ReactNode;
   calendar: React.ReactNode;
-  poolCount: number;
   activitiesCount: number;
   lockedCount: number;
   scheduleCount: number;
@@ -24,16 +22,14 @@ export interface ActivityRoomLayoutProps {
 }
 
 /**
- * Bố cục ổn định không khóa cứng theo pha:
- * - Desktop (>=1024): 3 cột song song [Kho quán | Chuỗi Hoạt động | Bản đồ / Lịch giờ]
- * - Mobile (<1024): 4 tab [Kho quán · Hoạt động · Bản đồ · Lịch giờ]
+ * Bố cục ổn định 2 cột (Desktop) / 3 tab (Mobile):
+ * - Desktop (>=1024): [Chuỗi Hoạt động (tích hợp Thêm quán & tự phân chặng) | Bản đồ / Lịch giờ]
+ * - Mobile (<1024): [Hoạt động · Bản đồ · Lịch giờ]
  */
 export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
-  pool,
   activities,
   map,
   calendar,
-  poolCount,
   activitiesCount,
   lockedCount,
   scheduleCount,
@@ -71,23 +67,15 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
         data-layout={layout}
         data-testid="activity-room-desktop"
       >
-        {/* Column 1: Kho quán */}
-        <section
-          aria-label={t('workspace.pool.title')}
-          className="relative h-full w-[300px] xl:w-[330px] shrink-0 border-r border-line bg-bg [contain:layout]"
-        >
-          <div className="h-full overflow-y-auto overscroll-contain p-4 pb-20">{pool}</div>
-        </section>
-
-        {/* Column 2: Chuỗi Hoạt động */}
+        {/* Left Column: Chuỗi Hoạt động (đã tích hợp thêm quán & tự phân chặng) */}
         <section
           aria-label={t('workspace.activities.title')}
-          className="relative h-full w-[360px] xl:w-[410px] shrink-0 border-r border-line bg-bg [contain:layout]"
+          className="relative h-full w-[400px] xl:w-[440px] shrink-0 border-r border-line bg-bg [contain:layout]"
         >
           <div className="h-full overflow-y-auto overscroll-contain p-4 pb-20">{activities}</div>
         </section>
 
-        {/* Column 3: Bản đồ + Lịch giờ luôn sẵn sàng chuyển đổi */}
+        {/* Right Column: Bản đồ + Lịch giờ luôn sẵn sàng chuyển đổi */}
         <section
           aria-label={t('room.workspace.mapRegion')}
           className="relative flex min-w-0 flex-1 flex-col bg-bg overflow-hidden"
@@ -152,15 +140,14 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
     );
   }
 
-  // Mobile (<1024px): 4 tabs luôn sẵn sàng (Kho quán · Hoạt động · Bản đồ · Lịch giờ)
+  // Mobile (<1024px): 3 tabs luôn sẵn sàng (Hoạt động · Bản đồ · Lịch giờ)
   const mobileTabs: {
     id: MobileActivityTab;
     label: string;
-    icon: typeof Tray;
+    icon: typeof ListChecks;
     badge?: number;
     alert?: boolean;
   }[] = [
-    { id: 'pool', label: t('workspace.tabs.pool'), icon: Tray, badge: poolCount },
     { id: 'activities', label: t('workspace.tabs.activities'), icon: ListChecks, badge: activitiesCount },
     { id: 'map', label: t('workspace.tabs.map'), icon: MapTrifold },
     {
@@ -175,9 +162,6 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
   return (
     <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden" data-testid="activity-room-mobile">
       <div className="min-h-0 flex-1 overflow-hidden relative">
-        {activeMobileTab === 'pool' && (
-          <div className="h-full overflow-y-auto overscroll-contain p-4 pb-6">{pool}</div>
-        )}
         {activeMobileTab === 'activities' && (
           <div className="h-full overflow-y-auto overscroll-contain p-4 pb-6">{activities}</div>
         )}
