@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   assignPlaceToActivity,
+  autoAssignPlaceToActivities,
+  defaultPresetForCategory,
   hasAnyLockedActivity,
   lockActivityPlace,
   poolPlaces,
@@ -162,5 +164,39 @@ describe('Kho Quan -> Chuoi Hoat Dong -> OMP + Layered DP', () => {
     useActivityStore.getState().deleteNote(p1Notes[0].id);
     expect(useActivityStore.getState().notes.filter((n) => n.placeId === 'p1')).toHaveLength(0);
     expect(useActivityStore.getState().notes.filter((n) => n.placeId === 'p2')).toHaveLength(1);
+  });
+
+  it('tu dong xep quan theo chuc nang (category) vao dung hoat dong va khong hoi sinh chang da xoa', () => {
+    expect(defaultPresetForCategory('FOOD')).toBe('dinner');
+    expect(defaultPresetForCategory('DRINK')).toBe('cafe');
+    expect(defaultPresetForCategory('ENTERTAINMENT')).toBe('hangout');
+    expect(defaultPresetForCategory('SIGHTSEEING')).toBe('sightseeing');
+    expect(defaultPresetForCategory('SHOPPING')).toBe('shopping');
+    expect(defaultPresetForCategory('ACCOMMODATION')).toBe('stay');
+    expect(defaultPresetForCategory('OTHER')).toBe('other');
+
+    const foodA: Place = { ...places[0], id: 'f1', category: 'FOOD' };
+    const cafeA: Place = { ...places[2], id: 'd1', category: 'DRINK' };
+    const stayA: Place = { ...places[4], id: 's1', category: 'ACCOMMODATION' };
+
+    let list: ActivityItem[] = [];
+    list = autoAssignPlaceToActivities(list, foodA);
+    list = autoAssignPlaceToActivities(list, cafeA);
+    list = autoAssignPlaceToActivities(list, stayA);
+    expect(list.map((a) => a.presetKey)).toEqual(['dinner', 'cafe', 'stay']);
+
+    // New room initializes and routes unseen places automatically
+    useActivityStore.getState().initForRoom('room-autoroute', [foodA, cafeA]);
+    expect(useActivityStore.getState().activities.map((a) => a.presetKey)).toEqual(['dinner', 'cafe']);
+
+    // Explicitly deleting Cafe does not resurrect it on re-sync; instead cafeA sits unassigned until reassigned
+    const cafeAct = useActivityStore.getState().activities.find((a) => a.presetKey === 'cafe')!;
+    useActivityStore.getState().deleteActivity(cafeAct.id);
+    useActivityStore.getState().initForRoom('room-autoroute', [foodA, cafeA]);
+    expect(useActivityStore.getState().activities.map((a) => a.presetKey)).toEqual(['dinner']);
+
+    // Genuinely new place (e.g. from Map POI) still auto-routes to its matching activity
+    useActivityStore.getState().initForRoom('room-autoroute', [foodA, cafeA, stayA]);
+    expect(useActivityStore.getState().activities.map((a) => a.presetKey)).toEqual(['dinner', 'stay']);
   });
 });

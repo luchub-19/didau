@@ -2,13 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Place } from '../../types';
 import { useActivityStore } from '../../store/useActivityStore';
-import { type ActivityItem } from '../../room/activities';
+import { sortActivities, type ActivityItem } from '../../room/activities';
 import { formatPriceShort } from '../../room/placeView';
 import { CATEGORY_METADATA } from '../common/categoryMetadata';
 import { VoteButtons } from '../voting/VoteButtons';
 import {
   ArrowDown,
-  ArrowUUpLeft,
+  ArrowRight,
   ArrowUp,
   CaretDown,
   CaretUp,
@@ -18,6 +18,7 @@ import {
   LockSimple,
   LockSimpleOpen,
   PencilSimple,
+  Plus,
   Trash,
 } from '../ui/Icon';
 
@@ -27,10 +28,13 @@ export interface ActivityCardProps {
   totalCount: number;
   roomId: string;
   places: readonly Place[];
+  currentMemberId?: string;
   isHost: boolean;
   onViewOnMap: (place: Place) => void;
   onLockPlace: (activityId: string, placeId: string) => void;
   onUnlockActivity: (activityId: string) => void;
+  onAddPlaceForActivity?: (activityId: string) => void;
+  onDeletePlace?: (placeId: string) => void;
 }
 
 export const ActivityCard: React.FC<ActivityCardProps> = ({
@@ -39,19 +43,22 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
   totalCount,
   roomId,
   places,
+  currentMemberId,
   isHost,
   onViewOnMap,
   onLockPlace,
   onUnlockActivity,
+  onAddPlaceForActivity,
+  onDeletePlace,
 }) => {
   const { t } = useTranslation();
+  const activities = useActivityStore((s) => s.activities);
   const notes = useActivityStore((s) => s.notes);
   const renameActivity = useActivityStore((s) => s.renameActivity);
   const setActivityTime = useActivityStore((s) => s.setActivityTime);
   const deleteActivity = useActivityStore((s) => s.deleteActivity);
   const moveActivity = useActivityStore((s) => s.moveActivity);
   const assignPlace = useActivityStore((s) => s.assignPlace);
-  const unassignPlace = useActivityStore((s) => s.unassignPlace);
 
   const [isDragOver, setIsDragOver] = useState(false);
   const [editingTitle, setEditingTitle] = useState(false);
@@ -59,6 +66,12 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
   const [editingTime, setEditingTime] = useState(false);
   const [timeDraft, setTimeDraft] = useState(activity.optionalTime ?? '');
   const [showBackups, setShowBackups] = useState(false);
+  const [moveMenuPlaceId, setMoveMenuPlaceId] = useState<string | null>(null);
+
+  const otherActivities = useMemo(
+    () => sortActivities(activities).filter((a) => a.id !== activity.id),
+    [activities, activity.id],
+  );
 
   const placeById = useMemo(() => new Map(places.map((p) => [p.id, p])), [places]);
   const assignedPlaces = useMemo(
@@ -381,16 +394,20 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                       score={place.score ?? 0}
                       currentUserVote={place.current_user_vote ?? 0}
                     />
-                    <button
-                      type="button"
-                      title={t('workspace.activities.returnToPool')}
-                      aria-label={t('workspace.activities.returnToPool')}
-                      onClick={() => unassignPlace(place.id, activity.id)}
-                      data-testid="activity-return-pool"
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-field text-ink-3 hover:bg-surface hover:text-ink"
-                    >
-                      <ArrowUUpLeft size={14} aria-hidden="true" />
-                    </button>
+                    {otherActivities.length > 0 && (
+                      <button
+                        type="button"
+                        title={t('workspace.activities.moveToOtherActivity')}
+                        aria-label={t('workspace.activities.moveToOtherActivity')}
+                        onClick={() =>
+                          setMoveMenuPlaceId((cur) => (cur === place.id ? null : place.id))
+                        }
+                        data-testid="activity-move-place"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-field text-ink-3 hover:bg-surface hover:text-ink"
+                      >
+                        <ArrowRight size={14} aria-hidden="true" />
+                      </button>
+                    )}
                     {isHost && (
                       <button
                         type="button"
@@ -404,12 +421,57 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                         <span>{t('workspace.activities.lockShort')}</span>
                       </button>
                     )}
+                    {onDeletePlace && (isHost || place.submitted_by_id === currentMemberId) && (
+                      <button
+                        type="button"
+                        title={t('place.deletePlace')}
+                        aria-label={t('place.deletePlace')}
+                        onClick={() => onDeletePlace(place.id)}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-field text-ink-3 hover:bg-danger-soft hover:text-danger"
+                      >
+                        <Trash size={14} aria-hidden="true" />
+                      </button>
+                    )}
                   </div>
                 </div>
+
+                {moveMenuPlaceId === place.id && otherActivities.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5 border-t border-line/60 pt-2">
+                    {otherActivities.map((target) => (
+                      <button
+                        key={target.id}
+                        type="button"
+                        onClick={() => {
+                          assignPlace(place.id, target.id);
+                          setMoveMenuPlaceId(null);
+                        }}
+                        className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-[11px] font-medium text-ink hover:border-accent-text hover:bg-accent-soft hover:text-accent-text"
+                      >
+                        →{' '}
+                        {target.customTitle?.trim() ||
+                          (target.presetKey
+                            ? t(`workspace.activities.presets.${target.presetKey}`)
+                            : t('workspace.activities.presets.hangout'))}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </li>
             );
           })}
         </ul>
+      )}
+
+      {!lockedPlace && onAddPlaceForActivity && (
+        <button
+          type="button"
+          onClick={() => onAddPlaceForActivity(activity.id)}
+          data-testid="activity-add-place-btn"
+          className="inline-flex w-full items-center justify-center gap-1 rounded-field border border-dashed border-line py-1.5 text-caption font-medium text-ink-2 hover:border-accent-text hover:text-accent-text transition-colors"
+        >
+          <Plus size={13} weight="bold" aria-hidden="true" />
+          <span>{t('workspace.activities.addPlaceToActivity')}</span>
+        </button>
       )}
     </article>
   );

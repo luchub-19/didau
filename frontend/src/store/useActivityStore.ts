@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { Place } from '../types';
 import {
   assignPlaceToActivity,
+  autoAssignPlaceToActivities,
   lockActivityPlace,
   removeActivity,
   removePlaceFromActivity,
@@ -18,6 +19,7 @@ interface PersistedRoomPlan {
   activities: ActivityItem[];
   notes: PlaceNote[];
   fairnessMode: FairnessMode;
+  knownPlaceIds?: string[];
 }
 
 interface ActivityState {
@@ -25,6 +27,7 @@ interface ActivityState {
   activities: ActivityItem[];
   notes: PlaceNote[];
   fairnessMode: FairnessMode;
+  knownPlaceIds: string[];
 
   initForRoom: (roomId: string, places: readonly Place[]) => void;
   addActivity: (opts: { presetKey?: ActivityPresetKey; customTitle?: string }) => ActivityItem;
@@ -33,6 +36,7 @@ interface ActivityState {
   deleteActivity: (activityId: string) => void;
   moveActivity: (fromIdx: number, toIdx: number) => void;
   assignPlace: (placeId: string, targetActivityId: string) => void;
+  assignNewPlace: (place: Pick<Place, 'id' | 'category'>, preferredActivityId?: string | null) => void;
   unassignPlace: (placeId: string, activityId: string) => void;
   lockActivity: (activityId: string, placeId: string) => void;
   unlockActivity: (activityId: string) => void;
@@ -77,19 +81,34 @@ function readPersisted(roomId: string): PersistedRoomPlan | null {
         parsed.fairnessMode === 'minmax'
           ? parsed.fairnessMode
           : 'balanced',
+      knownPlaceIds: Array.isArray(parsed.knownPlaceIds)
+        ? parsed.knownPlaceIds.filter((x): x is string => typeof x === 'string')
+        : undefined,
     };
   } catch {
     return null;
   }
 }
 
-function writePersisted(roomId: string | null, data: PersistedRoomPlan): void {
+function writePersisted(
+  roomId: string | null,
+  data: PersistedRoomPlan,
+): void {
   if (!roomId || typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(`${STORAGE_PREFIX}${roomId}`, JSON.stringify(data));
   } catch {
     // Ignore quota or SSR restrictions
   }
+}
+
+function persistState(state: ActivityState): void {
+  writePersisted(state.roomId, {
+    activities: state.activities,
+    notes: state.notes,
+    fairnessMode: state.fairnessMode,
+    knownPlaceIds: state.knownPlaceIds,
+  });
 }
 
 function activityGroupKey(act: Pick<ActivityItem, 'id' | 'presetKey' | 'customTitle'>): string {
@@ -130,33 +149,29 @@ function mergeDuplicateActivities(list: readonly ActivityItem[]): ActivityItem[]
   return result.map((a, idx) => ({ ...a, order: idx }));
 }
 
+function routeUnseenPlaces(
+  baseActivities: readonly ActivityItem[],
+  places: readonly Place[],
+  knownIds: ReadonlySet<string>,
+): ActivityItem[] {
+  let next = mergeDuplicateActivities(baseActivities);
+  const assigned = new Set(next.flatMap((a) => a.placeIds));
+  for (const p of places) {
+    if (p.status === 'REJECTED') continue;
+    if (assigned.has(p.id) || knownIds.has(p.id)) continue;
+    next = autoAssignPlaceToActivities(next, p, null, () => makeId('act'));
+    assigned.add(p.id);
+  }
+  return mergeDuplicateActivities(next);
+}
+
 function seedMockRoomActivities(places: readonly Place[]): ActivityItem[] {
   const valid = places.filter((p) => p.status !== 'REJECTED');
-  const foodIds = valid.filter((p) => p.category === 'FOOD').map((p) => p.id);
-  const drinkIds = valid.filter((p) => p.category === 'DRINK').map((p) => p.id);
-
-  const seeded: ActivityItem[] = [];
-  if (foodIds.length > 0) {
-    seeded.push({
-      id: 'act-seed-dinner',
-      presetKey: 'dinner',
-      order: seeded.length,
-      placeIds: foodIds,
-      lockedPlaceId: null,
-      optionalTime: null,
-    });
+  let seeded: ActivityItem[] = [];
+  for (const p of valid) {
+    seeded = autoAssignPlaceToActivities(seeded, p, null, (preset) => `act-seed-${preset}`);
   }
-  if (drinkIds.length > 0) {
-    seeded.push({
-      id: 'act-seed-cafe',
-      presetKey: 'cafe',
-      order: seeded.length,
-      placeIds: drinkIds,
-      lockedPlaceId: null,
-      optionalTime: null,
-    });
-  }
-  return seeded;
+  return mergeDuplicateActivities(seeded);
 }
 
 export const useActivityStore = create<ActivityState>((set, get) => ({
@@ -164,12 +179,13 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
   activities: [],
   notes: [],
   fairnessMode: 'balanced',
+  knownPlaceIds: [],
 
   initForRoom: (roomId, places) => {
     const existingIds = new Set(places.map((p) => p.id));
     const current = get();
     if (current.roomId === roomId) {
-      // Keep current state in sync if places were removed from store & merge any duplicate activity groups
+      // Keep current state in sync if places were removed from store & route genuinely new places by category
       const cleaned = current.activities.map((act) => {
         if (existingIds.size === 0) return act;
         const nextPlaceIds = act.placeIds.filter((id) => existingIds.has(id));
@@ -177,12 +193,15 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
           act.lockedPlaceId && existingIds.has(act.lockedPlaceId) ? act.lockedPlaceId : null;
         return { ...act, placeIds: nextPlaceIds, lockedPlaceId: nextLocked };
       });
-      const merged = mergeDuplicateActivities(cleaned);
-      set({ activities: merged });
+      const knownSet = new Set(current.knownPlaceIds);
+      const nextActivities = routeUnseenPlaces(cleaned, places, knownSet);
+      const nextKnown = Array.from(new Set([...current.knownPlaceIds.filter((id) => existingIds.size === 0 || existingIds.has(id)), ...places.map((p) => p.id)]));
+      set({ activities: nextActivities, knownPlaceIds: nextKnown });
       writePersisted(roomId, {
-        activities: merged,
+        activities: nextActivities,
         notes: current.notes,
         fairnessMode: current.fairnessMode,
+        knownPlaceIds: nextKnown,
       });
       return;
     }
@@ -198,32 +217,44 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
                 act.lockedPlaceId && existingIds.has(act.lockedPlaceId) ? act.lockedPlaceId : null,
             }))
           : saved.activities;
-      const merged = mergeDuplicateActivities(cleaned);
+      const savedKnown = new Set(
+        saved.knownPlaceIds ?? cleaned.flatMap((act) => act.placeIds),
+      );
+      const nextActivities = routeUnseenPlaces(cleaned, places, savedKnown);
+      const nextKnown = Array.from(new Set([...savedKnown, ...places.map((p) => p.id)]));
       set({
         roomId,
-        activities: merged,
+        activities: nextActivities,
         notes: saved.notes,
         fairnessMode: saved.fairnessMode,
+        knownPlaceIds: nextKnown,
       });
       writePersisted(roomId, {
-        activities: merged,
+        activities: nextActivities,
         notes: saved.notes,
         fairnessMode: saved.fairnessMode,
+        knownPlaceIds: nextKnown,
       });
       return;
     }
 
-    const initialActivities = roomId === MOCK_DEMO_ROOM_ID ? seedMockRoomActivities(places) : [];
+    const initialActivities =
+      roomId === MOCK_DEMO_ROOM_ID
+        ? seedMockRoomActivities(places)
+        : routeUnseenPlaces([], places, new Set());
+    const initialKnown = places.map((p) => p.id);
     set({
       roomId,
       activities: initialActivities,
       notes: [],
       fairnessMode: 'balanced',
+      knownPlaceIds: initialKnown,
     });
     writePersisted(roomId, {
       activities: initialActivities,
       notes: [],
       fairnessMode: 'balanced',
+      knownPlaceIds: initialKnown,
     });
   },
 
@@ -246,11 +277,7 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
     };
     const next = sortActivities([...state.activities, item]);
     set({ activities: next });
-    writePersisted(state.roomId, {
-      activities: next,
-      notes: state.notes,
-      fairnessMode: state.fairnessMode,
-    });
+    persistState(get());
     return item;
   },
 
@@ -262,11 +289,7 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
       a.id === activityId ? { ...a, presetKey: undefined, customTitle: trimmed } : a,
     );
     set({ activities: next });
-    writePersisted(state.roomId, {
-      activities: next,
-      notes: state.notes,
-      fairnessMode: state.fairnessMode,
-    });
+    persistState(get());
   },
 
   setActivityTime: (activityId, optionalTime) => {
@@ -276,87 +299,69 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
       a.id === activityId ? { ...a, optionalTime: clean } : a,
     );
     set({ activities: next });
-    writePersisted(state.roomId, {
-      activities: next,
-      notes: state.notes,
-      fairnessMode: state.fairnessMode,
-    });
+    persistState(get());
   },
 
   deleteActivity: (activityId) => {
     const state = get();
     const next = removeActivity(state.activities, activityId);
     set({ activities: next });
-    writePersisted(state.roomId, {
-      activities: next,
-      notes: state.notes,
-      fairnessMode: state.fairnessMode,
-    });
+    persistState(get());
   },
 
   moveActivity: (fromIdx, toIdx) => {
     const state = get();
     const next = reorderActivities(state.activities, fromIdx, toIdx);
     set({ activities: next });
-    writePersisted(state.roomId, {
-      activities: next,
-      notes: state.notes,
-      fairnessMode: state.fairnessMode,
-    });
+    persistState(get());
   },
 
   assignPlace: (placeId, targetActivityId) => {
     const state = get();
     const next = assignPlaceToActivity(state.activities, placeId, targetActivityId);
-    set({ activities: next });
-    writePersisted(state.roomId, {
-      activities: next,
-      notes: state.notes,
-      fairnessMode: state.fairnessMode,
-    });
+    const nextKnown = state.knownPlaceIds.includes(placeId)
+      ? state.knownPlaceIds
+      : [...state.knownPlaceIds, placeId];
+    set({ activities: next, knownPlaceIds: nextKnown });
+    persistState(get());
+  },
+
+  assignNewPlace: (place, preferredActivityId = null) => {
+    const state = get();
+    const next = mergeDuplicateActivities(
+      autoAssignPlaceToActivities(state.activities, place, preferredActivityId, () => makeId('act')),
+    );
+    const nextKnown = state.knownPlaceIds.includes(place.id)
+      ? state.knownPlaceIds
+      : [...state.knownPlaceIds, place.id];
+    set({ activities: next, knownPlaceIds: nextKnown });
+    persistState(get());
   },
 
   unassignPlace: (placeId, activityId) => {
     const state = get();
     const next = removePlaceFromActivity(state.activities, placeId, activityId);
     set({ activities: next });
-    writePersisted(state.roomId, {
-      activities: next,
-      notes: state.notes,
-      fairnessMode: state.fairnessMode,
-    });
+    persistState(get());
   },
 
   lockActivity: (activityId, placeId) => {
     const state = get();
     const next = lockActivityPlace(state.activities, activityId, placeId);
     set({ activities: next });
-    writePersisted(state.roomId, {
-      activities: next,
-      notes: state.notes,
-      fairnessMode: state.fairnessMode,
-    });
+    persistState(get());
   },
 
   unlockActivity: (activityId) => {
     const state = get();
     const next = unlockActivity(state.activities, activityId);
     set({ activities: next });
-    writePersisted(state.roomId, {
-      activities: next,
-      notes: state.notes,
-      fairnessMode: state.fairnessMode,
-    });
+    persistState(get());
   },
 
   setFairnessMode: (mode) => {
-    const state = get();
     set({ fairnessMode: mode });
-    writePersisted(state.roomId, {
-      activities: state.activities,
-      notes: state.notes,
-      fairnessMode: mode,
-    });
+    persistState(get());
   },
 
   addNote: ({ placeId, memberId, nickname, avatarUrl, content }) => {
@@ -374,25 +379,17 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
     };
     const nextNotes = [...state.notes, note];
     set({ notes: nextNotes });
-    writePersisted(state.roomId, {
-      activities: state.activities,
-      notes: nextNotes,
-      fairnessMode: state.fairnessMode,
-    });
+    persistState(get());
   },
 
   deleteNote: (noteId) => {
     const state = get();
     const nextNotes = state.notes.filter((n) => n.id !== noteId);
     set({ notes: nextNotes });
-    writePersisted(state.roomId, {
-      activities: state.activities,
-      notes: nextNotes,
-      fairnessMode: state.fairnessMode,
-    });
+    persistState(get());
   },
 
   reset: () => {
-    set({ roomId: null, activities: [], notes: [], fairnessMode: 'balanced' });
+    set({ roomId: null, activities: [], notes: [], fairnessMode: 'balanced', knownPlaceIds: [] });
   },
 }));

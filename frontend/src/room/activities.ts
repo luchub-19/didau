@@ -1,8 +1,17 @@
-// Pure domain logic for "Kho quan -> Chuoi Hoat dong -> Chot linh hoat (OMP + Layered DP)"
-import type { Place, SelfMember } from '../types';
+// Pure domain logic for "Chuoi Hoat dong (tu dong phan loai quan theo chuc nang) -> Chot linh hoat (OMP + Layered DP)"
+import type { Place, PlaceCategory, SelfMember } from '../types';
 import { haversineKm } from './travel';
 
-export type ActivityPresetKey = 'dinner' | 'cafe' | 'hangout' | 'lunch' | 'round2';
+export type ActivityPresetKey =
+  | 'dinner'
+  | 'cafe'
+  | 'hangout'
+  | 'lunch'
+  | 'round2'
+  | 'sightseeing'
+  | 'shopping'
+  | 'stay'
+  | 'other';
 
 export interface ActivityItem {
   id: string;
@@ -176,6 +185,64 @@ export function removePlaceFromActivity(
       lockedPlaceId: act.lockedPlaceId === placeId ? null : act.lockedPlaceId,
     };
   });
+}
+
+export function defaultPresetForCategory(
+  category: PlaceCategory | string | null | undefined,
+): ActivityPresetKey {
+  switch (category) {
+    case 'FOOD':
+      return 'dinner';
+    case 'DRINK':
+      return 'cafe';
+    case 'ENTERTAINMENT':
+      return 'hangout';
+    case 'SIGHTSEEING':
+      return 'sightseeing';
+    case 'SHOPPING':
+      return 'shopping';
+    case 'ACCOMMODATION':
+      return 'stay';
+    default:
+      return 'other';
+  }
+}
+
+export function autoAssignPlaceToActivities(
+  activities: readonly ActivityItem[],
+  place: Pick<Place, 'id' | 'category'>,
+  preferredActivityId?: string | null,
+  makeActivityId: (preset: ActivityPresetKey) => string = (preset) => `act-auto-${preset}`,
+): ActivityItem[] {
+  const ordered = sortActivities(activities);
+  if (ordered.some((act) => act.placeIds.includes(place.id))) {
+    return ordered;
+  }
+
+  if (preferredActivityId && ordered.some((act) => act.id === preferredActivityId)) {
+    return assignPlaceToActivity(ordered, place.id, preferredActivityId);
+  }
+
+  const preset = defaultPresetForCategory(place.category);
+  const existingTarget =
+    preset === 'dinner'
+      ? ordered.find((a) => !a.customTitle?.trim() && a.presetKey === 'dinner') ??
+        ordered.find((a) => !a.customTitle?.trim() && a.presetKey === 'lunch')
+      : ordered.find((a) => !a.customTitle?.trim() && a.presetKey === preset);
+
+  if (existingTarget) {
+    return assignPlaceToActivity(ordered, place.id, existingTarget.id);
+  }
+
+  const created: ActivityItem = {
+    id: makeActivityId(preset),
+    presetKey: preset,
+    order: ordered.length,
+    placeIds: [place.id],
+    lockedPlaceId: null,
+    optionalTime: null,
+  };
+  return sortActivities([...ordered, created]);
 }
 
 export function removeActivity(activities: readonly ActivityItem[], activityId: string): ActivityItem[] {

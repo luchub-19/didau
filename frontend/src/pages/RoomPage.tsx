@@ -33,7 +33,7 @@ import {
   type MobileActivityTab,
 } from '../components/shell';
 import { MapPanel, SchedulePanel } from './room';
-import { PlaceForm, PoolPanel } from '../components/places';
+import { PlaceForm } from '../components/places';
 import { ActivitiesPanel } from '../components/activities';
 import { TieBreakSelectorModal } from '../components/voting';
 import { AddScheduleItemModal } from '../components/schedule';
@@ -43,7 +43,7 @@ import { OriginSetting } from '../components/algo/OriginSetting';
 import { hasMyOrigin } from '../room/origin';
 import { flyToPlace } from '../components/map/flyToPlace';
 import { useRoomPhase } from '../room/useRoomPhase';
-import { hasAnyLockedActivity, poolPlaces } from '../room/activities';
+import { hasAnyLockedActivity } from '../room/activities';
 import { getMotionTier } from '../motion/useMotionTier';
 import { withViewTransition } from '../motion/viewTransition';
 import { duration } from '../motion/tokens';
@@ -81,6 +81,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
 
   const initActivityRoom = useActivityStore((s) => s.initForRoom);
   const activities = useActivityStore((s) => s.activities);
+  const assignNewPlace = useActivityStore((s) => s.assignNewPlace);
   const lockActivity = useActivityStore((s) => s.lockActivity);
   const unlockActivity = useActivityStore((s) => s.unlockActivity);
 
@@ -100,6 +101,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
   }, [isDecideModalOpen]);
 
   const [isAddPlaceOpen, setIsAddPlaceOpen] = useState(false);
+  const [addPlaceTargetActivityId, setAddPlaceTargetActivityId] = useState<string | null>(null);
   const [isAddScheduleOpen, setIsAddScheduleOpen] = useState(false);
   const [isTieBreakOpen, setIsTieBreakOpen] = useState(false);
   const [isJoinOpen, setIsJoinOpen] = useState(true);
@@ -132,7 +134,11 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
     setIsAddPlaceOpen(false);
   };
 
-  const poolCount = useMemo(() => poolPlaces(places, activities).length, [places, activities]);
+  const handleOpenAddModal = (targetActivityId: string | null = null) => {
+    setAddPlaceTargetActivityId(targetActivityId);
+    setIsAddPlaceOpen(true);
+  };
+
   const lockedCount = useMemo(
     () => activities.filter((a) => Boolean(a.lockedPlaceId && a.placeIds.includes(a.lockedPlaceId))).length,
     [activities],
@@ -369,9 +375,8 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
         onClose={() => {}}
         required
       />
-      {/* Bố cục mới: Kho quán | Chuỗi Hoạt động | Bản đồ / Lịch giờ */}
+      {/* Bố cục ổn định 2 cột: Chuỗi Hoạt động (đã tích hợp thêm quán & tự phân chặng) | Bản đồ / Lịch giờ */}
       <ActivityRoomLayout
-        poolCount={poolCount}
         activitiesCount={activities.length}
         lockedCount={lockedCount}
         scheduleCount={schedule.length}
@@ -381,27 +386,19 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
         onRightTabChange={setRightTab}
         mobileTab={mobileTab}
         onMobileTabChange={setMobileTab}
-        pool={
-          <PoolPanel
-            room={room}
-            places={places}
-            members={members}
-            currentMemberId={currentMember?.id}
-            isHost={isHost}
-            onOriginChange={handleOriginChange}
-            onOpenAddModal={() => setIsAddPlaceOpen(true)}
-            onDeletePlace={handleRequestDeletePlace}
-            onViewOnMap={handleViewOnMap}
-            onSwitchToMap={handleSwitchToMap}
-          />
-        }
         activities={
           <ActivitiesPanel
             roomId={roomId}
+            room={room}
             places={places}
             members={members as SelfMember[]}
+            currentMemberId={currentMember?.id}
             isHost={isHost}
+            onOriginChange={handleOriginChange}
+            onOpenAddModal={handleOpenAddModal}
+            onDeletePlace={handleRequestDeletePlace}
             onViewOnMap={handleViewOnMap}
+            onSwitchToMap={handleSwitchToMap}
             onLockPlace={handleLockActivityPlace}
             onUnlockActivity={handleUnlockActivity}
             onLockChain={handleLockActivityChain}
@@ -433,9 +430,14 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
       {/* Modals & Sheets tương tác */}
       <PlaceForm
         isOpen={isAddPlaceOpen}
-        onClose={() => setIsAddPlaceOpen(false)}
+        onClose={() => {
+          setIsAddPlaceOpen(false);
+          setAddPlaceTargetActivityId(null);
+        }}
         roomId={roomId}
         onSwitchToMap={handleSwitchToMap}
+        initialActivityId={addPlaceTargetActivityId}
+        onPlaceCreated={(created, targetId) => assignNewPlace(created, targetId)}
       />
 
       <TieBreakSelectorModal
