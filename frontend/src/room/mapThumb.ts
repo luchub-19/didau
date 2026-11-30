@@ -1,4 +1,4 @@
-// Bản đồ thu nhỏ quanh quán (T-117, docs/phase10/PLAN.md §4.2): tầng ảnh đáy, luôn có khi quán có toạ độ.
+// Bản đồ thu nhỏ quanh quán (T-117, docs/PHOTOS.md §2): tầng ảnh đáy, luôn có khi quán có toạ độ.
 // Một MapLibre ẩn dùng chung vẽ lần lượt từng ô → blob WebP → object URL; cache bộ nhớ + IndexedDB.
 // Map ẩn chỉ tạo khi có việc, huỷ sau 10 s rảnh (giải phóng WebGL context); tab ẩn thì dừng hàng đợi.
 // Phần hàng đợi nhận phụ thuộc qua tham số (renderer, kho, URL, visibility) để test bằng node, không cần WebGL.

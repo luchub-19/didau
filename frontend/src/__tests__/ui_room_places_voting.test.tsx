@@ -147,7 +147,7 @@ describe('T-18: Frontend UI - Room Creation, Joining & Member List View', () => 
 
   it('tham gia phòng qua store và modal hoạt động', async () => {
     const res = await useRoomStore.getState().joinRoom({
-      room_code: 'DIDAU8',
+      room_code: 'TRIP08',
       nickname: 'BaoNgoc',
     });
 

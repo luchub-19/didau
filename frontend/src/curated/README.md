@@ -17,7 +17,7 @@ Không có rating/số đánh giá. Giới thiệu tự viết, không chép Foo
 
 ## Quy trình ảnh (đợt 1 trước, 10–15 quán)
 ```bash
-python3 scripts/curated_checklist.py          # sinh docs/phase5/curated-checklist.html (mở bằng trình duyệt)
+python3 scripts/curated_checklist.py          # sinh curated-inbox/checklist.html (mở bằng trình duyệt)
 # Bấm link Google Maps/Foody → lưu ảnh vào curated-inbox/ đặt tên <id>-<n>.jpg (đuôi gì cũng được)
 # Cần Pillow (Arch: sudo pacman -S python-pillow; không dùng pip install vì PEP 668). HEIC: python-pillow-heif
 python3 scripts/curated_images.py --dry-run   # xem sẽ làm gì
@@ -30,7 +30,7 @@ Script: xoay EXIF, bỏ metadata, `cover` cắt giữa 4:3, cạnh dài ≤1200p
 ### Ứng viên Commons (T-119, không phải đi chụp)
 ```bash
 python3 scripts/place_photos.py --curated-candidates   # tải ứng viên vào curated-inbox/candidates/<id>/<k>.jpg + .json
-# mở docs/phase5/curated-checklist.html, tích "giữ" ảnh đúng quán (tích đầu tiên = ảnh bìa), chép lệnh ở cuối trang:
+# mở curated-inbox/checklist.html, tích "giữ" ảnh đúng quán (tích đầu tiên = ảnh bìa), chép lệnh ở cuối trang:
 python3 scripts/curated_images.py --keep <id>=1,3 --keep <id2>=2
 ```
 Ứng viên điền vào ô còn trống (ô `cover` trước); ô `dish` nhận ảnh Commons thì đổi `kind` thành `view`.

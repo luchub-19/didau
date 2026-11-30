@@ -14,4 +14,4 @@ export * from './Segmented';
 export * from './Icon';
 export * from './LanguageSwitcher';
 export * from './CharacterAvatar';
-export * from './characterAvatar';
+export * from './characterAvatarUtils';

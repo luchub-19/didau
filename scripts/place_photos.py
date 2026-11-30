@@ -23,7 +23,7 @@ source_url, via}]`). Một tệp Commons dùng chung cho mọi quán trỏ tới
 
 `--curated-candidates`: với mỗi quán tuyển chọn còn ô ảnh trống → ứng viên = ảnh tầng 2 của quán + mọi ảnh Commons tự do
 ≤ 100 m (khớp tên trước, rồi gần trước), tải 1200 px vào `curated-inbox/candidates/<id>/<k>.jpg` + `<k>.json` (ghi công).
-Người duyệt một lượt ở `docs/phase5/curated-checklist.html` (tích giữ → lệnh `curated_images.py --keep …`).
+Người duyệt một lượt ở `curated-inbox/checklist.html` (tích giữ → lệnh `curated_images.py --keep …`).
 """
 
 from __future__ import annotations
@@ -48,7 +48,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from brand_images import BAD_NAME, Fetcher, crop_43, evaluate_file, strip_html  # noqa: E402
 
-DATA_DIR = ROOT / "backend" / "app" / "data"
+DATA_DIR = ROOT / "database" / "backend" / "data"
 REGIONS = {"hcm": "VN-SG", "hn": "VN-HN"}
 PUBLIC = ROOT / "frontend" / "public" / "place-photos"
 MANIFEST = ROOT / "frontend" / "src" / "curated" / "open.json"

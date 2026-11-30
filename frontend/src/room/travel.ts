@@ -221,7 +221,8 @@ export const stripVisible = (leg: Pick<FeasibilityLeg, 'gap_min' | 'eta_min' | '
 
 // ── "Bỏ qua" cảnh báo: theo người xem, localStorage (§5: khoá `room:item_pair:slack`) ───────────────────────
 
-const DISMISS_PREFIX = 'didau.travelDismiss.';
+const DISMISS_PREFIX = 'tripper.travelDismiss.';
+const LEGACY_DISMISS_PREFIX = 'didau.travelDismiss.';
 /** Giữ tối đa bấy nhiêu khoá mỗi phòng (khoá cũ tự rơi khi số liệu đổi nhiều lần). */
 const DISMISS_MAX = 50;
 
@@ -232,7 +233,9 @@ export const dismissKey = (l: Pick<FeasibilityLeg, 'from_item_id' | 'to_item_id'
 /** Đọc danh sách khoá đã bỏ qua của phòng. Không có storage (chế độ riêng tư, SSR) → rỗng. */
 export function loadDismissed(roomId: string, storage: Pick<Storage, 'getItem'> | null = safeStorage()): Set<string> {
   try {
-    const raw = storage?.getItem(DISMISS_PREFIX + roomId);
+    const raw =
+      storage?.getItem(DISMISS_PREFIX + roomId) ??
+      storage?.getItem(LEGACY_DISMISS_PREFIX + roomId);
     const list: unknown = raw ? JSON.parse(raw) : [];
     return new Set(Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : []);
   } catch {

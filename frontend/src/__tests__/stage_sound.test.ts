@@ -105,7 +105,7 @@ describe('T-58: sound engine', () => {
   });
 });
 
-describe('T-58: useSound (localStorage didau.sound)', () => {
+describe('T-58: useSound (localStorage tripper.sound)', () => {
   const originalWindow = globalThis.window;
   let store: Map<string, string>;
 

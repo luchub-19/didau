@@ -27,7 +27,7 @@ import places_clean
 
 from app.domain.patterns.category_detector.osm_mapping import fold_text, is_excluded
 
-DATA_DIR = ROOT / "backend" / "app" / "data"
+DATA_DIR = ROOT / "database" / "backend" / "data"
 REGIONS = ("hcm", "hn")
 OVERTURE_RELEASE = "2026-10-21.0"
 

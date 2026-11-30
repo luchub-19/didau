@@ -15,7 +15,7 @@ import pytest
 from app.core import algo_config as cfg
 from app.domain.patterns.itinerary import HaversineTravelEstimator, TravelSource
 
-FIXTURE = Path(__file__).resolve().parents[3] / "docs" / "phase6" / "algo-fixtures.json"
+FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "algo-fixtures.json"
 FX = json.loads(FIXTURE.read_text(encoding="utf-8"))
 PTS = FX["points"]
 TOL = FX["_meta"]["tolerance"]

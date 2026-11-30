@@ -16,7 +16,7 @@ from app.domain.patterns.itinerary.travel import haversine_distance_km
 
 Coord = tuple[float, float]
 
-DATA_DIR = Path(__file__).resolve().parents[2] / "data"
+DATA_DIR = Path(__file__).resolve().parents[4] / "database" / "backend" / "data"
 MIN_MEMBERS = 2
 """Dưới ngưỡng này không có tâm (§3: <2 người → widget ẩn)."""
 

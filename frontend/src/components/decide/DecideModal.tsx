@@ -45,6 +45,8 @@ export interface DecideModalProps {
   initialMode?: DecisionMode;
   /** Mở ở bước chọn kiểu ("Đổi cách chọn") thay vì màn chơi. */
   startChoosing?: boolean;
+  /** Tắt popup công bố toàn màn hình (RevealHost) khi chốt từng hoạt động độc lập. */
+  hideRevealHost?: boolean;
 }
 
 export const DecideModal: React.FC<DecideModalProps> = ({
@@ -58,6 +60,7 @@ export const DecideModal: React.FC<DecideModalProps> = ({
   members,
   initialMode,
   startChoosing = false,
+  hideRevealHost = false,
 }) => {
   const { t } = useTranslation();
   const storeSelectedMode = useDecisionStore((s) => s.selectedMode);
@@ -86,7 +89,7 @@ export const DecideModal: React.FC<DecideModalProps> = ({
   if (!isOpen) {
     return (
       <>
-        <RevealHost />
+        {!hideRevealHost && <RevealHost />}
       </>
     );
   }
@@ -160,7 +163,7 @@ export const DecideModal: React.FC<DecideModalProps> = ({
 
   return (
     <>
-      <RevealHost />
+      {!hideRevealHost && <RevealHost />}
       <Sheet
         isOpen={isOpen}
         onClose={onClose}

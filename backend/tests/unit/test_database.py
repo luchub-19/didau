@@ -1,5 +1,6 @@
 import importlib.util
 from datetime import datetime
+from pathlib import Path
 from uuid import uuid4
 
 from alembic.migration import MigrationContext
@@ -31,17 +32,17 @@ from app.domain.models import (
 
 def test_normalize_database_url_local() -> None:
     """Trường hợp 1: URL local chuẩn postgresql+asyncpg không có sslmode."""
-    local_url = "postgresql+asyncpg://postgres:postgres@localhost:5432/didau"
+    local_url = "postgresql+asyncpg://postgres:postgres@localhost:5432/tripper"
     url, connect_args = normalize_database_url(local_url)
-    assert url == "postgresql+asyncpg://postgres:postgres@localhost:5432/didau"
+    assert url == "postgresql+asyncpg://postgres:postgres@localhost:5432/tripper"
     assert connect_args == {}
 
 
 def test_normalize_database_url_neon_direct() -> None:
     """Trường hợp 2: URL Neon direct có sslmode=require và domain neon.tech."""
-    neon_url = "postgresql://user:pass@ep-cool-123.ap-southeast-1.neon.tech/didau?sslmode=require"
+    neon_url = "postgresql://user:pass@ep-cool-123.ap-southeast-1.neon.tech/tripper?sslmode=require"
     url, connect_args = normalize_database_url(neon_url)
-    assert url == "postgresql+asyncpg://user:pass@ep-cool-123.ap-southeast-1.neon.tech/didau"
+    assert url == "postgresql+asyncpg://user:pass@ep-cool-123.ap-southeast-1.neon.tech/tripper"
     assert "sslmode" not in url
     assert connect_args == {"ssl": True}
 
@@ -49,11 +50,11 @@ def test_normalize_database_url_neon_direct() -> None:
 def test_normalize_database_url_neon_pooler() -> None:
     """Trường hợp 3: URL Neon pooler có -pooler và channel_binding/sslmode."""
     pooler_url = (
-        "postgresql://user:pass@ep-cool-123-pooler.ap-southeast-1.neon.tech/didau"
+        "postgresql://user:pass@ep-cool-123-pooler.ap-southeast-1.neon.tech/tripper"
         "?sslmode=require&channel_binding=prefer"
     )
     url, connect_args = normalize_database_url(pooler_url)
-    assert url == "postgresql+asyncpg://user:pass@ep-cool-123-pooler.ap-southeast-1.neon.tech/didau"
+    assert url == "postgresql+asyncpg://user:pass@ep-cool-123-pooler.ap-southeast-1.neon.tech/tripper"
     assert "sslmode" not in url
     assert "channel_binding" not in url
     assert connect_args == {"ssl": True, "statement_cache_size": 0}
@@ -61,13 +62,16 @@ def test_normalize_database_url_neon_pooler() -> None:
 
 def test_normalize_database_url_postgres_prefix() -> None:
     """Trường hợp 4: URL dạng postgres:// thay vì postgresql://."""
-    legacy_url = "postgres://user:pass@localhost:5432/didau"
+    legacy_url = "postgres://user:pass@localhost:5432/tripper"
     url, connect_args = normalize_database_url(legacy_url)
-    assert url == "postgresql+asyncpg://user:pass@localhost:5432/didau"
+    assert url == "postgresql+asyncpg://user:pass@localhost:5432/tripper"
     assert connect_args == {}
 
 
-def _load_migration_module(file_path: str, mod_name: str):
+_VERSIONS_DIR = Path(__file__).resolve().parents[3] / "database" / "backend" / "alembic" / "versions"
+
+
+def _load_migration_module(file_path: str | Path, mod_name: str):
     spec = importlib.util.spec_from_file_location(mod_name, file_path)
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
@@ -77,8 +81,8 @@ def _load_migration_module(file_path: str, mod_name: str):
 
 def test_alembic_migration_002_sqlite_lifecycle() -> None:
     """Kiểm thử vòng đời migration 002: Upgrade head -> Downgrade -1 -> Re-upgrade head trên SQLite."""
-    m1 = _load_migration_module("alembic/versions/001_initial_schema.py", "rev_001_test")
-    m2 = _load_migration_module("alembic/versions/002_map_decide_autoplan.py", "rev_002_test")
+    m1 = _load_migration_module(_VERSIONS_DIR / "001_initial_schema.py", "rev_001_test")
+    m2 = _load_migration_module(_VERSIONS_DIR / "002_map_decide_autoplan.py", "rev_002_test")
 
     engine = create_engine("sqlite:///:memory:")
     with engine.begin() as conn:
@@ -147,7 +151,7 @@ def test_phase2_models_and_enums_orm_mapping() -> None:
         # 1. Tạo Room với các trường mới
         room = Room(
             id=uuid4(),
-            code="DIDAU9",
+            code="TRIP09",
             title="Đi dạo Phố Đi Bộ & Ăn tối",
             event_date=datetime.now().date(),
             city=CityCode.HCM.value,
@@ -233,7 +237,7 @@ def test_phase2_models_and_enums_orm_mapping() -> None:
         session.commit()
 
         # Query kiểm tra dữ liệu
-        saved_room = session.query(Room).filter_by(code="DIDAU9").first()
+        saved_room = session.query(Room).filter_by(code="TRIP09").first()
         assert saved_room is not None
         assert saved_room.city == "HCM"
         assert saved_room.start_minute == 1020

@@ -10,7 +10,7 @@ Giống `seed_demo_omp.py --tie-live`, chỉ đổi bộ quán:
     Xeko bấm "Muốn đi" cho Pizza 4P's và Dookki → 3 quán cùng 3 điểm → OMP đề xuất Pizza 4P's Thiso, còn "cộng tổng
     km" sẽ chọn Haidilao Giga Mall (T-106, gđ8: dò bằng `find_demo_case.py --valhalla`, số đo ở docs/phase8/PROGRESS.md);
   • UỐNG: Katinat thắng rõ; GIẢI TRÍ: CGV Landmark 81 thắng rõ (không hoà).
-Toạ độ lấy từ `frontend/public/data/places_hcm.geojson` (chi nhánh thật).
+Toạ độ lấy từ `database/frontend/data/places_hcm.geojson` (chi nhánh thật).
 In mã phòng, link phòng và câu lệnh Console để vào bằng từng thành viên. Mỗi phòng là một phòng MỚI, không xoá phòng cũ.
 """
 

@@ -40,7 +40,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "backend"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-DATA_DIR = ROOT / "backend" / "app" / "data"
+DATA_DIR = ROOT / "database" / "backend" / "data"
 REGIONS = {"hcm": "VN-SG", "hn": "VN-HN"}
 OVERRIDES = ROOT / "scripts" / "brand_wikidata.json"
 PUBLIC = ROOT / "frontend" / "public" / "brands"

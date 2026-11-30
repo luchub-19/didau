@@ -10,7 +10,7 @@ import {
   parseAvatarUrl,
   randomSeed,
   resolveAvatarSeed,
-} from '../components/ui/characterAvatar';
+} from '../components/ui/characterAvatarUtils';
 import { IdentityMenu, ViewersButton } from '../components/shell/IdentityMenu';
 import { identityMenuItems, splitViewers, viewerIds } from '../components/shell/identity';
 import { PRESENCE_TTL_MS, type PeerMap } from '../stage/presence/rules';

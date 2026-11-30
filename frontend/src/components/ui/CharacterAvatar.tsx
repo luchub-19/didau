@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { characterDataUri, resolveAvatarSeed } from './characterAvatar';
+import { characterDataUri, resolveAvatarSeed } from './characterAvatarUtils';
 
 export interface CharacterAvatarProps {
   /** `member.avatar_url` (URL DiceBear lưu sẵn); chỉ đọc seed, không tải. */

@@ -19,7 +19,7 @@ import { MAX_CARD_AVATARS, MAX_CARD_STOPS, TripCard } from '../stage/card/TripCa
 import { buildScheduleIcs } from '../stage/reveal/actions';
 import type { Member, ScheduleItem } from '../types';
 
-const URL_ROOM = 'https://didau.test/rooms/r1?code=ABC123';
+const URL_ROOM = 'https://tripper.test/rooms/r1?code=ABC123';
 const room = { ...mockRoom, title: 'Tối thứ Bảy', event_date: '2026-11-07', start_minute: 1080, end_minute: 1350, code: 'ABC123' };
 
 const item = (n: number, over: Partial<ScheduleItem> = {}): ScheduleItem => ({
@@ -107,10 +107,10 @@ describe('T-82: cắt danh sách, tên tệp, địa chỉ', () => {
     expect(limitList([], 6)).toEqual({ shown: [], extra: 0 });
   });
 
-  it('cardFileName: hangoutplanner-<mã>.png, mã lạ được làm sạch', () => {
-    expect(cardFileName('ABC123')).toBe('hangoutplanner-abc123.png');
-    expect(cardFileName(' a/b?c ')).toBe('hangoutplanner-abc.png');
-    expect(cardFileName('')).toBe('hangoutplanner-plan.png');
+  it('cardFileName: tripper-<mã>.png, mã lạ được làm sạch', () => {
+    expect(cardFileName('ABC123')).toBe('tripper-abc123.png');
+    expect(cardFileName(' a/b?c ')).toBe('tripper-abc.png');
+    expect(cardFileName('')).toBe('tripper-plan.png');
   });
 
   it('shortAddress: hai đoạn đầu, cắt dài, rỗng', () => {
@@ -235,7 +235,7 @@ describe('T-82: TripCard markup tĩnh', () => {
     expect(html).toContain('Thứ Bảy (07/11/2026)');
     expect(html).toContain('19:10'); // giờ bắt đầu điểm thứ hai
     expect(html).toContain('Mã phòng ABC123');
-    expect(html).toContain('aria-label="Hangoutplanner"');
+    expect(html).toContain('aria-label="Tripper"');
     expect(html).toContain('data-testid="trip-card-sketch"');
     expect(html).not.toContain('trip-card-more');
   });
@@ -252,7 +252,8 @@ describe('T-82: TripCard markup tĩnh', () => {
     const html = render({ items: items(9), places: places(9), members: members(12) });
     expect(html.match(/<li /g)).toHaveLength(MAX_CARD_STOPS);
     expect(html).toContain('+3 điểm nữa');
-    expect(html.match(/<img /g)).toHaveLength(MAX_CARD_AVATARS);
+    const beforeFooter = html.split('data-testid="trip-card-footer"')[0];
+    expect(beforeFooter.match(/<img /g)).toHaveLength(MAX_CARD_AVATARS);
     expect(html).toContain('+4'); // 12 − 8 avatar
     const one = render({ items: items(1), places: places(1) });
     expect(one).not.toContain('trip-card-sketch');

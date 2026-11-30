@@ -24,7 +24,7 @@ describe('T-15: MSW Contract Handlers & REST Endpoints', () => {
   it('lấy thông tin phòng qua mock GET /api/v1/rooms/:roomId', async () => {
     const room = await roomApi.getRoom(mockRoom.id);
     expect(room.id).toBe(mockRoom.id);
-    expect(room.code).toBe('DIDAU8');
+    expect(room.code).toBe('TRIP08');
     expect(room.title).toBe(mockRoom.title);
     expect(room.members).toHaveLength(2);
     expect(room.total_places).toBeGreaterThanOrEqual(1);
@@ -45,7 +45,7 @@ describe('T-15: MSW Contract Handlers & REST Endpoints', () => {
 
   it('tham gia phòng qua POST /api/v1/rooms/join', async () => {
     const res = await roomApi.joinRoom({
-      room_code: 'DIDAU8',
+      room_code: 'TRIP08',
       nickname: 'MaiLan',
     });
 

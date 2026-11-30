@@ -1,7 +1,7 @@
 .PHONY: help install up down build restart logs test lint build-frontend clean
 
 help:
-	@echo "Danh sách lệnh hỗ trợ Đi Đâu:"
+	@echo "Danh sách lệnh hỗ trợ Tripper:"
 	@echo "  make install         - Cài đặt dependencies cho backend và frontend"
 	@echo "  make up              - Khởi động toàn bộ container (db, backend, frontend)"
 	@echo "  make down            - Dừng toàn bộ container"

@@ -25,7 +25,7 @@ from app.domain.patterns.itinerary.travel import haversine_distance_km
 logger = logging.getLogger(__name__)
 
 GRID_DEG = 0.01
-DEFAULT_DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+DEFAULT_DATA_DIR = Path(__file__).resolve().parents[3] / "database" / "backend" / "data"
 SNAPSHOT_GLOB = "places_*.json.gz"  # CR-17 A (Overture + OSM)
 LEGACY_GLOB = "pois_*.json.gz"  # snapshot OSM cũ, chỉ đọc khi thiếu file mới
 DEFAULT_ATTRIBUTION = "© OpenStreetMap contributors (ODbL)"

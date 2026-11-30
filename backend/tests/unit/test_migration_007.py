@@ -1,6 +1,7 @@
 """Migration 007 (T-118, CR-20): cột `places.brand_key` — lên → xuống → lên trên SQLite; schema kiểm khoá hợp lệ."""
 
 import importlib.util
+from pathlib import Path
 
 import pytest
 from alembic.migration import MigrationContext
@@ -9,6 +10,8 @@ from pydantic import ValidationError
 from sqlalchemy import create_engine, inspect
 
 from app.schemas.place import CreatePlaceRequest
+
+_VERSIONS_DIR = Path(__file__).resolve().parents[3] / "database" / "backend" / "alembic" / "versions"
 
 
 def _load(file_path: str, mod_name: str):
@@ -21,7 +24,7 @@ def _load(file_path: str, mod_name: str):
 
 def test_migration_007_up_down_up() -> None:
     chain = [
-        _load(f"alembic/versions/{name}.py", f"rev_{name}_t118")
+        _load(str(_VERSIONS_DIR / f"{name}.py"), f"rev_{name}_t118")
         for name in (
             "001_initial_schema",
             "002_map_decide_autoplan",
@@ -31,7 +34,7 @@ def test_migration_007_up_down_up() -> None:
             "006_pois_search",
         )
     ]
-    m7 = _load("alembic/versions/007_place_brand_key.py", "rev_007_t118")
+    m7 = _load(str(_VERSIONS_DIR / "007_place_brand_key.py"), "rev_007_t118")
     assert (m7.revision, m7.down_revision) == ("007", "006")
 
     engine = create_engine("sqlite:///:memory:")

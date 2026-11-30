@@ -97,7 +97,7 @@ def test_pick_p18_prefers_preferred_and_drops_deprecated(bi) -> None:
 
 
 def test_vote_qids_majority_and_ignores_bad(bi) -> None:
-    bk = lambda s: s.lower().replace(" ", "-") if s else None  # noqa: E731
+    bk = lambda s: s.lower().replace(" ", "-") if s else None
     els = [
         {"tags": {"brand": "Phuc Long", "brand:wikidata": "Q1"}},
         {"tags": {"brand": "Phuc Long", "brand:wikidata": "Q1"}},

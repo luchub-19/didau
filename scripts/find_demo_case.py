@@ -14,7 +14,7 @@ lý"). Km khứ hồi; xếp hạng bằng CHÍNH `decide` → `rank_candidates`
   (từ Q7 sang Thảo Điền phải vòng qua sông: Xeko 71′ thật so với 54′ ước lượng). Bộ chọn xong vẫn phải dựng phòng
   và đọc lại API gợi ý hoà (T-106 bước 2).
 
-Ứng viên: quán Ăn (`c = FOOD`) trong `frontend/public/data/places_hcm.geojson`, tên khớp một chuỗi quen với người trẻ
+Ứng viên: quán Ăn (`c = FOOD`) trong `database/frontend/data/places_hcm.geojson`, tên khớp một chuỗi quen với người trẻ
 (`BRANDS`, vì geojson không có `brand_key`), `s ≥ --min-s` (bỏ bản ghi trùng/rác điểm thấp), trong khung bao 4 nơi
 xuất phát nới thêm `PAD` độ. Mỗi bộ 3 quán thuộc 3 thương hiệu khác nhau.
 
@@ -46,7 +46,7 @@ from app.domain.patterns.itinerary.travel import (
 sys.path.insert(0, str(ROOT / "scripts"))
 from seed_demo_genz import MEMBERS  # giữ đúng 4 nơi xuất phát của phòng demo
 
-GEOJSON = ROOT / "frontend/public/data/places_hcm.geojson"
+GEOJSON = ROOT / "database" / "frontend" / "data" / "places_hcm.geojson"
 PAD = 0.02  # độ (~2,2 km) nới khung bao quanh 4 nhà
 
 # Chuỗi thương hiệu quen với người trẻ (khớp không phân biệt hoa thường); giá trị = tên thương hiệu để so trùng.

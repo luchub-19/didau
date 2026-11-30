@@ -1,4 +1,4 @@
-"""Sinh trang checklist ảnh quán tuyển chọn: docs/phase5/curated-checklist.html.
+"""Sinh trang checklist ảnh quán tuyển chọn: curated-inbox/checklist.html (gitignore, chỉ dùng trên máy người duyệt).
 
 Chạy tay (Python thuần):  python3 scripts/curated_checklist.py
 Mở file HTML bằng trình duyệt; chạy lại để cập nhật ✓/⏳/✗.
@@ -14,7 +14,7 @@ DATA = ROOT / "frontend" / "src" / "curated" / "hcm.json"
 PUBLIC = ROOT / "frontend" / "public" / "curated"
 INBOX = ROOT / "curated-inbox"
 CANDIDATES = INBOX / "candidates"  # T-119: ảnh Commons đề xuất bởi scripts/place_photos.py --curated-candidates
-OUT = ROOT / "docs" / "phase5" / "curated-checklist.html"
+OUT = ROOT / "curated-inbox" / "checklist.html"
 RAW_EXT = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"}
 
 
@@ -78,7 +78,7 @@ def candidates(entry: dict) -> list[tuple[int, dict]]:
 def render_candidates(entry: dict) -> str:
     items = []
     for k, m in candidates(entry):
-        src = f"../../curated-inbox/candidates/{entry['id']}/{k}.jpg"
+        src = f"candidates/{entry['id']}/{k}.jpg"  # trang nằm cạnh candidates/ trong curated-inbox/
         cap = f"{'khớp tên · ' if m.get('named') else ''}{m.get('dist', 0)} m · {m.get('license', '')} · {m.get('author', '')}"
         items.append(
             f'<label class="cand"><img src="{html.escape(src)}" loading="lazy" alt="">'
@@ -155,6 +155,7 @@ ul{{margin:4px 0 0;padding-left:18px;font-size:14px}} code{{background:#eee;padd
 
 def main() -> None:
     places = load()
+    OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(render(places), encoding="utf-8")
     parts = [f"Đợt {w}: {d}/{t}" for w, (d, t) in summary(places).items()]
     print(f"Đã ghi {OUT.relative_to(ROOT)} — " + ", ".join(parts))

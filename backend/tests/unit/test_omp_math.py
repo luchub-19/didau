@@ -14,7 +14,7 @@ import pytest
 from app.domain.algorithms.ordered_median import omp_weights, penalty, psi, rank_order
 
 FX = json.loads(
-    (Path(__file__).resolve().parents[3] / "docs" / "phase6" / "algo-fixtures.json").read_text(
+    (Path(__file__).resolve().parents[1] / "fixtures" / "algo-fixtures.json").read_text(
         encoding="utf-8"
     )
 )["tie_break"]

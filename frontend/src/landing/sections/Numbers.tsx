@@ -16,7 +16,7 @@ import {
   formatNumber,
   labelInside,
   type BarDatum,
-} from './numbers';
+} from './numberFormat';
 import './sections.css';
 
 const Bars: React.FC<{ data: readonly BarDatum[]; lang: string; label: string }> = ({ data, lang, label }) => {

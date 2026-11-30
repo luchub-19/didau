@@ -19,7 +19,7 @@ import {
   decimalsOf,
   formatNumber,
   labelInside,
-} from '../numbers';
+} from '../numberFormat';
 
 afterEach(async () => {
   await i18n.changeLanguage('vi');

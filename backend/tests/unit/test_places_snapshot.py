@@ -545,7 +545,7 @@ def test_shipped_snapshot_is_clean() -> None:
     """T-104: snapshot đang giao không còn tiện lợi/công ty, không có Vincom Đồng Khởi ở Thủ Đức, mỗi Vincom/AEON một bản ghi."""
     from app.domain.patterns.category_detector.osm_mapping import is_excluded
 
-    data = Path(__file__).resolve().parents[2] / "app" / "data" / "places_hcm.json.gz"
+    data = Path(__file__).resolve().parents[3] / "database" / "backend" / "data" / "places_hcm.json.gz"
     with gzip.open(data, "rt", encoding="utf-8") as fh:
         pois = json.load(fh)["pois"]
     assert not [p["name"] for p in pois if is_excluded(p["name"], p.get("brand"))]

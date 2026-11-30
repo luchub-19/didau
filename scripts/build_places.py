@@ -46,8 +46,8 @@ OVERTURE_MIN_CONF = 0.7  # người dùng chốt 2026-11-15 (MAP-POI §2)
 OSM_ONLY_CONF = 0.6  # "độ tin cậy" giả định cho quán chỉ có ở OSM khi tính score
 OVERTURE_S3 = "s3://overturemaps-us-west-2/release/{release}/theme=places/type=place/*"
 ATTRIBUTION = "© OpenStreetMap contributors (ODbL) · Overture Maps Foundation (CDLA-Permissive-2.0)"
-OUT_DIR = ROOT / "backend" / "app" / "data"
-GEOJSON_DIR = ROOT / "frontend" / "public" / "data"
+OUT_DIR = ROOT / "database" / "backend" / "data"
+GEOJSON_DIR = ROOT / "database" / "frontend" / "data"
 
 # bbox = (min_lat, min_lng, max_lat, max_lng); HCM gồm cả vùng ven (Biên Hoà, Thủ Dầu Một, Tân An)
 REGIONS: dict[str, dict] = {
@@ -621,7 +621,7 @@ def to_feature(rec: dict) -> dict:
 
 
 def write_geojson(path: Path, records: list[dict]) -> None:
-    """`frontend/public/data/places_{region}.geojson`: MapLibre cắt tile trong worker, bỏ tải theo bbox."""
+    """`database/frontend/data/places_{region}.geojson`: MapLibre cắt tile trong worker, bỏ tải theo bbox."""
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {"type": "FeatureCollection", "features": [to_feature(r) for r in records]}
     with open(path, "w", encoding="utf-8") as fh:

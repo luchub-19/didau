@@ -14,13 +14,13 @@ export const CARD_WIDTH = 540;
 export const CARD_HEIGHT = 675;
 export const CARD_PIXEL_RATIO = 2;
 
-/** `hangoutplanner-<mã phòng>.png`, mã phòng chỉ giữ chữ-số. */
+/** `tripper-<mã phòng>.png`, mã phòng chỉ giữ chữ-số. */
 export function cardFileName(code: string): string {
   const slug = code
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '')
     .slice(0, 12);
-  return `hangoutplanner-${slug || 'plan'}.png`;
+  return `tripper-${slug || 'plan'}.png`;
 }
 
 const LATIN_RANGE =

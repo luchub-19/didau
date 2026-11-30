@@ -2,6 +2,7 @@
 
 import importlib.util
 import uuid
+from pathlib import Path
 
 import pytest
 from alembic.migration import MigrationContext
@@ -9,8 +10,10 @@ from alembic.operations import Operations
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 
+_VERSIONS_DIR = Path(__file__).resolve().parents[3] / "database" / "backend" / "alembic" / "versions"
 
-def _load(file_path: str, mod_name: str):
+
+def _load(file_path: str | Path, mod_name: str):
     spec = importlib.util.spec_from_file_location(mod_name, file_path)
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
@@ -21,14 +24,14 @@ def _load(file_path: str, mod_name: str):
 def test_migration_004_up_down_up_and_defaults() -> None:
     """Lên → xuống → lên; phòng cũ có max_places_per_member NULL, state_version 0."""
     chain = [
-        _load(f"alembic/versions/{name}.py", f"rev_{name}_t85")
+        _load(_VERSIONS_DIR / f"{name}.py", f"rev_{name}_t85")
         for name in (
             "001_initial_schema",
             "002_map_decide_autoplan",
             "003_reason_codes",
         )
     ]
-    m4 = _load("alembic/versions/004_phase6_members_origin_state_version.py", "rev_004_t85")
+    m4 = _load(_VERSIONS_DIR / "004_phase6_members_origin_state_version.py", "rev_004_t85")
 
     engine = create_engine("sqlite:///:memory:")
     with engine.begin() as conn:

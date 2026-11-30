@@ -165,7 +165,7 @@ export function buildColorExpression(): ExpressionSpecification {
 }
 
 /*
- * Nguồn tĩnh cả TP (T-103): `public/data/places_{hcm,hn}.geojson`, mỗi điểm chỉ có `id, n(ame), k(ind), c(ategory),
+ * Nguồn tĩnh cả TP (T-103): `database/frontend/data/places_{hcm,hn}.geojson` (Vite phục vụ tại `/data/`), mỗi điểm chỉ có `id, n(ame), k(ind), c(ategory),
  * z(minzoom), s(core)` — MapLibre tải + cắt tile trong worker, pan/zoom không gọi API. Ảnh icon/ghim/chấm suy từ
  * `k`/`c` bằng biểu thức (trùng khoá với `poiIconKey`: kind nếu có, không thì `c-<CATEGORY>`).
  */

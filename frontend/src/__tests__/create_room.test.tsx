@@ -8,7 +8,7 @@ import {
   localIsoDate,
   type CreateFormValues,
 } from '../room/createRoom';
-import { avatarUrlFor } from '../components/ui/characterAvatar';
+import { avatarUrlFor } from '../components/ui/characterAvatarUtils';
 import { CreateRoomModal, BudgetChips } from '../components/room';
 import '../i18n';
 import { vi } from '../i18n/locales/vi';

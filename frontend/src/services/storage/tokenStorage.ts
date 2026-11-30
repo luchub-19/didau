@@ -1,5 +1,7 @@
-const TOKEN_KEY = 'didau_member_token';
-const ROOM_CODE_KEY = 'didau_room_code';
+const TOKEN_KEY = 'tripper_member_token';
+const LEGACY_TOKEN_KEY = 'didau_member_token';
+const ROOM_CODE_KEY = 'tripper_room_code';
+const LEGACY_ROOM_CODE_KEY = 'didau_room_code';
 
 const memoryStore = new Map<string, string>();
 
@@ -21,7 +23,8 @@ function getStorage() {
 export const tokenStorage = {
   getToken(): string | null {
     try {
-      return getStorage().getItem(TOKEN_KEY);
+      const storage = getStorage();
+      return storage.getItem(TOKEN_KEY) ?? storage.getItem(LEGACY_TOKEN_KEY);
     } catch {
       return null;
     }
@@ -37,7 +40,9 @@ export const tokenStorage = {
 
   clearToken(): void {
     try {
-      getStorage().removeItem(TOKEN_KEY);
+      const storage = getStorage();
+      storage.removeItem(TOKEN_KEY);
+      storage.removeItem(LEGACY_TOKEN_KEY);
     } catch {
       // Ignored
     }
@@ -49,7 +54,8 @@ export const tokenStorage = {
 
   getRoomCode(): string | null {
     try {
-      return getStorage().getItem(ROOM_CODE_KEY);
+      const storage = getStorage();
+      return storage.getItem(ROOM_CODE_KEY) ?? storage.getItem(LEGACY_ROOM_CODE_KEY);
     } catch {
       return null;
     }
@@ -65,8 +71,11 @@ export const tokenStorage = {
 
   clearAll(): void {
     try {
-      getStorage().removeItem(TOKEN_KEY);
-      getStorage().removeItem(ROOM_CODE_KEY);
+      const storage = getStorage();
+      storage.removeItem(TOKEN_KEY);
+      storage.removeItem(LEGACY_TOKEN_KEY);
+      storage.removeItem(ROOM_CODE_KEY);
+      storage.removeItem(LEGACY_ROOM_CODE_KEY);
     } catch {
       // Ignored
     }
