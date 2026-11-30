@@ -1,24 +1,40 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Wordmark } from '../../components/shell/Wordmark';
+import { SignIn, SignOut, User } from '../../components/ui/Icon';
 import { SoundToggle } from '../../sound/SoundToggle';
 import { LandingButton } from './LandingButton';
 import { LandingLangSwitch } from './LandingLangSwitch';
 import { useScrolledPast } from './ctaState';
+
+export interface LandingHeaderUser {
+  username: string;
+  display_name?: string | null;
+}
 
 export interface LandingHeaderProps {
   /** Hiện nút "Tạo phòng" trên thanh (khi CTA hero khuất và CTA cuối chưa hiện, xem `showTopCreate`). */
   showCreate: boolean;
   onCreate: () => void;
   onJoin: () => void;
+  onSignIn?: () => void;
+  currentUser?: LandingHeaderUser | null;
+  onSignOut?: () => void;
 }
 
 /**
- * Thanh đỉnh landing (PLAN §4.1 mục 0): Wordmark · Tạo phòng · Nhập mã · loa · VI/EN.
- * Dính đầu trang, trong suốt ở đỉnh, có nền khi `scrollY > 24`. Dưới 440px logo đổi sang ô "H." để 3 nút
+ * Thanh đỉnh landing (PLAN §4.1 mục 0): Wordmark · Tạo phòng · Đăng nhập (tùy chọn) · Nhập mã · loa · VI/EN.
+ * Dính đầu trang, trong suốt ở đỉnh, có nền khi `scrollY > 24`. Dưới 440px logo đổi sang ô "T" để các nút
  * + VI/EN vừa 360px; dưới 480px nút "Tạo phòng" trên thanh luôn ẩn (CTA hero/cuối trang vẫn có).
  */
-export const LandingHeader: React.FC<LandingHeaderProps> = ({ showCreate, onCreate, onJoin }) => {
+export const LandingHeader: React.FC<LandingHeaderProps> = ({
+  showCreate,
+  onCreate,
+  onJoin,
+  onSignIn,
+  currentUser,
+  onSignOut,
+}) => {
   const { t } = useTranslation();
   const scrolled = useScrolledPast(24);
 
@@ -48,6 +64,41 @@ export const LandingHeader: React.FC<LandingHeaderProps> = ({ showCreate, onCrea
           >
             {t('landing.nav.create')}
           </LandingButton>
+
+          {currentUser ? (
+            <div
+              data-cta="user-pill"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-night-moon/20 bg-night-moon/10 pl-3 pr-1.5 text-[13.5px] font-medium text-night-moon"
+            >
+              <User size={15} className="shrink-0 text-lamp" aria-hidden="true" />
+              <span className="max-w-[110px] truncate">{currentUser.username}</span>
+              {onSignOut && (
+                <button
+                  type="button"
+                  onClick={onSignOut}
+                  aria-label={t('auth.signOutAria')}
+                  title={t('auth.signOut')}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-night-moon-2 transition-colors hover:bg-night-moon/15 hover:text-night-moon"
+                >
+                  <SignOut size={15} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          ) : (
+            onSignIn && (
+              <LandingButton
+                size="sm"
+                variant="ghost"
+                data-cta="signin"
+                onClick={onSignIn}
+                className="gap-1.5 border-night-moon/20 text-night-moon-2 hover:text-night-moon"
+              >
+                <SignIn size={16} aria-hidden="true" />
+                <span>{t('auth.signIn')}</span>
+              </LandingButton>
+            )
+          )}
+
           <LandingButton size="sm" variant="ghost" onClick={onJoin}>
             {t('landing.nav.join')}
           </LandingButton>

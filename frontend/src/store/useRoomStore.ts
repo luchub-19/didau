@@ -52,6 +52,7 @@ export const useRoomStore = create<RoomState>((set) => ({
       const res = await roomApi.createRoom(data);
       tokenStorage.setToken(res.member_token);
       tokenStorage.setRoomCode(res.room.code);
+      tokenStorage.setRoomId(res.room.id);
       set({
         room: res.room,
         currentMember: res.creator_member,
@@ -73,6 +74,7 @@ export const useRoomStore = create<RoomState>((set) => ({
       const res = await roomApi.joinRoom(data);
       tokenStorage.setToken(res.member_token);
       tokenStorage.setRoomCode(res.room.code);
+      tokenStorage.setRoomId(res.room.id);
       set({
         room: res.room,
         currentMember: res.member,
@@ -96,6 +98,11 @@ export const useRoomStore = create<RoomState>((set) => ({
         me = await roomApi.getCurrentMember();
       } catch {
         // me can be null if unauthorized
+      }
+
+      if (me) {
+        tokenStorage.setRoomCode(roomData.code);
+        tokenStorage.setRoomId(roomData.id);
       }
 
       set({

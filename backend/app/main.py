@@ -11,6 +11,7 @@ from app.api.v1.websocket import router as websocket_router
 from app.config import get_settings
 from app.core.database import AsyncSessionLocal
 from app.core.state_version import STATE_VERSION_HEADER, StateVersionHeaderMiddleware
+from app.core.traffic import TrafficCounterMiddleware
 from app.domain.patterns.event_bus.handlers import register_websocket_broadcast_handlers
 from app.services.conflict_service import register_conflict_evaluation_handlers
 from app.services.websocket_manager import get_websocket_manager
@@ -48,6 +49,9 @@ app = FastAPI(
     openapi_url=None if is_prod else "/openapi.json",
     debug=False if is_prod else settings.DEBUG,
 )
+
+# Đếm lượt gọi API công khai (siêu nhẹ trong RAM) cho trang Admin
+app.add_middleware(TrafficCounterMiddleware)
 
 # Gắn header X-State-Version (CR-13). Thêm trước CORS để CORS bọc ngoài và vẫn xử lý preflight.
 app.add_middleware(StateVersionHeaderMiddleware)

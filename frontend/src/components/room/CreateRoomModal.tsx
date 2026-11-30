@@ -1,7 +1,8 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, CaretDown, CharacterAvatar, Chip, Sheet, Shuffle, TextField, randomSeed, toast } from '../ui';
 import { useRoomStore } from '../../store/useRoomStore';
+import { useAuthStore } from '../../store/useAuthStore';
 import { describeRoomError } from './roomErrors';
 import { BudgetChips } from './BudgetChips';
 import { minuteToTimeString, timeStringToMinute } from '../../i18n/format';
@@ -44,12 +45,19 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
   const { t } = useTranslation();
   const createRoom = useRoomStore((s) => s.createRoom);
   const isLoading = useRoomStore((s) => s.isLoading);
+  const authUser = useAuthStore((s) => s.user) ?? useAuthStore.getState().user;
 
-  // T5.4: nhớ biệt danh + nhân vật lần trước trên máy này
+  // T5.4: nhớ biệt danh + nhân vật lần trước trên máy này; nếu đã Sign in thì ưu tiên gợi ý username
   const [saved] = useState(loadProfile);
   const nicknameRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState('');
-  const [nickname, setNickname] = useState(() => saved?.nickname ?? '');
+  const [nickname, setNickname] = useState(() => authUser?.username ?? saved?.nickname ?? '');
+
+  useEffect(() => {
+    if (isOpen && authUser?.username) {
+      setNickname(authUser.username);
+    }
+  }, [isOpen, authUser?.username]);
   const [seed, setSeed] = useState(() => saved?.seed || randomSeed());
   const [showMore, setShowMore] = useState(false);
   const [dateChoice, setDateChoice] = useState<'today' | 'tomorrow' | 'pick'>('tomorrow');
@@ -151,6 +159,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
               ref={nicknameRef}
               label={t('room.create.nicknameLabel')}
               placeholder={t('room.create.nicknamePlaceholder')}
+              hint={authUser ? t('auth.prefillHint') : undefined}
               error={errors.nickname}
               value={nickname}
               onChange={(e) => setNickname(e.target.value)}

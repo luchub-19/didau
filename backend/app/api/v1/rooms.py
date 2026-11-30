@@ -1,17 +1,22 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Header, Request, status
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import (
     ensure_room_access,
     get_current_host,
     get_current_member,
+    get_db,
     get_room_service,
 )
 from app.core.exceptions import RateLimitExceededError
 from app.core.rate_limiter import room_creation_limiter
 from app.domain.models.member import Member
+from app.domain.models.user import User
 from app.schemas.room import (
     CreateRoomRequest,
     CreateRoomResponse,
@@ -66,12 +71,28 @@ async def create_room(
 async def join_room(
     payload: JoinRoomRequest,
     room_service: Annotated[RoomService, Depends(get_room_service)],
+    session: Annotated[AsyncSession, Depends(get_db)],
+    x_user_token: str | None = Header(default=None, alias="X-User-Token"),
+    x_member_token: str | None = Header(default=None, alias="X-Member-Token"),
 ) -> JoinRoomResponse:
-    """Tham gia phòng bằng mã phòng và nickname."""
+    """Tham gia phòng bằng mã phòng và nickname (tự kết nối lại nếu tài khoản đã vào phòng trước đó)."""
+    authenticated_username: str | None = None
+    if x_user_token:
+        try:
+            user = await session.scalar(
+                select(User).where(User.session_token == x_user_token.strip(), User.is_active.is_(True))
+            )
+            if user is not None:
+                authenticated_username = user.username
+        except SQLAlchemyError:
+            authenticated_username = None
+
     result = await room_service.join_room(
         code=payload.room_code,
         nickname=payload.nickname,
         avatar_url=payload.avatar_url,
+        authenticated_username=authenticated_username,
+        existing_member_token=x_member_token.strip() if x_member_token else None,
     )
     return JoinRoomResponse.model_validate(result)
 

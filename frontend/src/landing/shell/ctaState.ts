@@ -3,7 +3,7 @@
 import { useEffect, useState, type RefObject } from 'react';
 
 export interface HomeModalState {
-  modal: 'none' | 'create' | 'join';
+  modal: 'none' | 'create' | 'join' | 'auth';
   /** Mã điền sẵn cho ô Nhập mã ('' = để trống). */
   joinCode: string;
 }
@@ -11,6 +11,7 @@ export interface HomeModalState {
 export type HomeModalAction =
   | { type: 'create' }
   | { type: 'join' }
+  | { type: 'auth' }
   | { type: 'resume'; code: string | null }
   | { type: 'close' };
 
@@ -22,6 +23,8 @@ export function homeModalReducer(state: HomeModalState, action: HomeModalAction)
       return { modal: 'create', joinCode: '' };
     case 'join':
       return { modal: 'join', joinCode: '' };
+    case 'auth':
+      return { modal: 'auth', joinCode: '' };
     case 'resume':
       // Không có phòng dở thì không làm gì (link vốn không hiện)
       return action.code ? { modal: 'join', joinCode: action.code } : state;

@@ -12,7 +12,7 @@ import { FourSteps } from './sections/FourSteps';
 import { LandingFooter } from './sections/LandingFooter';
 import { Numbers } from './sections/Numbers';
 import { PhotoBand } from './sections/PhotoBand';
-import { LandingHeader } from './shell/LandingHeader';
+import { LandingHeader, type LandingHeaderUser } from './shell/LandingHeader';
 import { LandingButton } from './shell/LandingButton';
 import { showTopCreate, useInView } from './shell/ctaState';
 import './landing.css';
@@ -20,6 +20,9 @@ import './landing.css';
 export interface LandingPageProps {
   onCreate: () => void;
   onJoin: () => void;
+  onSignIn?: () => void;
+  currentUser?: LandingHeaderUser | null;
+  onSignOut?: () => void;
   /** Mã phòng dở từ `tokenStorage.getRoomCode()`; null = không hiện "vào lại phòng". */
   resumeCode: string | null;
   onResume: () => void;
@@ -28,7 +31,15 @@ export interface LandingPageProps {
 /** id của các phần, để task sau và test dùng chung (neo cuộn, bấm tên bước, QR…). */
 export const LANDING_SECTION_IDS = ['hero', 'chat', 'photo', 'flow', 'tie', 'numbers', 'end'] as const;
 
-export const LandingPage: React.FC<LandingPageProps> = ({ onCreate, onJoin, resumeCode, onResume }) => {
+export const LandingPage: React.FC<LandingPageProps> = ({
+  onCreate,
+  onJoin,
+  onSignIn,
+  currentUser,
+  onSignOut,
+  resumeCode,
+  onResume,
+}) => {
   const { t } = useTranslation();
   const tier = useMotionTier();
   const heroCtaRef = useRef<HTMLDivElement>(null);
@@ -57,6 +68,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onCreate, onJoin, resu
         showCreate={showTopCreate(heroCtaVisible, endCtaVisible)}
         onCreate={onCreate}
         onJoin={onJoin}
+        onSignIn={onSignIn}
+        currentUser={currentUser}
+        onSignOut={onSignOut}
       />
 
       <main className="flex-1">

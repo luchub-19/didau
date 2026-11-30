@@ -1,13 +1,23 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import './i18n';
 import { Coffee, WarningCircle } from './components/ui/Icon';
 import { HomePage } from './pages/HomePage';
 import { RoomPage } from './pages/RoomPage';
 import { coldStartManager, type ColdStartState } from './services/api/coldStart';
+import { authApi } from './services/api/authApi';
+import { useAuthStore } from './store/useAuthStore';
 import { Button, ToastViewport } from './components/ui';
 import { StyleGuide } from './dev/StyleGuide';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
+
+const AdminPage = React.lazy(() => import('./pages/AdminPage'));
+
+function isAdminPath(): boolean {
+  if (typeof window === 'undefined') return false;
+  const path = window.location.pathname;
+  return path === '/admin' || path.startsWith('/admin/');
+}
 
 function parseRoomIdFromPath(): string | null {
   if (typeof window === 'undefined') return null;
@@ -34,6 +44,7 @@ export default function App(): React.ReactElement {
   const [currentRoomId, setCurrentRoomId] = useState<string | null>(() =>
     parseRoomIdFromPath(),
   );
+  const [adminMode, setAdminMode] = useState<boolean>(() => isAdminPath());
   const [coldStart, setColdStart] = useState<ColdStartState>(() =>
     getInitialColdStartState(),
   );
@@ -44,8 +55,24 @@ export default function App(): React.ReactElement {
   }, []);
 
   useEffect(() => {
+    useAuthStore.getState().hydrate();
+    if (typeof window !== 'undefined' && !isAdminPath()) {
+      try {
+        const key = 'tripper_visit_tracked';
+        if (!window.sessionStorage.getItem(key)) {
+          window.sessionStorage.setItem(key, '1');
+          void authApi.trackVisit();
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, []);
+
+  useEffect(() => {
     const handlePopState = () => {
       setCurrentRoomId(parseRoomIdFromPath());
+      setAdminMode(isAdminPath());
     };
 
     window.addEventListener('popstate', handlePopState);
@@ -55,11 +82,13 @@ export default function App(): React.ReactElement {
   }, []);
 
   const handleNavigateToRoom = (roomId: string) => {
+    setAdminMode(false);
     setCurrentRoomId(roomId);
     window.history.pushState(null, '', `/rooms/${roomId}`);
   };
 
   const handleGoHome = () => {
+    setAdminMode(false);
     setCurrentRoomId(null);
     window.history.pushState(null, '', '/');
   };
@@ -105,6 +134,12 @@ export default function App(): React.ReactElement {
   let mainContent: React.ReactElement;
   if (import.meta.env.DEV && typeof window !== 'undefined' && window.location.pathname === '/_styleguide') {
     mainContent = <StyleGuide />;
+  } else if (adminMode) {
+    mainContent = (
+      <Suspense fallback={<div className="min-h-dvh bg-bg" />}>
+        <AdminPage onGoHome={handleGoHome} />
+      </Suspense>
+    );
   } else if (currentRoomId) {
     mainContent = <RoomPage roomId={currentRoomId} onGoHome={handleGoHome} />;
   } else {

@@ -55,6 +55,11 @@ class Settings(BaseSettings):
     # Nominatim User-Agent
     NOMINATIM_USER_AGENT: str = "Tripper/1.0 (student project)"
 
+    # Tài khoản quản trị trang /admin (có thể ghi đè qua biến môi trường)
+    ADMIN_USERNAME: str = "admin"
+    ADMIN_PASSWORD: str = "password"
+    ADMIN_TOKEN_SECRET: str = "tripper-admin-secret-key"
+
     @property
     def cors_origins(self) -> list[str]:
         """Danh sách các allowed origins sau khi tách dấu phẩy.

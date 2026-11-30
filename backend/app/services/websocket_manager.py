@@ -186,6 +186,14 @@ class WebSocketConnectionManager(IWebSocketConnectionManager):
             return []
         return [m_id for m_id, sockets in self._rooms[room_id].items() if sockets]
 
+    def get_live_stats(self) -> dict[UUID, int]:
+        """Trả về map {room_id: số kết nối WS đang hoạt động} cho trang Admin."""
+        return {
+            room_id: sum(len(sockets) for sockets in members.values())
+            for room_id, members in self._rooms.items()
+            if members
+        }
+
 
 # Singleton instance
 _websocket_manager_instance: WebSocketConnectionManager | None = None

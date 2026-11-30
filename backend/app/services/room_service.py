@@ -113,9 +113,15 @@ class RoomService:
         }
 
     async def join_room(
-        self, code: str, nickname: str, avatar_url: str | None = None
+        self,
+        code: str,
+        nickname: str,
+        avatar_url: str | None = None,
+        *,
+        authenticated_username: str | None = None,
+        existing_member_token: str | None = None,
     ) -> dict[str, Any]:
-        """Tham gia phòng bằng mã phòng và nickname."""
+        """Tham gia phòng bằng mã phòng và nickname (tự kết nối lại nếu tài khoản/token đã ở trong phòng)."""
         clean_code = str(code).strip().upper()
         if not clean_code:
             raise ValidationError("Mã phòng không được để trống.", details={"field": "room_code"})
@@ -132,9 +138,33 @@ class RoomService:
                 details={"room_code": clean_code},
             )
 
-        # 2. Kiểm tra trùng biệt danh trong phòng
+        # 2. Nếu tài khoản đã từng vào phòng bằng chính username của mình, tự kết nối lại thành viên cũ
+        if authenticated_username:
+            auth_existing = await self.member_repo.get_by_room_and_nickname(
+                room.id, authenticated_username.strip()
+            )
+            if auth_existing is not None:
+                logger.info(
+                    "Tài khoản '%s' kết nối lại phòng '%s' (code: %s)",
+                    auth_existing.nickname,
+                    room.title,
+                    room.code,
+                )
+                return {
+                    "room": room,
+                    "member": auth_existing,
+                    "member_token": auth_existing.token,
+                }
+
+        # 3. Kiểm tra trùng biệt danh trong phòng (cho phép reconnect nếu trùng đúng X-Member-Token cũ)
         existing = await self.member_repo.get_by_room_and_nickname(room.id, clean_nickname)
         if existing is not None:
+            if existing_member_token and existing.token == existing_member_token:
+                return {
+                    "room": room,
+                    "member": existing,
+                    "member_token": existing.token,
+                }
             raise NicknameTakenError(
                 message=f"Biệt danh '{clean_nickname}' đã được sử dụng bởi một thành viên khác trong phòng.",
                 details={"nickname": clean_nickname, "room_id": str(room.id)},

@@ -10,7 +10,9 @@ from app.domain.models.review import PlaceReview
 from app.domain.models.room import Room
 from app.domain.models.room_message import RoomMessage, VenueNote
 from app.domain.models.schedule import ScheduleItem
+from app.domain.models.traffic import TrafficDaily
 from app.domain.models.travel_leg import TravelLeg
+from app.domain.models.user import User
 from app.domain.models.vote import Vote
 
 __all__ = [
@@ -25,7 +27,9 @@ __all__ = [
     "Room",
     "RoomMessage",
     "ScheduleItem",
+    "TrafficDaily",
     "TravelLeg",
+    "User",
     "VenueNote",
     "Vote",
 ]

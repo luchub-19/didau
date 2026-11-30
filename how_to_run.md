@@ -208,7 +208,7 @@ Nếu bạn muốn gõ **đúng 1 lệnh ở thư mục gốc `Hangout-planner`*
 
 ### Cách A — 1 lệnh chạy trực tiếp trên máy (nhanh, có Hot Reload)
 
-*(Yêu cầu đã cài thư viện ở **Mục 1.2** — `poetry install` & `npm install` — ít nhất 1 lần trước đó.)*
+*(Yêu cầu đã cài thư viện ở **Mục 1.2** — `poetry install` & `npm install` — ít nhất 1 lầPostgreSQLn trước đó.)*
 
 Tự động bật DB (`:5432`), migrate, nạp bảng quán, bật Backend (`:8000`) và Frontend (`:5173`); nhấn **`Ctrl + C`** sẽ tự động tắt gọn cả Backend và Frontend.
 

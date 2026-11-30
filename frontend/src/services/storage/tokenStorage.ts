@@ -2,6 +2,7 @@ const TOKEN_KEY = 'tripper_member_token';
 const LEGACY_TOKEN_KEY = 'didau_member_token';
 const ROOM_CODE_KEY = 'tripper_room_code';
 const LEGACY_ROOM_CODE_KEY = 'didau_room_code';
+const ROOM_ID_KEY = 'tripper_room_id';
 
 const memoryStore = new Map<string, string>();
 
@@ -69,6 +70,22 @@ export const tokenStorage = {
     }
   },
 
+  getRoomId(): string | null {
+    try {
+      return getStorage().getItem(ROOM_ID_KEY);
+    } catch {
+      return null;
+    }
+  },
+
+  setRoomId(roomId: string): void {
+    try {
+      getStorage().setItem(ROOM_ID_KEY, roomId);
+    } catch {
+      // Ignored
+    }
+  },
+
   clearAll(): void {
     try {
       const storage = getStorage();
@@ -76,6 +93,7 @@ export const tokenStorage = {
       storage.removeItem(LEGACY_TOKEN_KEY);
       storage.removeItem(ROOM_CODE_KEY);
       storage.removeItem(LEGACY_ROOM_CODE_KEY);
+      storage.removeItem(ROOM_ID_KEY);
     } catch {
       // Ignored
     }

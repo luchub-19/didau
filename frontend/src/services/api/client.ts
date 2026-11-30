@@ -1,5 +1,6 @@
 import axios, { type AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios';
 import { tokenStorage } from '../storage/tokenStorage';
+import { authStorage } from '../storage/authStorage';
 import type { ApiError, ApiErrorEnvelope } from '../../types';
 import { API_BASE } from '../../config';
 import { coldStartManager } from './coldStart';
@@ -62,6 +63,10 @@ apiClient.interceptors.request.use(
     const token = tokenStorage.getToken();
     if (token && config.headers) {
       config.headers['X-Member-Token'] = token;
+    }
+    const userToken = authStorage.getUserToken();
+    if (userToken && config.headers && !config.headers['X-User-Token']) {
+      config.headers['X-User-Token'] = userToken;
     }
     if (firstRequestStartTime === null) {
       firstRequestStartTime = Date.now();

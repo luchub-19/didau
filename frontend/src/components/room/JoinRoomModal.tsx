@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, CharacterAvatar, Sheet, Shuffle, TextField, avatarUrlFor, randomSeed } from '../ui';
 import { useRoomStore } from '../../store/useRoomStore';
+import { useAuthStore } from '../../store/useAuthStore';
 import { describeRoomError, normalizeRoomCode } from './roomErrors';
 import { loadProfile, saveProfile } from '../../room/profileMemory';
 
@@ -23,11 +24,12 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({
   const { t } = useTranslation();
   const joinRoom = useRoomStore((s) => s.joinRoom);
   const isLoading = useRoomStore((s) => s.isLoading);
+  const authUser = useAuthStore((s) => s.user) ?? useAuthStore.getState().user;
 
-  // T5.4: nhớ biệt danh + nhân vật lần trước trên máy này
+  // T5.4: nhớ biệt danh + nhân vật lần trước trên máy này; nếu đã Sign in thì ưu tiên gợi ý username
   const [saved] = useState(loadProfile);
   const [roomCode, setRoomCode] = useState(normalizeRoomCode(initialCode));
-  const [nickname, setNickname] = useState(() => saved?.nickname ?? '');
+  const [nickname, setNickname] = useState(() => authUser?.username ?? saved?.nickname ?? '');
   // Nhân vật chọn trước khi vào phòng; vào rồi chưa đổi được (BACKEND-NOTES #3)
   const [seed, setSeed] = useState(() => saved?.seed || randomSeed());
   const [codeError, setCodeError] = useState<string | null>(null);
@@ -37,14 +39,17 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({
   const nicknameRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
 
-  // Mở lại sheet với mã khác (ví dụ chạm "Tiếp tục phòng") thì điền lại mã
+  // Mở lại sheet với mã khác (ví dụ chạm "Tiếp tục phòng") thì điền lại mã & gợi ý username nếu đã đăng nhập
   useEffect(() => {
     if (isOpen) {
       const code = normalizeRoomCode(initialCode);
       setRoomCode(code);
       setCodeLocked(code.length === 6);
+      if (authUser?.username) {
+        setNickname(authUser.username);
+      }
     }
-  }, [isOpen, initialCode]);
+  }, [isOpen, initialCode, authUser?.username]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -157,6 +162,7 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({
               ref={nicknameRef}
               label={t('room.join.nicknameLabel')}
               placeholder={t('room.join.nicknamePlaceholder')}
+              hint={authUser ? t('auth.prefillHint') : undefined}
               error={nicknameError}
               value={nickname}
               onChange={(e) => setNickname(e.target.value)}
