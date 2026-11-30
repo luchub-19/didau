@@ -38,7 +38,10 @@ export function getWsUrl(roomId: string, token: string): string {
   return `${WS_BASE}/ws/rooms/${roomId}?token=${encodeURIComponent(token)}`;
 }
 
-export function useWebSocket(roomId?: string) {
+/**
+ * `session` (T5.4): tăng sau khi vừa vào phòng (có token mới) để mở lại socket bằng token đó mà không tải lại trang.
+ */
+export function useWebSocket(roomId?: string, session = 0) {
   const isMockMode = import.meta.env.VITE_ENABLE_MOCK === 'true';
   const clientRef = useRef<WebSocketClient | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<WsConnectionStatus>(
@@ -265,6 +268,7 @@ export function useWebSocket(roomId?: string) {
   }, [
     isMockMode,
     roomId,
+    session,
     setRoom,
     setMembers,
     addMember,

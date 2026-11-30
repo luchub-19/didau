@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRoomStore } from '../store/useRoomStore';
 import { usePlaceStore } from '../store/usePlaceStore';
 import { useScheduleStore } from '../store/useScheduleStore';
@@ -12,6 +12,9 @@ export function useRoom(roomId?: string) {
   const [isInitializing, setIsInitializing] = useState(true);
   const [initError, setInitError] = useState<string | null>(null);
   const [needsJoin, setNeedsJoin] = useState(false);
+  // T5.4: tăng sau khi vào phòng từ màn "chưa tham gia" ⇒ tải lại dữ liệu + mở lại socket, không reload trang
+  const [session, setSession] = useState(0);
+  const reload = useCallback(() => setSession((n) => n + 1), []);
 
   const room = useRoomStore((s) => s.room);
   const members = useRoomStore((s) => s.members);
@@ -29,7 +32,7 @@ export function useRoom(roomId?: string) {
 
   const fetchHints = useDecisionStore((s) => s.fetchHints);
 
-  const ws = useWebSocket(roomId);
+  const ws = useWebSocket(roomId, session);
 
   useEffect(() => {
     if (!roomId) {
@@ -66,7 +69,7 @@ export function useRoom(roomId?: string) {
     return () => {
       isMounted = false;
     };
-  }, [roomId, fetchRoom, fetchPlaces, fetchSchedule, fetchConflicts, fetchHints]);
+  }, [roomId, session, fetchRoom, fetchPlaces, fetchSchedule, fetchConflicts, fetchHints]);
 
   const isHost = currentMember?.role === 'HOST';
 
@@ -82,6 +85,7 @@ export function useRoom(roomId?: string) {
     isInitializing,
     initError,
     needsJoin,
+    reload,
     ws,
   };
 }

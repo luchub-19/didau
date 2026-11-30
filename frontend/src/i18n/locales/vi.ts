@@ -76,7 +76,7 @@ export const vi = {
     originChangeError: 'Không thể đặt điểm hẹn. Chỉ Host mới được đổi.',
     create: {
       title: 'Tạo phòng mới',
-      desc: 'Đặt tên phòng, rồi gửi mã cho cả nhóm.',
+      desc: 'Gõ biệt danh là tạo được ngay, rồi gửi mã cho cả nhóm.',
       titleLabel: 'Tên phòng',
       titlePlaceholder: 'Cuối tuần ăn sập Sài Gòn',
       nicknameLabel: 'Biệt danh của bạn',
@@ -119,6 +119,14 @@ export const vi = {
       errNickname: 'Nhập biệt danh của bạn để tiếp tục.',
       errTime: 'Giờ kết thúc phải sau giờ bắt đầu.',
       errGeneric: 'Chưa tạo được phòng. Kiểm tra mạng rồi thử lại.',
+      // T5.4: form gọn — tên phòng tuỳ chọn, ngày/giờ/thành phố gói trong 1 dòng tóm tắt
+      titleOptional: 'Tên phòng (không bắt buộc)',
+      defaultTitle: 'Kèo của {{name}}',
+      summary: '{{day}} · {{start}}–{{end}} · {{city}}',
+      change: 'Đổi',
+      summaryAria: 'Đổi ngày, giờ, thành phố và tuỳ chỉnh khác',
+      cityHcmShort: 'TP.HCM',
+      cityHnShort: 'Hà Nội',
     },
     join: {
       title: 'Vào phòng',
@@ -134,6 +142,10 @@ export const vi = {
       errNicknameTaken: 'Biệt danh này đã có người dùng trong phòng. Chọn biệt danh khác.',
       errRate: 'Bạn thử quá nhiều lần. Chờ một lát rồi thử lại.',
       errGeneric: 'Chưa vào được phòng. Kiểm tra mạng rồi thử lại.',
+      // T5.4: mở từ link mời thì mã đã có sẵn
+      descFromLink: 'Chọn biệt danh là vào được ngay.',
+      codeFromLink: 'Mã phòng {{code}}',
+      changeCode: 'Đổi mã',
     },
     notJoined: {
       title: 'Bạn chưa tham gia phòng này',

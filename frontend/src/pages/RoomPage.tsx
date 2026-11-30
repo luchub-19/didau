@@ -71,6 +71,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
     isInitializing,
     initError,
     needsJoin,
+    reload,
     ws,
   } = useRoom(roomId);
 
@@ -305,9 +306,18 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
         <JoinRoomModal
           isOpen={isJoinOpen}
           onClose={() => setIsJoinOpen(false)}
-          onSuccess={(joinedRoomId) =>
-            window.location.assign(`/rooms/${joinedRoomId}`)
-          }
+          onSuccess={(joinedRoomId) => {
+            // T5.4: đúng phòng đang mở ⇒ tải lại dữ liệu tại chỗ (không reload trang); mã phòng khác ⇒ chuyển trang
+            if (joinedRoomId === roomId) {
+              // Bỏ ?code= (đã vào rồi), giữ các tham số khác như ?tab=, ?place=
+              const url = new URL(window.location.href);
+              url.searchParams.delete('code');
+              window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+              reload();
+            } else {
+              window.location.assign(`/rooms/${joinedRoomId}`);
+            }
+          }}
           initialCode={codeFromLink}
         />
       </div>

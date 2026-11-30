@@ -78,7 +78,7 @@ export const en: Messages = {
     originChangeError: 'Could not set meeting point. Only the Host can change it.',
     create: {
       title: 'Create a room',
-      desc: 'Name the room, then send the code to your group.',
+      desc: 'Type a nickname and you are set, then send the code to your group.',
       titleLabel: 'Room name',
       titlePlaceholder: 'Saigon food crawl',
       nicknameLabel: 'Your nickname',
@@ -121,6 +121,14 @@ export const en: Messages = {
       errNickname: 'Enter your nickname to continue.',
       errTime: 'End time must be after start time.',
       errGeneric: "Couldn't create the room. Check your connection and try again.",
+      // T5.4: compact form — optional room name, date/time/city folded into one summary line
+      titleOptional: 'Room name (optional)',
+      defaultTitle: "{{name}}'s hangout",
+      summary: '{{day}} · {{start}}–{{end}} · {{city}}',
+      change: 'Change',
+      summaryAria: 'Change date, time, city and other options',
+      cityHcmShort: 'HCMC',
+      cityHnShort: 'Hanoi',
     },
     join: {
       title: 'Join a room',
@@ -136,6 +144,10 @@ export const en: Messages = {
       errNicknameTaken: 'Someone in this room already uses that nickname. Pick another one.',
       errRate: 'Too many attempts. Wait a moment and try again.',
       errGeneric: "Couldn't join the room. Check your connection and try again.",
+      // T5.4: opened from an invite link, so the code is already known
+      descFromLink: 'Pick a nickname and you are in.',
+      codeFromLink: 'Room code {{code}}',
+      changeCode: 'Change code',
     },
     notJoined: {
       title: "You haven't joined this room",

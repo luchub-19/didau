@@ -19,6 +19,8 @@ export interface SheetProps {
   className?: string;
   /** false = bước bắt buộc: không có nút X, Esc/bấm nền/kéo xuống không đóng (chỉ nơi gọi đổi `isOpen`). */
   dismissible?: boolean;
+  /** Ô nhận focus khi mở (T5.4: gõ ngay vào ô biệt danh); bỏ trống = focus tiêu đề như cũ. */
+  initialFocusRef?: React.RefObject<HTMLElement>;
 }
 
 export const Sheet: React.FC<SheetProps> = ({
@@ -31,6 +33,7 @@ export const Sheet: React.FC<SheetProps> = ({
   closeLabel,
   className = '',
   dismissible = true,
+  initialFocusRef,
 }) => {
   const { t } = useTranslation();
   const titleId = useId();
@@ -108,9 +111,9 @@ export const Sheet: React.FC<SheetProps> = ({
         openSheets.push(id);
       }
 
-      // Chuyển focus vào tiêu đề dialog
+      // Chuyển focus vào ô được chỉ định, không có thì tiêu đề dialog
       const timer = setTimeout(() => {
-        titleRef.current?.focus();
+        (initialFocusRef?.current ?? titleRef.current)?.focus();
       }, 50);
 
       return () => {
@@ -122,7 +125,7 @@ export const Sheet: React.FC<SheetProps> = ({
         previousActiveElement.current?.focus?.();
       };
     }
-  }, [isRendered]);
+  }, [isRendered, initialFocusRef]);
 
   useEffect(() => {
     if (!isRendered) return;

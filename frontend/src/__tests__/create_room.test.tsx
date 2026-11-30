@@ -81,21 +81,30 @@ describe('T-74: city từ toạ độ', () => {
 });
 
 describe('T-74: markup form', () => {
-  it('mặc định có avatar, đổi nhân vật, chip ngày + thành phố, không còn điểm hẹn/ngân sách, nút tạo không disabled', () => {
+  it('T5.4: mặc định chỉ biệt danh + tên phòng (tuỳ chọn) + 1 dòng tóm tắt; ngày/giờ/thành phố thu gọn', () => {
     const html = renderToStaticMarkup(<CreateRoomModal isOpen onClose={() => {}} onSuccess={() => {}} />);
     for (const s of [
       vi.avatar.reroll,
-      vi.room.create.today,
-      vi.room.create.tomorrow,
-      vi.room.create.city,
-      vi.room.create.cityHcm,
-      vi.room.create.cityHn,
+      vi.room.create.nicknameLabel,
+      vi.room.create.titleOptional,
+      'data-testid="create-summary"',
+      // Tóm tắt mặc định: Ngày mai · 17:00–23:00 · TP. Hồ Chí Minh
+      `${vi.room.create.tomorrow} · 17:00–23:00 · ${vi.room.create.cityHcmShort}`,
     ]) {
       expect(html).toContain(s);
     }
-    for (const s of [vi.room.create.budget, vi.room.create.budgetChip.under200, 'Nhóm hẹn nhau ở đâu?']) {
+    for (const s of [
+      vi.room.create.today,
+      vi.room.create.cityHn,
+      vi.room.create.startTime,
+      vi.room.create.budget,
+      vi.room.create.budgetChip.under200,
+      'Nhóm hẹn nhau ở đâu?',
+    ]) {
       expect(html).not.toContain(s);
     }
+    // Tên phòng không còn bắt buộc
+    expect(html).not.toMatch(/Tên phòng \(không bắt buộc\)<span class="text-danger/);
     expect(html).not.toMatch(/<button[^>]*type="submit"[^>]*disabled/);
   });
 
