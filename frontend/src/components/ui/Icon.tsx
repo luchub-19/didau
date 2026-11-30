@@ -11,6 +11,8 @@ export {
   Bed,
   ShoppingBag,
   MapPin,
+  Crosshair,
+  LinkSimple,
   Compass,
 
   // Điều hướng và thao tác

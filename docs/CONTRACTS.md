@@ -971,6 +971,23 @@ Khi có lỗi (status $\ge 400$):
 - **Cập nhật**: không có sự kiện WS riêng — client gọi lại khi nhận `SCHEDULE_UPDATED`, `PLACE_UPDATED`.
 - **Error Codes**: `UNAUTHORIZED` (401), `ROOM_NOT_FOUND` (404).
 
+#### 39. Tìm toạ độ theo địa chỉ cho quán tự thêm (T4.2)
+- **Method & Path**: `GET /api/v1/rooms/{room_id}/locate/search?q=<địa chỉ>&city=<HCM|HN>`
+- **Auth**: Header `X-Member-Token: <token>` (thành viên của phòng)
+- **Query**: `q` 3–200 ký tự (bắt buộc); `city` tuỳ chọn — có thì chỉ trả kết quả trong khung thành phố (`CITY_BBOX`, CR-18), không có thì cả Việt Nam.
+- **Response 200 OK** (`LocateCandidate[]`, tối đa 5): `[{ "name": "Chợ Bến Thành", "address": "…, Quận 1, …", "latitude": 10.772, "longitude": 106.698 }]`
+- **Nguồn**: Nominatim (OSM, miễn phí), dùng chung 1 instance: cache 1 giờ + ≤ 1 request/giây. Client chỉ gọi khi người dùng bấm Tìm (luật Nominatim: không autocomplete). Không lưu gì.
+- **Error Codes**: `UNAUTHORIZED` (401), `VALIDATION_ERROR` (422), `GEOCODER_UNAVAILABLE` (503).
+
+#### 40. Đọc toạ độ từ link bản đồ (T4.2)
+- **Method & Path**: `POST /api/v1/rooms/{room_id}/locate/link`
+- **Auth**: Header `X-Member-Token: <token>` (thành viên của phòng)
+- **Payload**: `{ "url": "https://maps.app.goo.gl/…" }` (8–2000 ký tự)
+- **Response 200 OK** (`LocateLinkResponse`): `{ "latitude": 10.7951, "longitude": 106.6812, "name": "Cơm Tấm Ba Ghiền" }`; link không chứa toạ độ → `latitude/longitude = null` (vẫn có thể có `name`).
+- **Cách đọc**: link dài Google/OSM/Apple đọc tại chỗ, không gọi mạng (ưu tiên ghim `!3d…!4d…` hơn tâm khung `@lat,lng`). Link rút gọn `maps.app.goo.gl`, `goo.gl/maps` → backend theo redirect ≤ 5 chặng, timeout 5 s, **chỉ đi tiếp khi chặng kế là host Google** (`*.google.com`, `*.google.com.vn`; chống SSRF), bóc `consent.google.com?continue=`. Không gọi Places API, không key.
+- **Error Codes**: `UNAUTHORIZED` (401), `LINK_INVALID` (422, không phải http/https), `LINK_UNREACHABLE` (502).
+- **Frontend**: quán thêm tay **bắt buộc có toạ độ** (link / địa chỉ / ghim tâm bản đồ) rồi gửi `latitude`, `longitude`, `coords_source: "MANUAL"` ở mục 4. Backend chưa bắt buộc toạ độ (giữ tương thích client cũ).
+
 #### 29. Chi tiết một địa điểm trong phòng (CR-05)
 - **Method & Path**: `GET /api/v1/rooms/{room_id}/places/{place_id}`
 - **Auth**: Header `X-Member-Token: <token>` (thành viên của phòng)

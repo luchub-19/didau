@@ -134,6 +134,13 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
     setIsAddPlaceOpen(false);
   };
 
+  // T4.2: "Ghim trên bản đồ" trong form thêm quán — chỉ đổi tab cho bản đồ hiện, form vẫn giữ (ẩn trong lúc ghim)
+  const handleRevealMap = () => {
+    setTab('map');
+    setRightTab('map');
+    if (layout === 'mobile') setMobileTab('map');
+  };
+
   const handleOpenAddModal = (targetActivityId: string | null = null) => {
     setAddPlaceTargetActivityId(targetActivityId);
     setIsAddPlaceOpen(true);
@@ -436,6 +443,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
         }}
         roomId={roomId}
         onSwitchToMap={handleSwitchToMap}
+        onRevealMap={handleRevealMap}
         initialActivityId={addPlaceTargetActivityId}
         onPlaceCreated={(created, targetId) => assignNewPlace(created, targetId)}
       />

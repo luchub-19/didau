@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import time
+from functools import lru_cache
 from typing import Any
 
 import httpx
@@ -32,9 +33,18 @@ class NominatimService:
         lat: float | None = None,
         lng: float | None = None,
         limit: int = 10,
+        viewbox: tuple[float, float, float, float] | None = None,
+        bounded: bool = False,
+        country_codes: str | None = None,
     ) -> list[dict[str, Any]]:
-        """Tìm kiếm địa điểm qua Nominatim với cache và giới hạn tốc độ <= 1 request/giây."""
-        cache_key = f"{query.strip().lower()}:{lat}:{lng}:{limit}"
+        """Tìm kiếm địa điểm qua Nominatim với cache và giới hạn tốc độ <= 1 request/giây.
+
+        `viewbox` = (min_lat, min_lng, max_lat, max_lng) như `CITY_BBOX`; có thì thay cho khung ±0,1° quanh
+        `lat/lng`. `bounded=True` chỉ trả kết quả trong khung (T4.2: phòng TP.HCM không ra địa chỉ Hà Nội).
+        """
+        cache_key = (
+            f"{query.strip().lower()}:{lat}:{lng}:{limit}:{viewbox}:{bounded}:{country_codes}"
+        )
         now = time.time()
 
         # 1. Kiểm tra cache trong bộ nhớ
@@ -61,8 +71,16 @@ class NominatimService:
                 "addressdetails": 1,
                 "limit": limit,
             }
-            if lat is not None and lng is not None:
+            if viewbox is not None:
+                min_lat, min_lng, max_lat, max_lng = viewbox
+                params["viewbox"] = f"{min_lng},{max_lat},{max_lng},{min_lat}"
+            elif lat is not None and lng is not None:
                 params["viewbox"] = f"{lng-0.1},{lat+0.1},{lng+0.1},{lat-0.1}"
+            if bounded and "viewbox" in params:
+                params["bounded"] = 1
+            if country_codes:
+                params["countrycodes"] = country_codes
+                headers["Accept-Language"] = "vi,en"
 
             try:
                 async with httpx.AsyncClient(timeout=10.0) as client:
@@ -92,6 +110,12 @@ class NominatimService:
             # 3. Lưu vào bộ nhớ cache
             self._cache[cache_key] = (time.time(), results)
             return results
+
+
+@lru_cache(maxsize=1)
+def get_nominatim_service() -> NominatimService:
+    """Một instance dùng chung cả tiến trình: cache + khoá 1 request/giây chỉ có tác dụng khi dùng chung (T4.2)."""
+    return NominatimService()
 
 
 class NominatimPlacesProvider(IExternalPlacesProvider):

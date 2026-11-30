@@ -814,6 +814,35 @@ export const handlers = [
     return HttpResponse.json(list);
   }),
 
+  // 39. Tìm toạ độ theo địa chỉ (T4.2) — giả Nominatim: 2 ứng viên quanh Q.1, "khongco" = không thấy
+  http.get('*/api/v1/rooms/:roomId/locate/search', ({ request }) => {
+    const q = new URL(request.url).searchParams.get('q') ?? '';
+    if (q.length < 3) {
+      return HttpResponse.json(
+        { error: { code: 'VALIDATION_ERROR', message: 'q quá ngắn', details: {} } },
+        { status: 422 },
+      );
+    }
+    if (/khongco/i.test(q)) return HttpResponse.json([]);
+    return HttpResponse.json([
+      { name: q, address: `${q}, Phường Bến Nghé, Quận 1, Thành phố Hồ Chí Minh, 700000, Việt Nam`, latitude: 10.7769, longitude: 106.7009 },
+      { name: q, address: `${q}, Phường 6, Quận 3, Thành phố Hồ Chí Minh, Việt Nam`, latitude: 10.7797, longitude: 106.6880 },
+    ]);
+  }),
+
+  // 40. Đọc toạ độ từ link bản đồ (T4.2) — giả: !3d!4d / @lat,lng; link rút gọn Google → điểm cố định
+  http.post('*/api/v1/rooms/:roomId/locate/link', async ({ request }) => {
+    const { url } = (await request.json()) as { url: string };
+    const decoded = decodeURIComponent(url);
+    const name = /\/maps\/place\/([^/@]+)/.exec(decoded)?.[1]?.replace(/\+/g, ' ') ?? null;
+    const pin = /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/.exec(decoded) ?? /@(-?\d+\.\d+),(-?\d+\.\d+)/.exec(decoded);
+    if (pin) return HttpResponse.json({ latitude: Number(pin[1]), longitude: Number(pin[2]), name });
+    if (/maps\.app\.goo\.gl/.test(url)) {
+      return HttpResponse.json({ latitude: 10.7721, longitude: 106.6983, name: 'Quán từ link rút gọn' });
+    }
+    return HttpResponse.json({ latitude: null, longitude: null, name });
+  }),
+
   // 6. Thêm địa điểm mới
   http.post('*/api/v1/rooms/:roomId/places', async ({ params, request }) => {
     const { roomId } = params;

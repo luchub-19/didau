@@ -1,7 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePlaceStore } from '../../store/usePlaceStore';
 import { useActivityStore } from '../../store/useActivityStore';
+import { useRoomStore } from '../../store/useRoomStore';
+import { usePinPickStore } from '../../store/usePinPickStore';
+import { locateApi } from '../../services/api/locateApi';
+import { domainOf, looksLikeUrl, type PlaceLocation } from '../../room/placeLocation';
+import { LocationField } from './LocationField';
 import { sortActivities } from '../../room/activities';
 import { Sheet } from '../ui/Sheet';
 import { Button } from '../ui/Button';
@@ -22,7 +27,12 @@ export interface PlaceFormProps {
   onSwitchToMap?: () => void;
   initialActivityId?: string | null;
   onPlaceCreated?: (place: Place, targetActivityId: string | null) => void;
+  /** Hiện bản đồ phòng (đổi tab) mà KHÔNG đóng form — dùng cho "Ghim trên bản đồ" (T4.2). */
+  onRevealMap?: () => void;
 }
+
+/** Chờ người dùng dán xong link rồi mới đọc vị trí. */
+const LINK_DEBOUNCE_MS = 500;
 
 // Chuyển chuỗi "HH:mm" thành số phút nguyên (0 - 1439)
 function timeToMinutes(timeStr: string): number | undefined {
@@ -52,6 +62,7 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
   onSwitchToMap,
   initialActivityId = null,
   onPlaceCreated,
+  onRevealMap,
 }) => {
   const { t } = useTranslation();
   const { setTab } = useRoomTab();
@@ -73,12 +84,88 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
   const [notes, setNotes] = useState('');
   const [showDetails, setShowDetails] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // T4.2: vị trí bắt buộc (link bản đồ / địa chỉ / ghim)
+  const city = useRoomStore((s) => s.room?.city);
+  const [location, setLocation] = useState<PlaceLocation | null>(null);
+  const [locationError, setLocationError] = useState<string | null>(null);
+  const [linkNotice, setLinkNotice] = useState<string | null>(null);
+  const [readingLink, setReadingLink] = useState(false);
+  const resolvedLinkRef = useRef<string | null>(null);
+  const picking = usePinPickStore((s) => s.active);
+  const pinResult = usePinPickStore((s) => s.result);
 
   useEffect(() => {
     if (isOpen) {
       setTargetActivityId(initialActivityId ?? '');
     }
   }, [isOpen, initialActivityId]);
+
+  // Dán link bản đồ vào ô tên → đọc vị trí (+ tên quán nếu link có) qua backend
+  useEffect(() => {
+    const link = nameOrUrl.trim();
+    if (!isOpen || !looksLikeUrl(link) || resolvedLinkRef.current === link) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      resolvedLinkRef.current = link;
+      setReadingLink(true);
+      setLinkNotice(null);
+      try {
+        const res = await locateApi.resolveLink(roomId, link);
+        if (cancelled) return;
+        const hasCoords = res.latitude != null && res.longitude != null;
+        if (hasCoords) {
+          setLocation({ lat: res.latitude as number, lng: res.longitude as number, via: 'link', address: null });
+          setLocationError(null);
+        }
+        if (res.name) {
+          // Ô tên giữ tên quán; link chuyển xuống "Link tham khảo"
+          setNameOrUrl(res.name);
+          setUrl((u) => u || link);
+          if (!hasCoords) setLinkNotice(t('place.form.location.linkNoCoords'));
+        } else if (hasCoords) {
+          setNameOrUrl('');
+          setUrl((u) => u || link);
+          setLinkNotice(t('place.form.location.linkNameFallback'));
+        } else {
+          setLinkNotice(t('place.form.location.linkNoCoords'));
+        }
+      } catch (err: unknown) {
+        if (!cancelled) setLinkNotice(describeApiError(err, t, 'place.form.errGeneric'));
+      } finally {
+        if (!cancelled) setReadingLink(false);
+      }
+    }, LINK_DEBOUNCE_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [nameOrUrl, isOpen, roomId, t]);
+
+  // Ghim xong trên bản đồ → nhận toạ độ, form hiện lại
+  useEffect(() => {
+    if (!pinResult || !isOpen) return;
+    const point = usePinPickStore.getState().consume();
+    if (point) {
+      setLocation({ lat: point.lat, lng: point.lng, via: 'pin', address: null });
+      setLocationError(null);
+    }
+  }, [pinResult, isOpen]);
+
+  // Form bị đóng/huỷ khi đang ghim → tắt chế độ ghim
+  useEffect(() => {
+    if (!isOpen && usePinPickStore.getState().active) usePinPickStore.getState().cancel();
+  }, [isOpen]);
+  useEffect(
+    () => () => {
+      if (usePinPickStore.getState().active) usePinPickStore.getState().cancel();
+    },
+    [],
+  );
+
+  const startPinPick = () => {
+    usePinPickStore.getState().start(location ? { lat: location.lat, lng: location.lng } : null);
+    onRevealMap?.();
+  };
 
   const resetForm = () => {
     setNameOrUrl('');
@@ -93,6 +180,11 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
     setNotes('');
     setShowDetails(false);
     setError(null);
+    setLocation(null);
+    setLocationError(null);
+    setLinkNotice(null);
+    setReadingLink(false);
+    resolvedLinkRef.current = null;
   };
 
   const handleSwitchToMap = () => {
@@ -119,17 +211,23 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
       return;
     }
 
-    const isUrl = trimmedInput.startsWith('http://') || trimmedInput.startsWith('https://');
+    if (!location) {
+      setLocationError(t('place.form.location.errRequired'));
+      return;
+    }
+
+    const isUrl = looksLikeUrl(trimmedInput);
     const finalUrl = isUrl ? trimmedInput : (url.trim() || undefined);
-    const finalName = isUrl
-      ? trimmedInput.replace(/^https?:\/\//i, '').split('/')[0] || trimmedInput
-      : trimmedInput;
+    const finalName = isUrl ? domainOf(trimmedInput) : trimmedInput;
 
     try {
       const created = await addPlace(roomId, {
         name: finalName,
         category,
-        address: address.trim() || undefined,
+        address: address.trim() || location.address || undefined,
+        latitude: location.lat,
+        longitude: location.lng,
+        coords_source: 'MANUAL',
         url: finalUrl,
         estimated_cost: estimatedCost ? Number(estimatedCost) : undefined,
         open_minute: timeToMinutes(openTime),
@@ -148,7 +246,7 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
 
   return (
     <Sheet
-      isOpen={isOpen}
+      isOpen={isOpen && !picking}
       onClose={() => {
         resetForm();
         onClose();
@@ -193,6 +291,21 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
           onChange={(e) => setNameOrUrl(e.target.value)}
           required
           autoFocus
+        />
+
+        {/* Vị trí bắt buộc (T4.2) */}
+        <LocationField
+          roomId={roomId}
+          city={city}
+          location={location}
+          onChange={(loc) => {
+            setLocation(loc);
+            if (loc) setLocationError(null);
+          }}
+          onPickOnMap={startPinPick}
+          readingLink={readingLink}
+          notice={linkNotice}
+          error={locationError}
         />
 
         {/* Danh mục tự nhận diện */}

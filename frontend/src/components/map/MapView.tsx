@@ -20,6 +20,8 @@ import { installRouteLayer, updateRouteLayerTheme, updateRouteSource } from './R
 import { useTheme } from '../../theme/useTheme';
 import { registerMapFlyer } from './flyToPlace';
 import { OriginPin } from './OriginPin';
+import { PinPickOverlay } from './PinPickOverlay';
+import { usePinPickStore } from '../../store/usePinPickStore';
 import { MapSearchBox } from './MapSearchBox';
 import { GroupCenterWidget } from '../algo/GroupCenterWidget';
 import { syncCenterRadius } from '../algo/CenterRadiusLayer';
@@ -91,6 +93,8 @@ export function MapView({
   // T-96: đường của mình tới quán đề xuất + đường giữa các mục lịch (CR-15 mục 37/38)
   const algoRoutes = useAlgoRoutes(room.id);
   const [originOpen, setOriginOpen] = useState(false);
+  // T4.2: đang ghim vị trí quán tự thêm ⇒ ẩn ô tìm (chỗ đó dành cho dòng hướng dẫn ghim)
+  const pinActive = usePinPickStore((s) => s.active);
 
   // ?place=<id> ↔ quán đang mở; Back đóng trang chi tiết trước (T-71)
   usePlaceUrlSync();
@@ -157,11 +161,13 @@ export function MapView({
         clearTimeout(styleTimeout);
         try {
           // Ẩn POI nền nhóm mình thay thế + 3 lớp symbol quán (T-101); bấm trúng ghim quán của phòng thì nhường
-          installPoiLayer(m, (id) => useMapStore.getState().selectPoi(id), {
+          // Đang ghim vị trí quán tự thêm (T4.2): bấm quán không mở trang chi tiết
+          const pinning = () => usePinPickStore.getState().active;
+          installPoiLayer(m, (id) => !pinning() && useMapStore.getState().selectPoi(id), {
             yieldTo: [ROOM_PLACES_LAYER],
             city: initialCity.current,
           });
-          installRoomPlacesLayer(m, (id) => useMapStore.getState().selectPlace(id));
+          installRoomPlacesLayer(m, (id) => !pinning() && useMapStore.getState().selectPlace(id));
           installRouteLayer(m);
         } catch (err) {
           console.error('[MapView] loi dung lop du lieu', err);
@@ -447,7 +453,7 @@ export function MapView({
       )}
 
       {/* O tim kiem noi phia tren */}
-      {showSearch && (
+      {showSearch && !pinActive && (
         <div className="absolute left-3 right-3 top-3 z-10 max-w-md">
           <MapSearchBox
             getCenter={() => searchCenter(room, useRoomStore.getState().currentMember, getCenter())}
@@ -574,6 +580,8 @@ export function MapView({
             isVotingDisabled={isVotingDisabled}
           />
         ))}
+
+      <PinPickOverlay map={map} mapError={mapError != null} />
 
       <span className="sr-only">
         {t('map.attribution')}

@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from app.api.v1.algorithms import router as algorithms_router
 from app.api.v1.conflicts import router as conflicts_router
 from app.api.v1.decisions import router as decisions_router
+from app.api.v1.locate import router as locate_router
 from app.api.v1.members import room_members_router
 from app.api.v1.members import router as members_router
 from app.api.v1.places import router as places_router
@@ -29,6 +30,7 @@ api_router.include_router(decisions_router)
 api_router.include_router(reviews_router)
 api_router.include_router(algorithms_router)
 api_router.include_router(routes_router)
+api_router.include_router(locate_router)
 
 
 def register_exception_handlers(app: FastAPI) -> None:
