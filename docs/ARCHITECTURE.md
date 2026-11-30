@@ -34,20 +34,26 @@ Tài liệu này xác lập toàn bộ kiến trúc kỹ thuật của hệ th�
 ├── Makefile
 ├── README.md
 ├── docs/
+│   ├── ALGORITHMS.md
 │   ├── ARCHITECTURE.md
 │   ├── CONTRACTS.md
-│   ├── TASKS.md
-│   └── PROGRESS.md
+│   ├── DEPLOY.md
+│   ├── MAP-POI.md
+│   └── VALHALLA.md
+├── database/
+│   ├── backend/
+│   │   ├── alembic/
+│   │   │   ├── env.py
+│   │   │   ├── script.py.mako
+│   │   │   └── versions/
+│   │   └── data/
+│   └── frontend/
+│       └── data/
 ├── backend/
 │   ├── Dockerfile
 │   ├── pyproject.toml
 │   ├── poetry.lock
 │   ├── alembic.ini
-│   ├── alembic/
-│   │   ├── env.py
-│   │   ├── script.py.mako
-│   │   └── versions/
-│   │       └── 001_initial_schema.py
 │   ├── app/
 │   │   ├── __init__.py
 │   │   ├── main.py

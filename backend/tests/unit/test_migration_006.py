@@ -2,6 +2,7 @@
 poi_snapshots. Bản Postgres (extension + chỉ mục trigram) kiểm ở tests/integration/test_pois_db.py."""
 
 import importlib.util
+from pathlib import Path
 
 import pytest
 from alembic.migration import MigrationContext
@@ -9,8 +10,10 @@ from alembic.operations import Operations
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 
+_VERSIONS_DIR = Path(__file__).resolve().parents[3] / "database" / "backend" / "alembic" / "versions"
 
-def _load(file_path: str, mod_name: str):
+
+def _load(file_path: str | Path, mod_name: str):
     spec = importlib.util.spec_from_file_location(mod_name, file_path)
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
@@ -20,7 +23,7 @@ def _load(file_path: str, mod_name: str):
 
 def test_migration_006_up_down_up() -> None:
     chain = [
-        _load(f"alembic/versions/{name}.py", f"rev_{name}_t102")
+        _load(_VERSIONS_DIR / f"{name}.py", f"rev_{name}_t102")
         for name in (
             "001_initial_schema",
             "002_map_decide_autoplan",
@@ -29,7 +32,7 @@ def test_migration_006_up_down_up() -> None:
             "005_travel_legs",
         )
     ]
-    m6 = _load("alembic/versions/006_pois_search.py", "rev_006_t102")
+    m6 = _load(_VERSIONS_DIR / "006_pois_search.py", "rev_006_t102")
     assert (m6.revision, m6.down_revision) == ("006", "005")
 
     engine = create_engine("sqlite:///:memory:")

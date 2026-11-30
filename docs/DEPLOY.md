@@ -48,13 +48,13 @@ flowchart TD
 | `PLACES_PROVIDER` | Không | `osm` | `osm` (mặc định, không cần key) hoặc `google` (bật khớp `place_id`). Thiếu key hoặc vượt quota thì tự lùi về `osm`. |
 | `GOOGLE_MAPS_SERVER_KEY` | Chỉ khi `google` | _(trống)_ | Key phía server, chỉ bật *Places API (New)*. Để trống thì `/pois/google-match` trả `reason=NO_KEY`. |
 | `GOOGLE_MATCH_DAILY_LIMIT` | Không | `1000` | Trần số lần gọi Text Search mỗi ngày (giờ VN, đếm trong bộ nhớ tiến trình, reset khi restart). |
-| `POI_DATA_DIR` | Không | `app/data` | Thư mục chứa snapshot `pois_hcm.json.gz` / `pois_hn.json.gz`. Thiếu snapshot thì `/pois` trả rỗng, không lỗi. |
+| `POI_DATA_DIR` | Không | `database/backend/data` | Thư mục chứa snapshot `places_*.json.gz` / `pois_*.json.gz`. Thiếu snapshot thì `/pois` trả rỗng, không lỗi. |
 
 ### 2.2. Frontend (Vercel Project)
 
 | Tên biến | Bắt buộc | Giá trị mẫu | Mô tả |
 | :--- | :---: | :--- | :--- |
-| `VITE_API_URL` | Có | `https://didau-backend.onrender.com` | URL gốc của backend trên Render (không có dấu `/` ở cuối). Dùng cho REST API và WebSocket (`wss://`). |
+| `VITE_API_URL` | Có | `https://tripper-backend.onrender.com` | URL gốc của backend trên Render (không có dấu `/` ở cuối). Dùng cho REST API và WebSocket (`wss://`). |
 | `VITE_ENABLE_MOCK` | Có | `false` | Tắt toàn bộ mock MSW để kết nối backend thực tế. |
 | `VITE_GOOGLE_MAPS_BROWSER_KEY` | Chỉ khi `google` | _(trống)_ | Key trình duyệt (giới hạn referrer). Để trống thì frontend **không gửi request nào** tới `googleapis.com`. |
 | `VITE_MAP_STYLE_URL` | Không | OpenFreeMap Liberty | Style MapLibre; đổi nhà cung cấp tile chỉ cần đổi biến này rồi redeploy. |
@@ -67,7 +67,7 @@ flowchart TD
 ## 3. CÁCH XEM LOG TRÊN RENDER
 
 1. Truy cập [Render Dashboard](https://dashboard.render.com).
-2. Nhấp chọn Web Service **`didau-backend`**.
+2. Nhấp chọn Web Service **`tripper-backend`**.
 3. Chọn tab **Logs** ở menu bên trái:
    - Bạn có thể xem log khởi động: tiến trình chạy Alembic migration (`alembic upgrade head`), Uvicorn startup.
    - Khi có request hoặc kết nối WebSocket, Uvicorn sẽ ghi nhận HTTP method, path, status code và log của WebSocket Connection Manager.
@@ -85,13 +85,13 @@ flowchart TD
   git commit -m "feat/fix: mô tả thay đổi"
   git push origin main
   ```
-- **Vercel**: Tự động phát hiện thay đổi trong thư mục `frontend/`, chạy `npm run build` và deploy bản mới trong ~30-45 giây.
-- **Render**: Tự động build lại Docker image từ `backend/Dockerfile`, chạy `start.sh` và switch traffic không gián đoạn.
+- **Vercel**: Đặt **Root Directory** là thư mục gốc `.` (dùng `vercel.json` ở gốc để build `frontend/` kèm `database/frontend/data/`), deploy bản mới trong ~30-45 giây.
+- **Render**: Tự động build lại Docker image từ `backend/Dockerfile` với context `.` (đã cấu hình trong `render.yaml` để đóng gói kèm `database/backend/`), chạy `start.sh` và switch traffic không gián đoạn.
 
 ### 4.1a. Bước nạp bảng tìm quán `pois` (T-102, CR-17 B)
 - `start.sh` chạy `python -m app.repositories.poi_repo` ngay sau `alembic upgrade head` (migration `006` tạo bảng `pois`,
   `poi_snapshots` và extension `pg_trgm` — Neon có sẵn, không cần bật tay).
-- **Idempotent**: so sha256 của `backend/app/data/places_*.json.gz` với `poi_snapshots`; trùng thì in
+- **Idempotent**: so sha256 của `database/backend/data/places_*.json.gz` với `poi_snapshots`; trùng thì in
   `POI table already up to date` và bỏ qua (~1 s). Snapshot đổi → xoá + nạp lại ~74 nghìn dòng trong một transaction
   (máy dev ~4–5 s; Neon dự kiến lâu hơn vì độ trễ mạng) — bản đang chạy vẫn đọc dữ liệu cũ tới lúc commit.
 - Lỗi nạp **không chặn deploy**: log `POI load failed…`, `/pois/search` + `/pois/brands` tự lùi về tìm trong RAM (không
@@ -119,9 +119,9 @@ flowchart TD
    - Gói Free của Render cấp 0.1 vCPU và 512MB RAM, do đó container backend được cấu hình chạy `--workers 1` với kết nối connection pool `pool_size=5, max_overflow=5` để tối ưu hóa bộ nhớ và độ ổn định.
 4. **Backend treo sau khi auto-deploy (đã gặp 2026-11-08):**
    - Triệu chứng: sau khi push lên `main`, `/healthz` không trả lời gì (quá 2 phút, khác với cold start ~1 phút); tạo phòng trên web thất bại liên tục. TLS vẫn bắt tay được với Render nhưng không có phản hồi HTTP.
-   - Cách xử lý đầu tiên: Render Dashboard → `didau-backend` → **Manual Deploy → Clear build cache & deploy**. Lần 2026-11-08 chỉ cần bước này là chạy lại, không phải sửa code hay DB.
+   - Cách xử lý đầu tiên: Render Dashboard → `tripper-backend` → **Manual Deploy → Clear build cache & deploy**. Lần 2026-11-08 chỉ cần bước này là chạy lại, không phải sửa code hay DB.
    - Nếu vẫn treo: xem **Logs** — nếu dừng ở `=== Running Database Migrations ===` (`start.sh` chạy `alembic upgrade head` trước uvicorn) thì kiểm tra Neon (project bị tạm dừng, hết quota compute, `DATABASE_URL` sai).
-   - Kiểm tra nhanh: `curl -s -m 90 https://didau-backend.onrender.com/healthz` phải trả `{"status":"ok"}`.
+   - Kiểm tra nhanh: `curl -s -m 90 https://tripper-backend.onrender.com/healthz` phải trả `{"status":"ok"}`.
 
 ---
 
@@ -154,9 +154,9 @@ Mặc định ứng dụng chạy chế độ `osm` (miễn phí, không key). C
 
 ```bash
 # Chế độ osm (mặc định)
-python3 scripts/smoke_test.py https://didau-backend.onrender.com https://your-app.vercel.app osm
+python3 scripts/smoke_test.py https://tripper-backend.onrender.com https://your-app.vercel.app osm
 # Chế độ google (sau khi đặt key)
-python3 scripts/smoke_test.py https://didau-backend.onrender.com https://your-app.vercel.app google
+python3 scripts/smoke_test.py https://tripper-backend.onrender.com https://your-app.vercel.app google
 ```
 
 Ở chế độ `osm`, mở DevTools → Network, lọc `googleapis`: phải **không có** request nào. Smoke test tạo phòng thật trên backend, nên chạy trên DB demo.

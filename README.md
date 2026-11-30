@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="https://didau-omega.vercel.app">Dùng thử</a> ·
-  <a href="docs/phase7/ALGORITHMS.md">Thuật toán</a> ·
+  <a href="docs/ALGORITHMS.md">Thuật toán</a> ·
   <a href="docs/CONTRACTS.md">API</a> ·
   <a href="docs/DEPLOY.md">Triển khai</a>
 </p>
@@ -98,7 +98,7 @@ Nếu chỉ cộng tổng km, máy sẽ chọn Haidilao và người xa nhất p
 
 - **Bộ giải.** Quy hoạch động theo lớp cho lộ trình nhiều chặng. Trên 20 bộ dữ liệu mô phỏng, kết quả khớp vét cạn ở mọi
   case vét cạn chạy được. Case lớn nhất có 3,3 × 10¹² tổ hợp và được giải trong khoảng 4 ms. Số đo và cách tái lập nằm ở
-  [`ALGORITHMS.md` §9](docs/phase7/ALGORITHMS.md).
+  [`ALGORITHMS.md` §9](docs/ALGORITHMS.md).
 - **Người quyết là người.** Máy chỉ đề xuất, chủ phòng bấm chốt. Chồng giờ hay thiếu giờ trên lịch chỉ được cảnh báo,
   app không tự sửa.
 - **Riêng tư.** Không phản hồi API nào chứa toạ độ của thành viên khác. Mỗi người chỉ thấy đường đi của chính mình.
@@ -147,7 +147,7 @@ poetry run python ../scripts/seed_demo_genz.py http://localhost:8000 --frontend 
 ```
 
 Script in ra mã phòng và cách vào phòng bằng từng thành viên. Số phút trong ví dụ chỉ khớp khi có Valhalla
-([`VALHALLA.md`](docs/phase7/VALHALLA.md)); không có Valhalla thì app dùng ước lượng.
+([`VALHALLA.md`](docs/VALHALLA.md)); không có Valhalla thì app dùng ước lượng.
 
 <details>
 <summary><b>Biến môi trường</b></summary>
@@ -210,12 +210,15 @@ nằm ở `backend/app/domain/patterns/`. Chi tiết ở [`ARCHITECTURE.md`](doc
 <br>
 
 ```text
+database/
+  backend/alembic/     migration cơ sở dữ liệu
+  backend/data/        snapshot quán (`places_*.json.gz`, `pois_*.json.gz`) và tâm quận
+  frontend/data/       GeoJSON bản đồ tĩnh (`places_*.geojson`)
 backend/
   app/api/v1/          REST và WebSocket
   app/domain/          model, enum, thuật toán (patterns/decision: OMP, cảnh báo lịch)
   app/services/        nghiệp vụ, định tuyến, phát sự kiện realtime
   app/repositories/    truy cập dữ liệu (SQLAlchemy async)
-  alembic/             migration
   tests/
 frontend/
   src/assets/            logo Tripper trong suốt (PNG)
@@ -226,7 +229,7 @@ frontend/
   src/i18n/locales/      chuỗi giao diện tiếng Việt và tiếng Anh
   src/mocks/             MSW cho phát triển và kiểm thử (`TRIP08`)
 scripts/               dựng dữ liệu quán, seed phòng demo, benchmark OMP, làm ấm cache đường
-docs/                  kiến trúc, hợp đồng API, đặc tả thuật toán, nhật ký từng giai đoạn
+docs/                  kiến trúc, hợp đồng API, đặc tả thuật toán, hướng dẫn triển khai
 ```
 
 </details>
@@ -235,9 +238,9 @@ docs/                  kiến trúc, hợp đồng API, đặc tả thuật toá
 
 | Tài liệu | Nội dung |
 | :--- | :--- |
-| [`docs/phase7/ALGORITHMS.md`](docs/phase7/ALGORITHMS.md) | Đặc tả OMP, bộ giải DP, nguồn km, số đo |
+| [`docs/ALGORITHMS.md`](docs/ALGORITHMS.md) | Đặc tả OMP, bộ giải DP, nguồn km, số đo |
 | [`docs/CONTRACTS.md`](docs/CONTRACTS.md) | Hợp đồng REST, schema, sự kiện WebSocket |
-| [`docs/CHANGE_REQUESTS.md`](docs/CHANGE_REQUESTS.md) | Các thay đổi hợp đồng đã duyệt |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Kiến trúc phân lớp và thiết kế hệ thống |
 | [`docs/DEPLOY.md`](docs/DEPLOY.md) | Triển khai Vercel + Render, chế độ Google |
 | [`PRODUCT.md`](PRODUCT.md) | Người dùng, nguyên tắc sản phẩm, giới hạn |
 

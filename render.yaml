@@ -1,8 +1,9 @@
 services:
   - type: web
-    name: didau-backend
+    name: tripper-backend
     runtime: docker
-    rootDir: backend
+    dockerfilePath: backend/Dockerfile
+    dockerContext: .
     plan: free
     region: singapore
     healthCheckPath: /healthz

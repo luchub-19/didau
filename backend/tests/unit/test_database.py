@@ -1,5 +1,6 @@
 import importlib.util
 from datetime import datetime
+from pathlib import Path
 from uuid import uuid4
 
 from alembic.migration import MigrationContext
@@ -67,7 +68,10 @@ def test_normalize_database_url_postgres_prefix() -> None:
     assert connect_args == {}
 
 
-def _load_migration_module(file_path: str, mod_name: str):
+_VERSIONS_DIR = Path(__file__).resolve().parents[3] / "database" / "backend" / "alembic" / "versions"
+
+
+def _load_migration_module(file_path: str | Path, mod_name: str):
     spec = importlib.util.spec_from_file_location(mod_name, file_path)
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
@@ -77,8 +81,8 @@ def _load_migration_module(file_path: str, mod_name: str):
 
 def test_alembic_migration_002_sqlite_lifecycle() -> None:
     """Kiểm thử vòng đời migration 002: Upgrade head -> Downgrade -1 -> Re-upgrade head trên SQLite."""
-    m1 = _load_migration_module("alembic/versions/001_initial_schema.py", "rev_001_test")
-    m2 = _load_migration_module("alembic/versions/002_map_decide_autoplan.py", "rev_002_test")
+    m1 = _load_migration_module(_VERSIONS_DIR / "001_initial_schema.py", "rev_001_test")
+    m2 = _load_migration_module(_VERSIONS_DIR / "002_map_decide_autoplan.py", "rev_002_test")
 
     engine = create_engine("sqlite:///:memory:")
     with engine.begin() as conn:

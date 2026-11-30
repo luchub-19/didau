@@ -4,7 +4,7 @@ Chạy tay (~1 lần/tháng), không chạy trong test hay CI:
 
     cd backend && poetry run python ../scripts/build_osm_pois.py [--only hcm|hn] [--out DIR]
 
-Ghi `pois_hcm.json.gz` và `pois_hn.json.gz` vào `backend/app/data/`.
+Ghi `pois_hcm.json.gz` và `pois_hn.json.gz` vào `database/backend/data/`.
 Dữ liệu © OpenStreetMap contributors (ODbL): phải ghi nguồn khi hiển thị.
 """
 
@@ -23,7 +23,7 @@ USER_AGENT = "DiDau/1.0 (student project)"
 ATTRIBUTION = "© OpenStreetMap contributors (ODbL)"
 AMENITIES = "restaurant|cafe|fast_food|food_court|bar|pub|ice_cream"
 REGIONS = {"hcm": "VN-SG", "hn": "VN-HN"}
-OUT_DIR = Path(__file__).resolve().parent.parent / "backend" / "app" / "data"
+OUT_DIR = Path(__file__).resolve().parent.parent / "database" / "backend" / "data"
 
 ADDR_KEYS = ("housenumber", "street", "subdistrict", "district", "city")
 EXTRA_KEYS = ("phone", "website")

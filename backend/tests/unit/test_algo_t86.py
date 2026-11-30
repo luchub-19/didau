@@ -34,7 +34,7 @@ from app.domain.patterns.tie_break import (
 )
 
 FX = json.loads(
-    (Path(__file__).resolve().parents[3] / "docs" / "phase6" / "algo-fixtures.json").read_text(
+    (Path(__file__).resolve().parents[1] / "fixtures" / "algo-fixtures.json").read_text(
         encoding="utf-8"
     )
 )

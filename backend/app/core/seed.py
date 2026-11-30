@@ -196,7 +196,7 @@ async def seed_data() -> None:
             open_minute=480,  # 08:00
             close_minute=1380,  # 23:00
         )
-        # Hai quán lấy từ snapshot OSM (external_id có thật trong app/data/pois_hcm.json.gz)
+        # Hai quán lấy từ snapshot OSM (external_id có thật trong database/backend/data/pois_hcm.json.gz)
         place6 = Place(
             id=PLACE_6_ID,
             room_id=ROOM_ID,

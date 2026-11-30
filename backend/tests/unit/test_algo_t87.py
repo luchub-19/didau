@@ -44,7 +44,7 @@ from app.domain.patterns.itinerary.travel import (
 from app.services.algorithm_service import AlgorithmService
 
 FX = json.loads(
-    (Path(__file__).resolve().parents[3] / "docs" / "phase6" / "algo-fixtures.json").read_text(
+    (Path(__file__).resolve().parents[1] / "fixtures" / "algo-fixtures.json").read_text(
         encoding="utf-8"
     )
 )

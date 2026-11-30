@@ -47,7 +47,7 @@ import type { FeasibilityLeg, Place, PlacePriority, ScheduleItem } from '../type
 const renderToStaticMarkup = (node: React.ReactElement) => renderRaw(node).split('&#x27;').join("'");
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const fixtures = JSON.parse(readFileSync(resolve(__dirname, '../../../docs/phase6/algo-fixtures.json'), 'utf8'));
+const fixtures = JSON.parse(readFileSync(resolve(__dirname, '../../../backend/tests/fixtures/algo-fixtures.json'), 'utf8'));
 const pt = (ref: string | LatLng): LatLng => (typeof ref === 'string' ? fixtures.points[ref] : ref);
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));

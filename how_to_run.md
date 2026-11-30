@@ -1,277 +1,186 @@
-# Hướng dẫn cài đặt & chạy Tripper trên Localhost
+# Hướng dẫn cài đặt & chạy Tripper Full-stack trên Localhost
 
-Tài liệu này dành cho cả thành viên dùng **Windows (PowerShell)** và **Linux (Ubuntu/Debian — Bash)**.
+Tài liệu này hướng dẫn build và chạy đầy đủ **Database PostgreSQL (`:5432`) + Backend FastAPI (`:8000`) + Frontend Vite (`:5173`)** trên cùng một máy cho cả **Windows (PowerShell)** và **Linux (Bash / Zsh)**.
 
-> **Quy ước quan trọng để tránh lỗi khác hệ điều hành:**
-> - Trên **Windows**, hãy mở **PowerShell** (không dùng CMD cũ) và **copy đúng khối lệnh ghi nhãn `Windows (PowerShell)`**. PowerShell **không** hiểu cú pháp `BIEN=gia_tri lenh` hay chạy trực tiếp file `.sh` của Linux.
-> - Trên **Linux**, dùng **Terminal (Bash/Zsh)** và **copy đúng khối lệnh ghi nhãn `Linux (Bash)`**.
-> - Nếu chạy từ thư mục gốc project, hãy `cd` vào đúng thư mục `Hangout-planner` trước.
-
----
-
-## Phần 1. Công cụ & thư viện cần chuẩn bị
-
-### 1.1. Bảng chọn nhanh: Bạn cần cài những gì?
-
-Không bắt buộc cài hết tất cả — tuỳ cách chạy bạn chọn:
-
-| Cách chạy | Node.js + npm | Docker + Compose | Python (3.11–3.14) + Poetry |
-| :--- | :---: | :---: | :---: |
-| **Cách 1:** Chạy nhanh chế độ Mock (MSW) | Bắt buộc | Không cần | Không cần |
-| **Cách 2:** Frontend local + Backend Render sẵn có | Bắt buộc | Không cần | Không cần |
-| **Cách 3A:** Full-stack thật bằng Docker Compose *(khuyên dùng)* | Không cần | Bắt buộc | Không cần |
-| **Cách 3B:** Full-stack chạy tay (sửa code Backend / chạy test) | Bắt buộc | Khuyên dùng *(để bật DB Postgres)* | Bắt buộc |
+> **Quy ước quan trọng:**
+> - Trên **Windows**, mở **PowerShell** (không dùng CMD cũ) và copy đúng khối lệnh ghi nhãn **`Windows (PowerShell)`**.
+> - Trên **Linux**, dùng **Terminal (Bash/Zsh)** và copy đúng khối lệnh ghi nhãn **`Linux (Bash / Zsh)`**. *(Không dán các dòng có `#` vào Zsh vì Zsh mặc định không coi `#` là comment.)*
+> - Toàn bộ lệnh mặc định chạy từ thư mục gốc project `Hangout-planner` (trừ khi ghi rõ `cd backend` hoặc `cd frontend`).
 
 ---
 
-### 1.2. Cài công cụ hệ thống (chỉ cài những mục bạn cần)
+## Phần 1. Công cụ & thư viện cần chuẩn bị (chỉ làm 1 lần)
 
-#### 1) Git & Node.js (v18+ / khuyên dùng v20 hoặc v22 LTS, đi kèm `npm`)
+### 1.1. Cài công cụ hệ thống
 
-- **Windows:**
-  - Tải và cài trực tiếp từ [nodejs.org](https://nodejs.org/) (chọn bản **LTS**), hoặc cài qua `winget` trong PowerShell:
-    ```powershell
-    winget install OpenJS.NodeJS.LTS
-    ```
-  - Đóng và mở lại PowerShell rồi kiểm tra:
-    ```powershell
-    node -v
-    npm -v
-    ```
-- **Linux (Ubuntu/Debian):**
+1. **Node.js v20 hoặc v22 LTS** *(đi kèm `npm`)*
+   - **Windows (PowerShell):**
+     ```powershell
+     winget install OpenJS.NodeJS.LTS
+     ```
+     Đóng mở lại PowerShell rồi kiểm tra `node -v` và `npm -v`.
+   - **Linux (Ubuntu/Debian):**
+     ```bash
+     sudo apt-get update
+     sudo apt-get install -y nodejs npm
+     node -v && npm -v
+     ```
+
+2. **Python (`>=3.11, <3.15`) & Poetry**
+   - **Windows (PowerShell):**
+     ```powershell
+     winget install Python.Python.3.12
+     ```
+     Đóng mở lại PowerShell, sau đó cài Poetry:
+     ```powershell
+     pip install poetry
+     poetry --version
+     ```
+   - **Linux (Ubuntu/Debian):**
+     ```bash
+     python3 --version
+     sudo apt-get install -y pipx && pipx install poetry && pipx ensurepath
+     ```
+     Mở lại terminal rồi kiểm tra `poetry --version`.
+
+3. **PostgreSQL 15+ (chọn 1 trong 2 cách)**
+   - **Khuyên dùng — Docker + Docker Compose** *(chỉ dùng để bật nhanh DB Postgres, khỏi phải cài tay)*:
+     - **Windows:** Cài **Docker Desktop for Windows** (giữ mặc định WSL 2). Nhớ mở Docker Desktop chờ báo **Engine running** trước khi chạy lệnh.
+     - **Linux (Ubuntu/Debian):**
+       ```bash
+       sudo apt-get update
+       sudo apt-get install -y docker.io docker-compose-v2
+       sudo systemctl enable --now docker
+       sudo usermod -aG docker "$USER"
+       ```
+       Đăng xuất đăng nhập lại (hoặc chạy `newgrp docker`).
+   - **Hoặc cài PostgreSQL trực tiếp trên máy (không cần Docker):**
+     - **Windows:** Cài PostgreSQL 15/16 từ [postgresql.org](https://www.postgresql.org/download/windows/) với password user `postgres` là `postgres`, sau đó tạo database tên `tripper`.
+     - **Linux (Ubuntu/Debian):**
+       ```bash
+       sudo apt-get update && sudo apt-get install -y postgresql postgresql-contrib
+       sudo systemctl enable --now postgresql
+       sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD 'postgres';"
+       sudo -u postgres psql -c "CREATE DATABASE tripper;"
+       ```
+
+### 1.2. Cài thư viện cho Backend & Frontend
+
+Chạy 1 lần sau khi `git clone` hoặc `git pull` có thay đổi dependency (giống nhau trên Windows & Linux):
+
+- **Backend:**
   ```bash
-  sudo apt-get update
-  sudo apt-get install -y nodejs npm
-  node -v && npm -v
+  cd backend
+  poetry install
   ```
-  *(Nếu bản `nodejs` mặc định của hệ thống cũ hơn v18, cài bản LTS qua [NodeSource](https://github.com/nodesource/distributions) hoặc `nvm`.)*
-
-#### 2) Docker & Docker Compose *(cho Cách 3A và 3B)*
-
-- **Windows:**
-  - Tải và cài **Docker Desktop for Windows** từ [docker.com](https://www.docker.com/products/docker-desktop/) (trong lúc cài giữ mặc định bật **WSL 2**).
-  - **Lưu ý bắt buộc:** Trước mỗi lần chạy lệnh `docker ...`, bạn phải **mở ứng dụng Docker Desktop** và chờ biểu tượng cá voi báo **Engine running**.
-  - Kiểm tra trong PowerShell:
-    ```powershell
-    docker --version
-    docker compose version
-    ```
-- **Linux (Ubuntu/Debian):**
-  ```bash
-  sudo apt-get update
-  sudo apt-get install -y docker.io docker-compose-v2
-  sudo systemctl enable --now docker
-  sudo usermod -aG docker "$USER"
-  ```
-  - Đăng xuất rồi đăng nhập lại (hoặc gõ `newgrp docker` trong terminal hiện tại) để chạy `docker` không cần `sudo`.
-  - Kiểm tra:
-    ```bash
-    docker --version && docker compose version
-    ```
-  - *(Lưu ý: nếu đã dùng Docker thì **không** nên chạy thêm dịch vụ PostgreSQL cài riêng trên máy để tránh đụng cổng `5432`.)*
-
-#### 3) Python (`>=3.11, <3.15`) & Poetry *(chỉ cần cho Cách 3B — chạy tay Backend)*
-
-> Dự án yêu cầu **Python từ 3.11 đến 3.14** (xem `backend/pyproject.toml`). Không dùng Python 3.10 trở xuống hoặc 3.15+.
-
-- **Windows (PowerShell):**
-  ```powershell
-  # Cài Python 3.12 (nếu chưa có)
-  winget install Python.Python.3.12
-  # Đóng mở lại PowerShell, sau đó cài Poetry
-  pip install poetry
-  poetry --version
-  ```
-- **Linux (Ubuntu/Debian):**
-  ```bash
-  python3 --version   # kiểm tra đang là 3.11 – 3.14
-  # Cài Poetry (qua pipx hoặc uv)
-  sudo apt-get install -y pipx && pipx install poetry && pipx ensurepath
-  # (Hoặc nếu đã có uv: uv tool install poetry && uv tool update-shell)
-  ```
-  Mở lại terminal rồi kiểm tra `poetry --version`.
-
----
-
-### 1.3. Thư viện bên trong project (tự động cài từ file cấu hình)
-
-Bạn **không cần cài lẻ từng thư viện** — chỉ cần chạy 1 lệnh cài đặt tự động sau khi `git clone` về máy:
-
-- **Frontend** (khai báo trong `frontend/package.json` — gồm React 18, TypeScript, Vite, Tailwind CSS, Zustand, MapLibre GL JS, Motion, GSAP, i18next, html-to-image, DiceBear, MSW, Vitest...):
-  - **Windows (PowerShell) & Linux (Bash) giống nhau:**
-    ```bash
-    cd frontend
-    npm install
-    ```
-- **Backend** (khai báo trong `backend/pyproject.toml` — gồm FastAPI, Uvicorn, Pydantic v2, SQLAlchemy 2 async, asyncpg, Alembic, pytest, httpx, Ruff... — *chỉ cần chạy nếu dùng Cách 3B*):
-  - **Windows (PowerShell) & Linux (Bash) giống nhau:**
-    ```bash
-    cd backend
-    poetry install
-    ```
-
----
-
-## Phần 2. Các cách chạy project trên Localhost
-
-### Cách 1: Chạy nhanh chế độ Mock (MSW) — Chỉ cần Frontend
-
-> **Phù hợp khi:** muốn mở web lên test giao diện, luồng **Kho quán → Chuỗi Hoạt động → Bỏ phiếu & Sổ ghi chú chung → Gợi ý OMP + DP → Kéo-thả lịch giờ → Xuất kế hoạch** ngay lập tức mà **không cần cài Docker hay PostgreSQL**.
->
-> **Giới hạn:** dữ liệu hoạt động/ghi chú lưu trong trình duyệt (`localStorage`) và backend mock chạy trong RAM (tải lại phòng mẫu **`TRIP08`** hoặc bí danh `DIDAU8`), chưa đồng bộ WebSocket giữa nhiều máy thật.
-
-- **Windows (PowerShell):** *(dùng `npm.cmd` nếu PowerShell chặn file `npm.ps1`)*
-  ```powershell
-  cd frontend
-  $env:VITE_ENABLE_MOCK="true"
-  npm.cmd run dev
-  ```
-- **Linux (Bash):**
+- **Frontend:**
   ```bash
   cd frontend
-  VITE_ENABLE_MOCK=true npm run dev
+  npm install
   ```
-
-- **Truy cập:** `http://localhost:5173`
-- **Phòng mẫu có sẵn:** bấm **Nhập mã** → mã **`TRIP08`** (hoặc `DIDAU8`), tên **`HoangNam`** (vai Chủ phòng; tên khác là Thành viên). Hoặc bấm **Tạo phòng** để tạo phòng mới từ đầu với Kho quán trống.
-- **Mẹo test nhanh ca hoà phiếu OMP trong chế độ Mock:** mở DevTools (`F12`) → tab **Console** → chạy:
-  ```js
-  localStorage.setItem('didau.mock.tieDemo', '1'); location.reload();
-  ```
-- **Dừng server:** nhấn `Ctrl + C`.
+  *(Trên Windows PowerShell, nếu bị chặn `npm.ps1`, dùng `npm.cmd install`.)*
 
 ---
 
-### Cách 2: Frontend chạy local + nối Backend thật đang deploy trên Render
+## Phần 2. Chạy tay Full-stack (Database + Backend + Frontend)
 
-> **Phù hợp khi:** muốn test dữ liệu & API thật từ backend đã deploy sẵn mà **không cần cài Docker hay PostgreSQL** trên máy.
->
-> **Lưu ý:**
-> - Backend Render chạy gói miễn phí nên nếu đang ngủ, lần gọi đầu tiên sẽ mất **~1 phút** để tự thức dậy (web sẽ tự hiện màn hình chờ).
-> - Dùng `VITE_BACKEND_URL` giúp Vite proxy toàn bộ `/api` để tránh lỗi CORS. Riêng kết nối WebSocket có thể bị từ chối nếu cấu hình `ALLOWED_ORIGINS` trên Render chỉ cho phép domain Vercel — muốn test realtime nhiều tab đầy đủ, hãy dùng **Cách 3**.
+> **Lưu ý bắt buộc trước khi chạy (lần đầu hoặc sau khi `git pull`):**
+> - **Cài thư viện trước:** Đảm bảo bạn đã chạy **Mục 1.2** (`cd backend && poetry install` và `cd frontend && npm install`).
+> - **Khi nào cần `build` trước khi chạy:**
+>   - Chạy **chế độ Dev** (`npm run dev` hoặc `./scripts/dev.sh`): **không** cần `npm run build` trước (Vite tự biên dịch trực tiếp).
+>   - Chạy **chế độ Production Preview** (`npm run preview`): **bắt buộc** chạy `npm run build` trước (xem Bước 3 bên dưới).
+>   - Chạy bằng **Docker Compose**: **bắt buộc** dùng cờ `--build` (`docker compose up --build`) để build lại image mới.
+> - Nếu trước đó bạn có bật container backend/frontend bằng Docker, hãy dừng trước (`docker stop tripper_backend tripper_frontend`) để tránh đụng cổng `8000` và `5173`.
 
-- **Windows (PowerShell):**
-  ```powershell
-  cd frontend
-  $env:VITE_ENABLE_MOCK="false"
-  $env:VITE_BACKEND_URL="https://didau-backend.onrender.com"
-  npm run dev
-  ```
-- **Linux (Bash):**
-  ```bash
-  cd frontend
-  VITE_ENABLE_MOCK=false VITE_BACKEND_URL=https://didau-backend.onrender.com npm run dev
-  ```
+### Bước 1 — Bật Database PostgreSQL (`:5432`)
 
-- **Truy cập:** `http://localhost:5173`
-- **Dừng server:** nhấn `Ctrl + C`.
+Chạy ở thư mục gốc `Hangout-planner` *(bỏ qua bước này nếu bạn cài PostgreSQL trực tiếp trên máy)*:
 
----
-
-### Cách 3: Chạy Full-stack thật hoàn toàn trên Localhost (PostgreSQL + FastAPI + Vite)
-
-Chạy đầy đủ cả **Database PostgreSQL thật (`:5432`)**, **Backend FastAPI + WebSocket (`:8000`)** và **Frontend (`:5173`)**. Hỗ trợ mở nhiều tab / nhiều thiết bị cùng LAN để test realtime.
-
-#### Nhánh 3A — Chạy 1 lệnh bằng Docker Compose *(khuyên dùng nhất)*
-
-Tự động dựng PostgreSQL 15, chạy migration Alembic, nạp ~70.000 quán (HCM & HN) vào DB, tạo phòng mẫu `TRIP08`, bật Backend và Frontend.
-
-- **Windows (PowerShell)** *(nhớ mở app **Docker Desktop** chạy sẵn trước)*:
-  ```powershell
-  # Chạy từ thư mục gốc Hangout-planner
-  $env:SEED_DEMO="true"
-  docker compose up --build
-  ```
-- **Linux (Bash):**
-  ```bash
-  # Chạy từ thư mục gốc Hangout-planner
-  SEED_DEMO=true docker compose up --build
-  ```
-
-- **Truy cập:**
-  - Web Frontend: `http://localhost:5173`
-  - Tài liệu API (Swagger): `http://localhost:8000/docs`
-  - Phòng mẫu: **`TRIP08`** (chủ phòng: `HoangNam`)
-- **Dừng và dọn container:**
-  - Nhấn `Ctrl + C`, sau đó chạy (giống nhau trên cả Windows & Linux):
-    ```bash
-    docker compose down
-    ```
-  - Nếu muốn **xoá sạch dữ liệu PostgreSQL** để tạo lại từ đầu:
-    ```bash
-    docker compose down -v
-    ```
-
----
-
-#### Nhánh 3B — Chạy tay Backend + Frontend *(tiện khi sửa code Python / chạy test)*
-
-Dùng Docker chỉ để bật riêng PostgreSQL (`:5432`), còn Backend chạy bằng Poetry và Frontend chạy bằng `npm` để có auto-reload nhanh.
-
-**Bước 1 — Bật PostgreSQL (chạy ở thư mục gốc `Hangout-planner`, giống nhau trên Windows & Linux):**
 ```bash
 docker compose up -d db
 ```
-*(Nếu bạn tự cài PostgreSQL trực tiếp trên máy không qua Docker, hãy tạo database tên `tripper` với user/password là `postgres`/`postgres` ở cổng `5432` rồi bỏ qua bước 1.)*
 
-**Bước 2 — Terminal 1: Chạy Backend (`:8000`):**
+---
 
-- **Windows (PowerShell)** *(không chạy file `.sh`, chạy trực tiếp các lệnh Python)*:
-  ```powershell
+### Bước 2 — Chạy Backend FastAPI (`:8000`) — **Terminal 1**
+
+Di chuyển vào `backend/`, chạy migration (`database/backend/alembic/`), nạp bảng quán (`database/backend/data/` → ~70.000 quán HCM & HN) và bật Uvicorn:
+
+- **Windows (PowerShell) & Linux (Bash / Zsh) giống nhau:**
+  ```bash
   cd backend
   poetry run alembic upgrade head
   poetry run python -m app.repositories.poi_repo
-  poetry run python -m app.core.seed
   poetry run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
   ```
-  *(Từ lần chạy thứ 2 trở đi, khi DB đã nạp sẵn, bạn chỉ cần chạy dòng cuối `poetry run uvicorn ...`.)*
-
-- **Linux (Bash):**
+- *(Tuỳ chọn)* Nếu muốn nạp thêm phòng mẫu **`TRIP08`**, chạy thêm dòng này trước lệnh `uvicorn`:
   ```bash
-  cd backend
-  SEED_DEMO=true poetry run ./start.sh
+  poetry run python -m app.core.seed
   ```
-  *(Hoặc từ lần thứ 2 trở đi muốn có auto-reload khi sửa code: `poetry run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload`.)*
+- *(Từ lần chạy thứ 2 trở đi, khi DB đã migrate và nạp quán xong, bạn chỉ cần chạy dòng cuối `poetry run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload`.)*
 
-**Bước 3 — Terminal 2: Chạy Frontend (`:5173`):**
+Kiểm tra nhanh Backend: mở `http://localhost:8000/docs` hoặc gọi `http://localhost:8000/health` (trả `{"status":"ok"}`).
 
-- **Windows (PowerShell):**
+---
+
+### Bước 3 — Build / chạy Frontend (`:5173` hoặc `:4173`) — **Terminal 2**
+
+Mở một terminal mới tại thư mục gốc `Hangout-planner`:
+
+#### Chế độ Dev (có Hot Reload — khuyên dùng khi code/test, cổng `5173`)
+
+- **Windows (PowerShell):** *(dùng `npm.cmd` nếu PowerShell chặn `npm.ps1`)*
   ```powershell
   cd frontend
   $env:VITE_ENABLE_MOCK="false"
   $env:VITE_BACKEND_URL="http://localhost:8000"
-  npm run dev
+  npm.cmd run dev
   ```
-- **Linux (Bash):**
+- **Linux (Bash / Zsh):**
+  ```bash
+  cd frontend && VITE_ENABLE_MOCK=false VITE_BACKEND_URL=http://localhost:8000 npm run dev
+  ```
+
+Truy cập: **`http://localhost:5173`** *(Vite tự proxy `/api`, `/ws` sang `:8000` và phục vụ `/data/places_*.geojson` từ `database/frontend/data/`)*.
+
+#### Chế độ Build Production thật rồi chạy bản `dist/` (cổng `4173`)
+
+Khi chạy bản build preview ở cổng `4173`, ở **Terminal 1 (Backend)** cần cho phép thêm origin `:4173`:
+- **Windows (PowerShell):** `$env:ALLOWED_ORIGINS="http://localhost:5173,http://localhost:4173"` rồi chạy `uvicorn`.
+- **Linux (Bash / Zsh):** `ALLOWED_ORIGINS=http://localhost:5173,http://localhost:4173 poetry run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload`.
+
+Sau đó build và preview ở **Terminal 2**:
+- **Windows (PowerShell):**
+  ```powershell
+  cd frontend
+  $env:VITE_ENABLE_MOCK="false"
+  $env:VITE_API_URL="http://localhost:8000"
+  npm.cmd run build
+  npm.cmd run preview -- --host 0.0.0.0 --port 4173
+  ```
+- **Linux (Bash / Zsh):**
   ```bash
   cd frontend
-  VITE_ENABLE_MOCK=false npm run dev
+  VITE_ENABLE_MOCK=false VITE_API_URL=http://localhost:8000 npm run build
+  npm run preview -- --host 0.0.0.0 --port 4173
   ```
 
-**Bước 4 *(tuỳ chọn)* — Tạo phòng demo có sẵn ca hoà phiếu OMP để thuyết trình:**
-*(Chạy khi Backend ở `:8000` đang bật — giống nhau trên Windows & Linux)*
-```bash
-cd backend
-poetry run python ../scripts/seed_demo_genz.py http://localhost:8000 --frontend http://localhost:5173
-```
+Truy cập: **`http://localhost:4173`** *(lệnh `npm run build` tự copy `database/frontend/data/places_*.geojson` sang `frontend/dist/data/`)*.
 
-- **Truy cập:** `http://localhost:5173` (Swagger API: `http://localhost:8000/docs`).
-- **Dừng server:** nhấn `Ctrl + C` ở cả 2 terminal; tắt DB bằng `docker compose stop db`.
+- **Dừng server:** Nhấn `Ctrl + C` ở cả 2 terminal; tắt DB Docker bằng `docker compose stop db`.
 
 ---
 
 ## Phần 3. Chạy kiểm thử (Test & Lint)
 
-*(Giống nhau trên Windows PowerShell & Linux Bash)*
-
-- **Kiểm tra Frontend:** *(trên Windows PowerShell dùng `npm.cmd` nếu máy chặn `npm.ps1`)*
+- **Frontend** *(trên Windows PowerShell dùng `npm.cmd` nếu bị chặn `npm.ps1`)*:
   ```bash
   cd frontend
   npm run lint
   npm test
   npm run build
   ```
-- **Kiểm tra Backend** *(cần bật DB trước bằng `docker compose up -d db` cho các test tích hợp)*:
+- **Backend** *(cần bật PostgreSQL ở `:5432` cho các test tích hợp)*:
   ```bash
   cd backend
   poetry run ruff check .
@@ -284,8 +193,44 @@ poetry run python ../scripts/seed_demo_genz.py http://localhost:8000 --frontend 
 
 | Lỗi | Nguyên nhân | Cách khắc phục |
 | :--- | :--- | :--- |
-| PowerShell báo `The term 'VITE_ENABLE_MOCK=true' is not recognized` | Copy nhầm lệnh Linux vào Windows PowerShell | Dùng cú pháp PowerShell: `$env:VITE_ENABLE_MOCK="true"` ở dòng riêng trước `npm run dev`. |
-| Windows không chạy được `./start.sh` | PowerShell không chạy bash script trực tiếp | Làm theo hướng dẫn **Windows (PowerShell)** ở Nhánh 3B (gọi thẳng `poetry run alembic ...` và `poetry run uvicorn ...`). |
-| `Cannot connect to the Docker daemon` | **Windows:** chưa mở Docker Desktop.<br>**Linux:** dịch vụ chưa chạy hoặc user chưa vào nhóm `docker`. | **Windows:** mở Docker Desktop.<br>**Linux:** chạy `sudo systemctl start docker` và `newgrp docker` (hoặc đăng xuất/đăng nhập lại). |
-| `port is already allocated` ở cổng `5432` / `5173` / `8000` | Đang có tiến trình hoặc PostgreSQL khác chiếm cổng đó | Tắt server/PostgreSQL cũ hoặc dừng container cũ bằng `docker compose down`. |
-| Biến môi trường PowerShell bị "dính" sang lần chạy khác | Đặt `$env:...` trong cùng 1 cửa sổ PowerShell sẽ giữ tới khi đóng cửa sổ | Mở cửa sổ PowerShell mới hoặc xoá biến: `Remove-Item Env:VITE_ENABLE_MOCK`, `Remove-Item Env:VITE_BACKEND_URL`. |
+| `[Errno 98] Address already in use` / `port is already allocated` | Container Docker hoặc tiến trình cũ đang chiếm cổng `5432` / `8000` / `5173` | Chạy `docker stop tripper_backend tripper_frontend` (hoặc `docker compose down`) rồi chạy lại. |
+| `ENOENT ... Hangout-planner/package.json` | Chạy `npm run dev` ở thư mục gốc thay vì trong `frontend/` | Chạy `cd frontend` trước rồi mới chạy `npm run dev`. |
+| Zsh báo `zsh: number expected` hoặc `no such user: 70.000` | Copy dán cả dòng comment `# ...` vào Zsh | Chỉ copy đúng các dòng lệnh bên trong khung code (không dán kèm dòng `#`). |
+| PowerShell báo `The term 'VITE_ENABLE_MOCK=false' is not recognized` | Copy nhầm lệnh Linux vào Windows PowerShell | Dùng cú pháp `$env:VITE_ENABLE_MOCK="false"` ở dòng riêng như mục Windows. |
+| `Cannot connect to the Docker daemon` | **Windows:** chưa mở Docker Desktop.<br>**Linux:** dịch vụ chưa chạy hoặc user chưa vào nhóm `docker`. | **Windows:** mở Docker Desktop.<br>**Linux:** chạy `sudo systemctl start docker` và `newgrp docker`. |
+| Biến môi trường PowerShell bị "dính" sang lần chạy khác | `$env:...` tồn tại suốt phiên cửa sổ PowerShell đó | Mở cửa sổ PowerShell mới hoặc xoá biến: `Remove-Item Env:VITE_ENABLE_MOCK`, `Remove-Item Env:VITE_BACKEND_URL`. |
+
+---
+
+## Phần 5. Option chạy hết bằng 1 lệnh duy nhất
+
+Nếu bạn muốn gõ **đúng 1 lệnh ở thư mục gốc `Hangout-planner`** để tự động bật cả **PostgreSQL + Migrate + Nạp quán + Backend + Frontend**, chọn 1 trong 2 cách sau:
+
+### Cách A — 1 lệnh chạy trực tiếp trên máy (nhanh, có Hot Reload)
+
+*(Yêu cầu đã cài thư viện ở **Mục 1.2** — `poetry install` & `npm install` — ít nhất 1 lần trước đó.)*
+
+Tự động bật DB (`:5432`), migrate, nạp bảng quán, bật Backend (`:8000`) và Frontend (`:5173`); nhấn **`Ctrl + C`** sẽ tự động tắt gọn cả Backend và Frontend.
+
+- **Linux (Bash / Zsh):**
+  ```bash
+  ./scripts/dev.sh
+  ```
+  *(Muốn nạp kèm phòng mẫu `TRIP08`: `SEED_DEMO=true ./scripts/dev.sh`)*
+
+- **Windows (PowerShell):**
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1
+  ```
+  *(Muốn nạp kèm phòng mẫu `TRIP08`: `$env:SEED_DEMO="true"; powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1`)*
+
+### Cách B — 1 lệnh bằng Docker Compose (không cần cài Node hay Python)
+
+*(Luôn dùng `--build` ở lần đầu hoặc sau khi `git pull` / sửa code để build lại image mới nhất trước khi chạy.)*
+
+- **Linux (Bash / Zsh) & Windows (PowerShell):**
+  ```bash
+  docker compose up --build
+  ```
+  - Dừng và dọn container: `docker compose down`
+  - Dừng và **xoá sạch dữ liệu PostgreSQL** để tạo lại từ đầu: `docker compose down -v`

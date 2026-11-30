@@ -873,7 +873,7 @@ Khi có lỗi (status $\ge 400$):
 }
 ```
 - Chỉ tính thành viên đã chia sẻ vị trí (`members.origin_*`); **không** tính điểm hẹn của host. Dưới 2 người → `{ "available": false, "center": null, "area_label": null, "member_count": n, "nearby_pois": [] }`.
-- `center` = trung bình vector trên mặt cầu, **làm tròn 3 chữ số** (~100 m). `area_label` = tên khu vực gần nhất theo bảng đóng gói `backend/app/data/districts_{hcm,hn}.json` (OSM, ODbL); hai khu vực chênh ≤ 1,5 km thì gộp "A – B"; tâm quá xa mọi khu vực → `null`. `nearby_pois`: tối đa 10 quán OSM trong 2 km, gần → xa (`distance_km` luôn có).
+- `center` = trung bình vector trên mặt cầu, **làm tròn 3 chữ số** (~100 m). `area_label` = tên khu vực gần nhất theo bảng đóng gói `database/backend/data/districts_{hcm,hn}.json` (OSM, ODbL); hai khu vực chênh ≤ 1,5 km thì gộp "A – B"; tâm quá xa mọi khu vực → `null`. `nearby_pois`: tối đa 10 quán OSM trong 2 km, gần → xa (`distance_km` luôn có).
 - **Riêng tư**: phản hồi không bao giờ chứa toạ độ của từng thành viên.
 - **Error Codes**: `UNAUTHORIZED` (401, kể cả khi `room_id` không phải phòng của token), `ROOM_NOT_FOUND` (404).
 

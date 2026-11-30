@@ -28,7 +28,7 @@ sao chọn quán đó mà không phải đọc nhiều.
 **Phá hoà phiếu công bằng.** Khi các quán hoà điểm, app không bốc thăm hay lấy "ai đề xuất trước" mà dùng Ordered
 Median (OMP, λ = 1, k = 2) trên **km thật** (Valhalla, xe máy; lùi về ước lượng chim bay × 1,3), ưu tiên người ở xa
 nhất. Đề xuất luôn là một câu ngắn ("Chọn X sẽ tốt hơn · người xa nhất bớt 8′") kèm "Vì sao?", và **chỉ host bấm xác
-nhận**: không có gì tự động. Đặc tả: `docs/phase7/ALGORITHMS.md`.
+nhận**: không có gì tự động. Đặc tả: `docs/ALGORITHMS.md`.
 
 ## Operating Context
 
