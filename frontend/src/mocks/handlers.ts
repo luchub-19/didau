@@ -1776,5 +1776,42 @@ export const handlers = [
 
     return HttpResponse.json(scheduleList.filter((s) => s.room_id === roomId));
   }),
+
+  // 32. T2.1 Focus Discussion: GET lịch sử toàn phòng (1 request)
+  http.get('*/api/v1/rooms/:roomId/messages', ({ params }) => {
+    const roomId = String(params.roomId);
+    const notesByVenue: Record<
+      string,
+      { venueId: string; content: string; updatedBy: string | null; updatedAt: string | null }
+    > = {};
+    for (const p of placesList.filter((pl) => pl.room_id === roomId)) {
+      notesByVenue[p.id] = {
+        venueId: p.id,
+        content: '',
+        updatedBy: null,
+        updatedAt: null,
+      };
+    }
+    return HttpResponse.json({
+      roomId,
+      messages: [],
+      notesByVenue,
+    });
+  }),
+
+  // 33. T2.1 Focus Discussion: PATCH ghi chú chung của quán
+  http.patch('*/api/v1/rooms/:roomId/venues/:venueId/note', async ({ request, params }) => {
+    const roomId = String(params.roomId);
+    const venueId = String(params.venueId);
+    const body = (await request.json()) as { content?: string };
+    const content = typeof body.content === 'string' ? body.content.trim().slice(0, 400) : '';
+    return HttpResponse.json({
+      roomId,
+      venueId,
+      content,
+      updatedBy: membersList[0]?.id ?? null,
+      updatedAt: new Date().toISOString(),
+    });
+  }),
 ];
 

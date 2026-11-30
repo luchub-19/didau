@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRoom } from '../hooks/useRoom';
 import { describeApiError, errorMessageKey } from '../i18n/serverText';
@@ -8,6 +8,7 @@ import { useMapStore } from '../store/useMapStore';
 import { useDecisionStore } from '../store/useDecisionStore';
 import { useActivityStore } from '../store/useActivityStore';
 import { useScheduleStore } from '../store/useScheduleStore';
+import { useDiscussionStore } from '../store/useDiscussionStore';
 import type { Place, SelfMember } from '../types';
 
 import {
@@ -35,6 +36,7 @@ import {
 import { MapPanel, SchedulePanel } from './room';
 import { PlaceForm } from '../components/places';
 import { ActivitiesPanel } from '../components/activities';
+import { FocusDiscussionModal, FocusDiscussionPanel } from '../components/discussion';
 import { TieBreakSelectorModal } from '../components/voting';
 import { AddScheduleItemModal } from '../components/schedule';
 import { DecideModal, type DecideIntent } from '../components/decide';
@@ -86,11 +88,46 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
   const lockActivity = useActivityStore((s) => s.lockActivity);
   const unlockActivity = useActivityStore((s) => s.unlockActivity);
 
+  // Focus Discussion (T2.1)
+  const activeChatVenueId = useDiscussionStore((s) => s.activeChatVenueId);
+  const isFocusZoomed = useDiscussionStore((s) => s.isZoomed);
+  const focusPanelWidth = useDiscussionStore((s) => s.panelWidth);
+  const setFocusPanelWidth = useDiscussionStore((s) => s.setPanelWidth);
+  const initDiscussionHistory = useDiscussionStore((s) => s.initRoomHistory);
+  const syncReadCursorsFromStorage = useDiscussionStore((s) => s.syncReadCursorsFromStorage);
+  const handleVenueRemoved = useDiscussionStore((s) => s.handleVenueRemoved);
+  const zoomTriggerRef = useRef<HTMLButtonElement>(null);
+
   useEffect(() => {
     if (room) {
       initActivityRoom(room.id, places);
     }
   }, [room, places, initActivityRoom]);
+
+  // Tai lich su tin nhan & ghi chu 1 lan duy nhat khi vao phong (Spec 2.11)
+  useEffect(() => {
+    if (room && currentMember) {
+      void initDiscussionHistory(room.id, currentMember.id);
+    }
+  }, [room, currentMember, initDiscussionHistory]);
+
+  // Dong bo read cursor giua nhieu tab cung user bang storage event (Spec 2.10)
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key && e.key.startsWith('tripper.focus.read.v1.')) {
+        syncReadCursorsFromStorage();
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [syncReadCursorsFromStorage]);
+
+  // Neu quan dang thao luan bi xoa khoi danh sach places -> dong panel an toan
+  useEffect(() => {
+    if (activeChatVenueId && places.length > 0 && !places.some((p) => p.id === activeChatVenueId)) {
+      handleVenueRemoved(activeChatVenueId);
+    }
+  }, [activeChatVenueId, places, handleVenueRemoved]);
 
   const isDecideModalOpen = useDecisionStore((s) => s.isDecideModalOpen);
   const setDecideModalOpen = useDecisionStore((s) => s.setDecideModalOpen);
@@ -392,7 +429,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
         onClose={() => {}}
         required
       />
-      {/* Bố cục ổn định 2 cột: Chuỗi Hoạt động (đã tích hợp thêm quán & tự phân chặng) | Bản đồ / Lịch giờ */}
+      {/* Bo cuc linh hoat 2 cot <-> 3 cot khi mo Focus Discussion (T2.1) */}
       <ActivityRoomLayout
         activitiesCount={activities.length}
         lockedCount={lockedCount}
@@ -403,6 +440,23 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
         onRightTabChange={setRightTab}
         mobileTab={mobileTab}
         onMobileTabChange={setMobileTab}
+        focusOpen={Boolean(activeChatVenueId)}
+        isFocusZoomed={isFocusZoomed}
+        focusPanelWidth={focusPanelWidth}
+        onFocusPanelWidthChange={setFocusPanelWidth}
+        focusPanel={
+          activeChatVenueId ? (
+            <FocusDiscussionPanel
+              roomId={roomId}
+              places={places}
+              members={members}
+              currentMemberId={currentMember?.id}
+              isConnected={ws.isConnected}
+              onSendMessage={ws.sendChatMessage}
+              zoomTriggerRef={zoomTriggerRef}
+            />
+          ) : null
+        }
         activities={
           <ActivitiesPanel
             roomId={roomId}
@@ -493,6 +547,16 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
         description={t('room.deletePlaceConfirm')}
         confirmLabel={t('room.deletePlaceAction')}
         loading={isDeletingPlace}
+      />
+
+      <FocusDiscussionModal
+        roomId={roomId}
+        places={places}
+        members={members}
+        currentMemberId={currentMember?.id}
+        isConnected={ws.isConnected}
+        onSendMessage={ws.sendChatMessage}
+        zoomTriggerRef={zoomTriggerRef}
       />
     </RoomShell>
   );

@@ -110,3 +110,13 @@ class TriggerHint(str, Enum):
     TOO_MANY = "TOO_MANY"
     STALLED = "STALLED"
     EMPTY = "EMPTY"
+
+
+class ChatTag(str, Enum):
+    """Quick-tag cho tin nhắn trong Focus Discussion theo từng quán (T2.1)."""
+
+    FOOD_DRINK = "food_drink"
+    PARKING = "parking"
+    PRICE_PROMO = "price_promo"
+    BOOKING_TIME = "booking_time"
+    WARNING = "warning"

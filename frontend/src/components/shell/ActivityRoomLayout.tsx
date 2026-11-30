@@ -1,15 +1,31 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CalendarBlank, ListChecks, MapTrifold } from '../ui';
+import { ResizeHandle } from '../discussion/ResizeHandle';
+import {
+  clampPanelWidth,
+  FOCUS_PANEL_DEFAULT_WIDTH,
+  FOCUS_PANEL_MAX_WIDTH,
+  FOCUS_PANEL_MIN_WIDTH,
+} from '../../store/useDiscussionStore';
 import { useWorkspaceLayout } from './workspace';
 
 export type MobileActivityTab = 'activities' | 'map' | 'calendar';
 export type DesktopRightTab = 'map' | 'calendar';
 
+const LEFT_COL_FOCUS_WIDTH = 340;
+const RIGHT_COL_MIN_WIDTH = 340;
+const HANDLES_TOTAL_WIDTH = 20;
+
 export interface ActivityRoomLayoutProps {
   activities: React.ReactNode;
   map: React.ReactNode;
   calendar: React.ReactNode;
+  focusPanel?: React.ReactNode;
+  focusOpen?: boolean;
+  isFocusZoomed?: boolean;
+  focusPanelWidth?: number;
+  onFocusPanelWidthChange?: (width: number, maxWidth: number) => void;
   activitiesCount: number;
   lockedCount: number;
   scheduleCount: number;
@@ -22,14 +38,20 @@ export interface ActivityRoomLayoutProps {
 }
 
 /**
- * Bố cục ổn định 2 cột (Desktop) / 3 tab (Mobile):
- * - Desktop (>=1024): [Chuỗi Hoạt động (tích hợp Thêm quán & tự phân chặng) | Bản đồ / Lịch giờ]
- * - Mobile (<1024): [Hoạt động · Bản đồ · Lịch giờ]
+ * Bo cuc linh hoat 2 cot mac dinh <-> 3 cot khi mo Focus Discussion (Desktop) / 3 tab + overlay (Mobile):
+ * - Desktop (>=1024, focus dong): [Chuoi Hoat dong | Ban do / Lich gio]
+ * - Desktop (>=1024, focus mo & du cho): [Chuoi Hoat dong | Focus Discussion (320..680px, keo 2 bien) | Ban do / Lich gio]
+ * - Viewport hep / Mobile: Focus Panel hien thi dang overlay/drawer, khong ep cot phai nho hon min-width.
  */
 export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
   activities,
   map,
   calendar,
+  focusPanel,
+  focusOpen = false,
+  isFocusZoomed = false,
+  focusPanelWidth = FOCUS_PANEL_DEFAULT_WIDTH,
+  onFocusPanelWidthChange,
   activitiesCount,
   lockedCount,
   scheduleCount,
@@ -47,6 +69,29 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
   const [internalRightTab, setInternalRightTab] = useState<DesktopRightTab>('map');
   const [internalMobileTab, setInternalMobileTab] = useState<MobileActivityTab>('activities');
 
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [containerWidth, setContainerWidth] = useState<number>(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1440,
+  );
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') {
+      const onResize = () => setContainerWidth(window.innerWidth);
+      window.addEventListener('resize', onResize);
+      return () => window.removeEventListener('resize', onResize);
+    }
+    setContainerWidth(el.clientWidth || window.innerWidth);
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (entry && entry.contentRect.width > 0) {
+        setContainerWidth(entry.contentRect.width);
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isDesktop]);
+
   const activeRightTab: DesktopRightTab = controlledRightTab ?? internalRightTab;
   const activeMobileTab: MobileActivityTab = controlledMobileTab ?? internalMobileTab;
 
@@ -60,25 +105,75 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
     onMobileTabChange?.(tab);
   };
 
+  const showInlineFocus = Boolean(focusOpen && !isFocusZoomed && focusPanel);
+  const availableForFocus =
+    containerWidth - LEFT_COL_FOCUS_WIDTH - RIGHT_COL_MIN_WIDTH - HANDLES_TOTAL_WIDTH;
+  const canRenderThreeColumns = isDesktop && showInlineFocus && availableForFocus >= FOCUS_PANEL_MIN_WIDTH;
+  const effectiveMaxWidth = Math.max(
+    FOCUS_PANEL_MIN_WIDTH,
+    Math.min(FOCUS_PANEL_MAX_WIDTH, availableForFocus),
+  );
+  const clampedFocusWidth = clampPanelWidth(focusPanelWidth, effectiveMaxWidth);
+
+  const handleResize = (nextWidth: number) => {
+    onFocusPanelWidthChange?.(nextWidth, effectiveMaxWidth);
+  };
+
   if (isDesktop) {
     return (
       <div
-        className="ws-root flex h-full min-h-0 w-full overflow-hidden"
+        ref={containerRef}
+        className={`ws-root relative flex h-full min-h-0 w-full overflow-hidden ${
+          canRenderThreeColumns ? 'room-layout--focus' : ''
+        }`}
         data-layout={layout}
+        data-focus-mode={canRenderThreeColumns ? '3col' : showInlineFocus ? 'overlay' : '2col'}
         data-testid="activity-room-desktop"
       >
-        {/* Left Column: Chuỗi Hoạt động (đã tích hợp thêm quán & tự phân chặng) */}
+        {/* Left Column: Chuoi Hoat dong */}
         <section
           aria-label={t('workspace.activities.title')}
-          className="relative h-full w-[400px] xl:w-[440px] shrink-0 border-r border-line bg-bg [contain:layout]"
+          className={`relative h-full shrink-0 border-r border-line bg-bg [contain:layout] ${
+            canRenderThreeColumns ? 'w-[340px]' : 'w-[400px] xl:w-[440px]'
+          }`}
         >
           <div className="h-full overflow-y-auto overscroll-contain p-4 pb-20">{activities}</div>
         </section>
 
-        {/* Right Column: Bản đồ + Lịch giờ luôn sẵn sàng chuyển đổi */}
+        {/* Middle Column: Focus Discussion Panel + 2 Resizable Handles (T2.1) */}
+        {canRenderThreeColumns && (
+          <>
+            <ResizeHandle
+              side="left"
+              currentWidth={clampedFocusWidth}
+              maxWidth={effectiveMaxWidth}
+              ariaLabel={t('workspace.discussion.resizeLeftAria')}
+              onResize={handleResize}
+              testId="focus-resize-left"
+            />
+            <section
+              aria-label={t('workspace.discussion.headerSuffix')}
+              style={{ width: `${clampedFocusWidth}px` }}
+              data-testid="focus-panel-column"
+              className="focus-panel relative flex h-full min-h-0 min-w-[320px] max-w-[680px] shrink-0 flex-col overflow-hidden border-r border-line bg-surface"
+            >
+              {focusPanel}
+            </section>
+            <ResizeHandle
+              side="right"
+              currentWidth={clampedFocusWidth}
+              maxWidth={effectiveMaxWidth}
+              ariaLabel={t('workspace.discussion.resizeRightAria')}
+              onResize={handleResize}
+              testId="focus-resize-right"
+            />
+          </>
+        )}
+
+        {/* Right Column: Ban do + Lich gio (khong thay doi chuc nang / state) */}
         <section
           aria-label={t('room.workspace.mapRegion')}
-          className="relative flex min-w-0 flex-1 flex-col bg-bg overflow-hidden"
+          className="relative flex min-w-[340px] flex-1 flex-col bg-bg overflow-hidden"
         >
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-surface px-4 py-2">
             <div className="inline-flex rounded-field border border-line bg-surface-2 p-0.5" role="tablist">
@@ -136,6 +231,16 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
             </div>
           )}
         </section>
+
+        {/* Responsive fallback khi viewport desktop khong du rong cho 3 cot */}
+        {showInlineFocus && !canRenderThreeColumns && (
+          <div
+            data-testid="focus-panel-overlay"
+            className="absolute inset-y-0 left-[400px] right-0 z-30 flex flex-col border-l border-line bg-surface shadow-2xl"
+          >
+            {focusPanel}
+          </div>
+        )}
       </div>
     );
   }
@@ -168,6 +273,16 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
         <div className={activeMobileTab === 'map' ? 'h-full w-full relative' : 'hidden'}>{map}</div>
         {activeMobileTab === 'calendar' && (
           <div className="h-full overflow-y-auto overscroll-contain p-4 pb-6">{calendar}</div>
+        )}
+
+        {/* Mobile Focus Discussion overlay drawer */}
+        {showInlineFocus && (
+          <div
+            data-testid="focus-panel-mobile-overlay"
+            className="absolute inset-0 z-30 flex flex-col bg-surface"
+          >
+            {focusPanel}
+          </div>
         )}
       </div>
 

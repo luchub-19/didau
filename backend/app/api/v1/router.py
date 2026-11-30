@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from app.api.v1.algorithms import router as algorithms_router
 from app.api.v1.conflicts import router as conflicts_router
 from app.api.v1.decisions import router as decisions_router
+from app.api.v1.discussions import router as discussions_router
 from app.api.v1.locate import router as locate_router
 from app.api.v1.members import room_members_router
 from app.api.v1.members import router as members_router
@@ -16,6 +17,7 @@ from app.api.v1.routes import router as routes_router
 from app.api.v1.schedule import router as schedule_router
 from app.api.v1.votes import router as votes_router
 from app.core.exceptions import AppException
+from app.schemas.discussion import DiscussionError
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(rooms_router)
@@ -31,6 +33,7 @@ api_router.include_router(reviews_router)
 api_router.include_router(algorithms_router)
 api_router.include_router(routes_router)
 api_router.include_router(locate_router)
+api_router.include_router(discussions_router)
 
 
 def register_exception_handlers(app: FastAPI) -> None:
@@ -41,6 +44,24 @@ def register_exception_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=exc.status_code,
             content=exc.to_dict(),
+        )
+
+    @app.exception_handler(DiscussionError)
+    async def discussion_exception_handler(
+        request: Request, exc: DiscussionError
+    ) -> JSONResponse:
+        details: dict[str, object] = {}
+        if exc.retry_after_ms is not None:
+            details["retryAfterMs"] = exc.retry_after_ms
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={
+                "error": {
+                    "code": exc.code,
+                    "message": exc.message,
+                    "details": details,
+                }
+            },
         )
 
     @app.exception_handler(RequestValidationError)

@@ -52,6 +52,9 @@ export {
   LockSimpleOpen,
   ListChecks,
   Tray,
+  ArrowsOutSimple,
+  ArrowsInSimple,
+  PushPin,
 
   // Thông báo và trạng thái
   CheckCircle,

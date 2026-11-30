@@ -1,4 +1,13 @@
-import type { ConflictAlert, Member, Place, PlacePriority, Room, ScheduleItem } from './models';
+import type {
+  ChatMessage,
+  ChatTag,
+  ConflictAlert,
+  Member,
+  Place,
+  PlacePriority,
+  Room,
+  ScheduleItem,
+} from './models';
 import type { DecisionMode, DecisionStatus, TieBreakStrategyName, VoteValue } from './enums';
 
 export interface WebSocketEnvelope<T = unknown> {
@@ -148,5 +157,36 @@ export interface DecisionResolvedPayload {
   session_id: string;
   result_place_id: string;
   status: DecisionStatus;
+}
+
+// Focus Discussion (T2.1) WebSocket Payloads
+export interface ChatSendPayload {
+  targetId: string;
+  clientMessageId?: string;
+  tag: ChatTag | null;
+  content: string;
+}
+
+export type ChatNewPayload = ChatMessage;
+
+export interface NoteUpdatePayload {
+  targetId: string;
+  content: string;
+}
+
+export interface NoteUpdatedPayload {
+  roomId: string;
+  targetId: string;
+  content: string;
+  updatedBy: string | null;
+  updatedAt: string | null;
+}
+
+export interface ChatErrorPayload {
+  event?: string;
+  code: string;
+  message: string;
+  retryAfterMs?: number;
+  clientMessageId?: string;
 }
 

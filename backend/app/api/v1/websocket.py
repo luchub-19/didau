@@ -302,6 +302,132 @@ async def _handle_websocket_room(
                     exclude_member_id=member.id,
                 )
 
+            # Focus Discussion (T2.1): chat:send -> validate -> rate limit -> persist + retention -> broadcast chat:new
+            elif msg_type == "CHAT:SEND":
+                if not isinstance(payload, dict):
+                    payload = {}
+                raw_client_id = payload.get("clientMessageId")
+                client_message_id = (
+                    str(raw_client_id)[:80] if isinstance(raw_client_id, str) and raw_client_id else None
+                )
+                try:
+                    from app.schemas.discussion import DiscussionError, parse_uuid_field
+                    from app.services.discussion_service import DiscussionService
+
+                    target_uuid = parse_uuid_field(payload.get("targetId"), "targetId")
+                    async with _session_factory() as session:
+                        service = DiscussionService(session)
+                        msg_resp = await service.send_message(
+                            room_id=room_id,
+                            member=member,
+                            target_id=target_uuid,
+                            raw_content=payload.get("content"),
+                            raw_tag=payload.get("tag"),
+                            client_message_id=client_message_id,
+                        )
+                        await session.commit()
+
+                    await ws_manager.broadcast_to_room(
+                        room_id,
+                        {
+                            "type": "chat:new",
+                            "payload": msg_resp.model_dump(mode="json"),
+                            "ts": int(now_utc().timestamp() * 1000),
+                        },
+                    )
+                except DiscussionError as exc:
+                    err_payload: dict[str, Any] = {
+                        "event": "chat:error",
+                        "code": exc.code,
+                        "message": exc.message,
+                    }
+                    if exc.retry_after_ms is not None:
+                        err_payload["retryAfterMs"] = exc.retry_after_ms
+                    if client_message_id is not None:
+                        err_payload["clientMessageId"] = client_message_id
+                    await _send(
+                        {
+                            "type": "chat:error",
+                            "payload": err_payload,
+                            "ts": int(now_utc().timestamp() * 1000),
+                        }
+                    )
+                except Exception:
+                    logger.exception("Lỗi xử lý chat:send cho phòng %s", room_id)
+                    err_payload = {
+                        "event": "chat:error",
+                        "code": "INTERNAL_ERROR",
+                        "message": "Không thể gửi tin nhắn lúc này. Vui lòng thử lại.",
+                    }
+                    if client_message_id is not None:
+                        err_payload["clientMessageId"] = client_message_id
+                    await _send(
+                        {
+                            "type": "chat:error",
+                            "payload": err_payload,
+                            "ts": int(now_utc().timestamp() * 1000),
+                        }
+                    )
+
+            # Focus Discussion (T2.1): note:update -> cùng service/validation/persistence với PATCH -> broadcast note:updated
+            elif msg_type == "NOTE:UPDATE":
+                if not isinstance(payload, dict):
+                    payload = {}
+                try:
+                    from app.schemas.discussion import DiscussionError, parse_uuid_field
+                    from app.services.discussion_service import DiscussionService
+
+                    target_uuid = parse_uuid_field(payload.get("targetId"), "targetId")
+                    async with _session_factory() as session:
+                        service = DiscussionService(session)
+                        note_resp = await service.update_venue_note(
+                            room_id=room_id,
+                            member=member,
+                            venue_id=target_uuid,
+                            raw_content=payload.get("content"),
+                        )
+                        await session.commit()
+
+                    await ws_manager.broadcast_to_room(
+                        room_id,
+                        {
+                            "type": "note:updated",
+                            "payload": {
+                                "roomId": str(room_id),
+                                "targetId": note_resp.venueId,
+                                "content": note_resp.content,
+                                "updatedBy": note_resp.updatedBy,
+                                "updatedAt": note_resp.updatedAt,
+                            },
+                            "ts": int(now_utc().timestamp() * 1000),
+                        },
+                    )
+                except DiscussionError as exc:
+                    await _send(
+                        {
+                            "type": "chat:error",
+                            "payload": {
+                                "event": "chat:error",
+                                "code": exc.code,
+                                "message": exc.message,
+                            },
+                            "ts": int(now_utc().timestamp() * 1000),
+                        }
+                    )
+                except Exception:
+                    logger.exception("Lỗi xử lý note:update cho phòng %s", room_id)
+                    await _send(
+                        {
+                            "type": "chat:error",
+                            "payload": {
+                                "event": "chat:error",
+                                "code": "INTERNAL_ERROR",
+                                "message": "Không thể cập nhật ghi chú lúc này.",
+                            },
+                            "ts": int(now_utc().timestamp() * 1000),
+                        }
+                    )
+
             # Giới hạn tin chat: tối đa 500 ký tự, rate limit 20 tin/10 giây/member
             elif msg_type in ("CHAT_MESSAGE", "CHAT", "SEND_CHAT", "SEND_MESSAGE"):
                 raw_msg = payload.get("message") or payload.get("content") or payload.get("text") or ""

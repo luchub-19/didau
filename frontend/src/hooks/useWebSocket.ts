@@ -10,14 +10,19 @@ import { useScheduleStore } from '../store/useScheduleStore';
 import { useDecisionStore } from '../store/useDecisionStore';
 import { usePresenceStore } from '../store/usePresenceStore';
 import { useAlgoStore } from '../store/useAlgoStore';
+import { useDiscussionStore } from '../store/useDiscussionStore';
 import { attachPresenceTransport, receivePresence, receiveVote, startPresence } from '../stage/presence/channel';
 import type {
+  ChatErrorPayload,
+  ChatNewPayload,
+  ChatSendPayload,
   ConflictsUpdatedPayload,
   DecisionProgressPayload,
   DecisionResolvedPayload,
   DecisionStartedPayload,
   GroupCenterUpdatedPayload,
   MemberUpdatedPayload,
+  NoteUpdatedPayload,
   SelfMember,
   MemberJoinedPayload,
   MemberLeftPayload,
@@ -159,6 +164,7 @@ export function useWebSocket(roomId?: string, session = 0) {
     const unsubPlaceDeleted = client.on<PlaceDeletedPayload>('PLACE_DELETED', (payload) => {
       if (payload.place_id) {
         removePlace(payload.place_id);
+        useDiscussionStore.getState().handleVenueRemoved(payload.place_id);
         useDecisionStore.getState().fetchHints(roomId);
       }
     });
@@ -236,6 +242,25 @@ export function useWebSocket(roomId?: string, session = 0) {
       }
     });
 
+    // Focus Discussion (T2.1): subscribe 1 lan tren room socket dung chung
+    const unsubChatNew = client.on<ChatNewPayload>('chat:new', (payload) => {
+      if (payload && payload.id && payload.targetId) {
+        useDiscussionStore.getState().receiveChatMessage(payload);
+      }
+    });
+
+    const unsubNoteUpdated = client.on<NoteUpdatedPayload>('note:updated', (payload) => {
+      if (payload && payload.targetId) {
+        useDiscussionStore.getState().receiveNoteUpdated(payload);
+      }
+    });
+
+    const unsubChatError = client.on<ChatErrorPayload>('chat:error', (payload) => {
+      if (payload && payload.code) {
+        useDiscussionStore.getState().handleChatError(payload);
+      }
+    });
+
     client.connect();
 
     return () => {
@@ -259,6 +284,9 @@ export function useWebSocket(roomId?: string, session = 0) {
       unsubDecisionStarted();
       unsubDecisionProgress();
       unsubDecisionResolved();
+      unsubChatNew();
+      unsubNoteUpdated();
+      unsubChatError();
       detachPresence?.();
       stopPresence();
       client.disconnect();
@@ -293,6 +321,31 @@ export function useWebSocket(roomId?: string, session = 0) {
     clientRef.current?.send('PING', {});
   }, []);
 
+  const sendChatMessage = useCallback(
+    (payload: ChatSendPayload): boolean => {
+      if (isMockMode) {
+        const me = useRoomStore.getState().currentMember;
+        const currentRoomId = roomId ?? '';
+        useDiscussionStore.getState().receiveChatMessage({
+          id: `mock-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          roomId: currentRoomId,
+          targetId: payload.targetId,
+          senderId: me?.id ?? 'mock-user',
+          senderName: me?.nickname ?? 'You',
+          tag: payload.tag ?? null,
+          content: payload.content.trim(),
+          createdAt: new Date().toISOString(),
+          clientMessageId: payload.clientMessageId,
+        });
+        return true;
+      }
+      if (!clientRef.current) return false;
+      clientRef.current.send('chat:send', payload);
+      return true;
+    },
+    [isMockMode, roomId],
+  );
+
   return {
     connectionStatus,
     isConnected: connectionStatus === 'OPEN',
@@ -300,5 +353,6 @@ export function useWebSocket(roomId?: string, session = 0) {
     sendTyping,
     subscribeRoom,
     ping,
+    sendChatMessage,
   };
 }

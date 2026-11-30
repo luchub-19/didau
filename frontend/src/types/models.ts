@@ -301,3 +301,31 @@ export interface AutoPlanPreviewResponse {
   plan_hash: string;
 }
 
+export type ChatTag = 'food_drink' | 'parking' | 'price_promo' | 'booking_time' | 'warning';
+
+export interface ChatMessage {
+  id: string;
+  roomId: string;
+  targetId: string;
+  senderId: string;
+  senderName: string;
+  tag: ChatTag | null;
+  content: string;
+  createdAt: string;
+  clientMessageId?: string | null;
+}
+
+export interface VenueNoteState {
+  roomId?: string | null;
+  venueId: string;
+  content: string;
+  updatedBy: string | null;
+  updatedAt: string | null;
+}
+
+export interface RoomMessagesResponse {
+  roomId: string;
+  messages: ChatMessage[];
+  notesByVenue: Record<string, VenueNoteState>;
+}
+

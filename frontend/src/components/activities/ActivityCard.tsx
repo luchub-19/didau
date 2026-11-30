@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Place } from '../../types';
 import { useActivityStore } from '../../store/useActivityStore';
+import { useDiscussionStore } from '../../store/useDiscussionStore';
 import { sortActivities, type ActivityItem } from '../../room/activities';
 import { formatPriceShort } from '../../room/placeView';
 import { CATEGORY_METADATA } from '../common/categoryMetadata';
@@ -59,6 +60,10 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
   const deleteActivity = useActivityStore((s) => s.deleteActivity);
   const moveActivity = useActivityStore((s) => s.moveActivity);
   const assignPlace = useActivityStore((s) => s.assignPlace);
+
+  const activeChatVenueId = useDiscussionStore((s) => s.activeChatVenueId);
+  const unreadCountsByVenue = useDiscussionStore((s) => s.unreadCountsByVenue);
+  const openVenueDiscussion = useDiscussionStore((s) => s.openVenue);
 
   const [isDragOver, setIsDragOver] = useState(false);
   const [editingTitle, setEditingTitle] = useState(false);
@@ -259,31 +264,64 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
       {/* Body: Locked View OR Voting Options */}
       {lockedPlace ? (
         <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2 rounded-field border border-success/30 bg-success-soft/50 p-2.5">
-            <button
-              type="button"
-              onClick={() => onViewOnMap(lockedPlace)}
-              className="min-w-0 flex-1 text-left"
-            >
-              <span className="block truncate text-label font-bold text-ink hover:underline">
-                {lockedPlace.name}
-              </span>
-              <span className="block truncate text-caption text-ink-2">
-                {lockedPlace.address || t((CATEGORY_METADATA[lockedPlace.category] ?? CATEGORY_METADATA.OTHER).labelKey)}
-              </span>
-            </button>
-
-            {isHost && (
+          <div
+            className={`rounded-field border p-2.5 space-y-2 transition-colors ${
+              activeChatVenueId === lockedPlace.id
+                ? 'border-[#FF6B4A] bg-[#FF6B4A]/10 shadow-[0_0_0_1px_rgba(255,107,74,0.25)]'
+                : 'border-success/30 bg-success-soft/50'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
-                onClick={() => onUnlockActivity(activity.id)}
-                data-testid="activity-unlock-btn"
-                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-caption font-semibold text-ink hover:bg-surface-2"
+                onClick={() => onViewOnMap(lockedPlace)}
+                className="min-w-0 flex-1 text-left"
               >
-                <LockSimpleOpen size={13} aria-hidden="true" />
-                <span>{t('workspace.activities.unlockActivity')}</span>
+                <span className="block truncate text-label font-bold text-ink hover:underline">
+                  {lockedPlace.name}
+                </span>
+                <span className="block truncate text-caption text-ink-2">
+                  {lockedPlace.address || t((CATEGORY_METADATA[lockedPlace.category] ?? CATEGORY_METADATA.OTHER).labelKey)}
+                </span>
               </button>
-            )}
+
+              {isHost && (
+                <button
+                  type="button"
+                  onClick={() => onUnlockActivity(activity.id)}
+                  data-testid="activity-unlock-btn"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-caption font-semibold text-ink hover:bg-surface-2"
+                >
+                  <LockSimpleOpen size={13} aria-hidden="true" />
+                  <span>{t('workspace.activities.unlockActivity')}</span>
+                </button>
+              )}
+            </div>
+
+            {(() => {
+              const isActive = activeChatVenueId === lockedPlace.id;
+              const unread = unreadCountsByVenue[lockedPlace.id] ?? 0;
+              return (
+                <button
+                  type="button"
+                  onClick={() => openVenueDiscussion(lockedPlace.id)}
+                  aria-label={t('workspace.discussion.ctaAria', { name: lockedPlace.name })}
+                  aria-pressed={isActive}
+                  data-testid={`venue-discuss-btn-${lockedPlace.id}`}
+                  data-active={isActive ? 'true' : 'false'}
+                  className={`flex w-full items-center justify-center gap-1.5 rounded-field px-2.5 py-1.5 text-caption font-semibold transition-colors ${
+                    isActive
+                      ? 'bg-[#FF6B4A] text-white shadow-sm'
+                      : 'border border-line bg-surface/80 text-ink-2 hover:border-[#FF6B4A]/60 hover:text-ink'
+                  }`}
+                >
+                  <ChatCircleText size={14} weight={isActive ? 'fill' : 'regular'} aria-hidden="true" />
+                  <span className="truncate">
+                    {t('workspace.discussion.ctaWithCount', { count: unread })}
+                  </span>
+                </button>
+              );
+            })()}
           </div>
 
           {backupPlaces.length > 0 && (
@@ -338,6 +376,9 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
             const nCount = noteCountByPlace.get(place.id) ?? 0;
             const priceText = place.estimated_cost > 0 ? formatPriceShort(place.estimated_cost) : null;
 
+            const isDiscussActive = activeChatVenueId === place.id;
+            const unreadCount = unreadCountsByVenue[place.id] ?? 0;
+
             return (
               <li
                 key={place.id}
@@ -348,7 +389,11 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                 }}
                 data-testid="activity-place-row"
                 data-place-id={place.id}
-                className="rounded-field border border-line bg-surface-2/60 p-2.5 transition-colors hover:border-ink-3/50"
+                className={`rounded-field border p-2.5 space-y-2 transition-colors ${
+                  isDiscussActive
+                    ? 'border-[#FF6B4A] bg-[#FF6B4A]/10 shadow-[0_0_0_1px_rgba(255,107,74,0.25)]'
+                    : 'border-line bg-surface-2/60 hover:border-ink-3/50'
+                }`}
               >
                 <div className="flex items-center gap-2.5">
                   <button
@@ -434,6 +479,30 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                     )}
                   </div>
                 </div>
+
+                {/* CTA Focus Discussion cho tung quan (T2.1) */}
+                <button
+                  type="button"
+                  onClick={() => openVenueDiscussion(place.id)}
+                  aria-label={t('workspace.discussion.ctaAria', { name: place.name })}
+                  aria-pressed={isDiscussActive}
+                  data-testid={`venue-discuss-btn-${place.id}`}
+                  data-active={isDiscussActive ? 'true' : 'false'}
+                  className={`flex w-full items-center justify-center gap-1.5 rounded-field px-2.5 py-1.5 text-caption font-semibold transition-colors ${
+                    isDiscussActive
+                      ? 'bg-[#FF6B4A] text-white shadow-sm'
+                      : 'border border-line bg-surface/80 text-ink-2 hover:border-[#FF6B4A]/60 hover:text-ink'
+                  }`}
+                >
+                  <ChatCircleText
+                    size={14}
+                    weight={isDiscussActive ? 'fill' : 'regular'}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">
+                    {t('workspace.discussion.ctaWithCount', { count: unreadCount })}
+                  </span>
+                </button>
 
                 {moveMenuPlaceId === place.id && otherActivities.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1.5 border-t border-line/60 pt-2">
