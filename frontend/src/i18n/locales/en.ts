@@ -1235,12 +1235,10 @@ export const en: Messages = {
       join: 'Enter code',
     },
     hero: {
-      titleA: 'Where to tonight?',
+      titleA: 'Where to go',
       titleB: 'Settle it in one room.',
-      lede: 'Bring the whole group into one room: add places, vote, lock it in and plan the night. When votes tie, the app suggests the place where <strong>nobody rides the farthest alone</strong>.',
       resume: 'You have a room in progress:',
       resumeLink: 'rejoin room {{code}}',
-      try: 'This sample room works: tap a heart, open "Why?", then try locking it in.',
       roomLabel: 'Sample room you can try',
       sample: 'Sample room',
       minutes: '{{min}}′',

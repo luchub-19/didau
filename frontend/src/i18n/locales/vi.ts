@@ -1234,12 +1234,10 @@ export const vi = {
       join: 'Nhập mã',
     },
     hero: {
-      titleA: 'Tối nay đi đâu?',
+      titleA: 'Đi đâu đây?',
       titleB: 'Chốt trong một phòng.',
-      lede: 'Rủ cả nhóm vào chung một phòng: thả quán, bỏ phiếu, chốt và xếp lịch cả tối. Hoà phiếu thì app đề xuất quán để <strong>không ai phải chạy xe xa nhất một mình</strong>.',
       resume: 'Bạn đang có phòng dở:',
       resumeLink: 'vào lại phòng {{code}}',
-      try: 'Phòng mẫu này bấm được: thả tim, mở "Vì sao?", rồi chốt thử.',
       roomLabel: 'Phòng mẫu bấm thử được',
       sample: 'Phòng mẫu',
       minutes: '{{min}}′',

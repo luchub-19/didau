@@ -9,7 +9,6 @@
   --hero-t-win: 600ms;
   --hero-t-glow: 500ms;
   --hero-t-tag: 400ms;
-  --hero-t-try-delay: 2300ms;
   --hero-t-pop: 360ms;
   --hero-t-bump: 380ms;
   --hero-t-stamp: 620ms;
@@ -53,17 +52,23 @@
   .hero-grid {
     grid-template-columns: minmax(0, 11fr) minmax(0, 13fr);
     gap: 48px;
+    align-items: center;
+  }
+  .hero-copy {
+    padding-bottom: 44px;
   }
 }
 
-.hero-try {
-  margin-top: 24px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 14px;
-  color: rgb(var(--night-moon-3));
-  animation: landing-rise var(--landing-t-rise) var(--landing-ease) var(--hero-t-try-delay) both;
+.hero-title-main {
+  font-size: clamp(42px, 4.9vw, 66px);
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+}
+
+.hero-title-sub {
+  font-size: clamp(31px, 3.65vw, 50px);
+  line-height: 1.18;
+  letter-spacing: -0.02em;
 }
 
 /* ---------- Phố đêm ---------- */
@@ -885,11 +890,6 @@
 /* ---------- Mức static / giảm chuyển động: chỉ opacity ---------- */
 .landing[data-tier='static'] .hero-app {
   animation-name: landing-fade;
-}
-
-.landing[data-tier='static'] .hero-try {
-  animation-name: landing-fade;
-  animation-delay: 0ms;
 }
 
 .landing[data-tier='static'] .hero-glow,

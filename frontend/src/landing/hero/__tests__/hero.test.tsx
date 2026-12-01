@@ -215,13 +215,15 @@ describe('T-125: night street', () => {
 });
 
 describe('T-125: hero markup', () => {
-  it('hero section: h1, CTA slot, try hint, sample room group, decorative street with 4 riders', () => {
+  it('hero section: h1 with emphasized main title and smaller subtitle, CTA slot, sample room group, decorative street with 4 riders', () => {
     const html = renderToStaticMarkup(
       <Hero tier="full" cta={() => <div data-cta="create" />} resumeCode={null} onResume={noop} />,
     );
     expect(html).toContain('<section id="hero" aria-labelledby="hero-title"');
     expect(html).toContain(esc(i18n.t('landing.hero.titleA')));
-    expect(html).toContain(esc(i18n.t('landing.hero.try')));
+    expect(html).toContain(esc(i18n.t('landing.hero.titleB')));
+    expect(html).toContain('hero-title-main');
+    expect(html).toContain('hero-title-sub');
     expect(html).toContain(`role="group" aria-label="${esc(i18n.t('landing.hero.roomLabel'))}"`);
     expect(html).toContain(`aria-label="${esc(i18n.t('landing.room.online', { n: 3 }))}"`);
     expect(html).toMatch(/<div class="hero-street" data-lit="false" aria-hidden="true">/);

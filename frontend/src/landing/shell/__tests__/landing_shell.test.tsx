@@ -95,9 +95,8 @@ describe('T-124: page skeleton, landmarks, i18n', () => {
     const html = renderToStaticMarkup(
       <LandingPage onCreate={noop} onJoin={noop} resumeCode="AB12CD" onResume={noop} />,
     );
-    expect(html).toContain('Where to tonight?');
+    expect(html).toContain('Where to go');
     expect(html).toContain('Settle it in one room.');
-    expect(html).toContain('<strong class="font-semibold text-night-moon">nobody rides the farthest alone</strong>');
     expect(html).toContain('rejoin room AB12CD');
     expect(html).toContain('Create a room');
     expect(html).toContain('data-lang="en"');
