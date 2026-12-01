@@ -2,7 +2,6 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request, status
-from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,8 +14,8 @@ from app.api.deps import (
 )
 from app.core.exceptions import RateLimitExceededError
 from app.core.rate_limiter import room_creation_limiter
+from app.core.user_sessions import resolve_session_and_user
 from app.domain.models.member import Member
-from app.domain.models.user import User
 from app.schemas.room import (
     CreateRoomRequest,
     CreateRoomResponse,
@@ -79,11 +78,9 @@ async def join_room(
     authenticated_username: str | None = None
     if x_user_token:
         try:
-            user = await session.scalar(
-                select(User).where(User.session_token == x_user_token.strip(), User.is_active.is_(True))
-            )
-            if user is not None:
-                authenticated_username = user.username
+            resolved = await resolve_session_and_user(session, x_user_token)
+            if resolved is not None and resolved[1].is_active:
+                authenticated_username = resolved[1].username
         except SQLAlchemyError:
             authenticated_username = None
 

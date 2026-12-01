@@ -8,8 +8,10 @@ interface AuthState {
   isLoading: boolean;
   initialized: boolean;
   hydrate: () => Promise<void>;
+  applySession: (token: string, user: AuthUser) => void;
   login: (payload: LoginPayload) => Promise<AuthUser>;
   register: (payload: RegisterPayload) => Promise<AuthUser>;
+  exchangeGoogleCode: (code: string) => Promise<AuthUser>;
   logout: () => Promise<void>;
 }
 
@@ -18,6 +20,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   token: authStorage.getUserToken(),
   isLoading: false,
   initialized: false,
+
+  applySession: (token, user) => {
+    authStorage.setUserSession(token, user);
+    set({ user, token, isLoading: false, initialized: true });
+  },
 
   hydrate: async () => {
     const token = authStorage.getUserToken();
@@ -57,6 +64,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ isLoading: true });
     try {
       const res = await authApi.register(payload);
+      authStorage.setUserSession(res.token, res.user);
+      set({ user: res.user, token: res.token, isLoading: false, initialized: true });
+      return res.user;
+    } catch (err) {
+      set({ isLoading: false });
+      throw err;
+    }
+  },
+
+  exchangeGoogleCode: async (code) => {
+    set({ isLoading: true });
+    try {
+      const res = await authApi.exchangeGoogleCode(code);
       authStorage.setUserSession(res.token, res.user);
       set({ user: res.user, token: res.token, isLoading: false, initialized: true });
       return res.user;

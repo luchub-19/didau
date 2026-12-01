@@ -21,6 +21,9 @@ class UserResponse(BaseModel):
     id: UUID
     username: str
     display_name: str | None = None
+    email: str | None = None
+    avatar_url: str | None = None
+    auth_provider: str = "local"
     role: str
     is_active: bool
     created_at: datetime
@@ -31,6 +34,14 @@ class UserResponse(BaseModel):
 class AuthResponse(BaseModel):
     user: UserResponse
     token: str
+
+
+class AuthProvidersResponse(BaseModel):
+    google_enabled: bool
+
+
+class GoogleExchangeRequest(BaseModel):
+    code: str = Field(..., min_length=8, max_length=512)
 
 
 class AdminLoginRequest(BaseModel):

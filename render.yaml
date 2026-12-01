@@ -22,3 +22,9 @@ services:
         sync: false
       - key: GOOGLE_MATCH_DAILY_LIMIT
         value: "1000"
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false

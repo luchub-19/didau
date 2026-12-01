@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Sheet, TextField, toast } from '../ui';
+import { authApi } from '../../services/api/authApi';
 import { useAuthStore } from '../../store/useAuthStore';
 
 export interface AuthModalProps {
@@ -10,6 +11,27 @@ export interface AuthModalProps {
 }
 
 const FORM_ID = 'auth-account-form';
+
+const GoogleGMark: React.FC = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
+    <path
+      fill="#4285F4"
+      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+    />
+    <path
+      fill="#34A853"
+      d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.25 0-6-2.19-6.98-5.14H1.02v3.14C3.03 21.17 7.19 24 12 24Z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.02 14.03a7.2 7.2 0 0 1 0-4.06V6.83H1.02a11.98 11.98 0 0 0 0 10.34l4-3.14Z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12 4.83c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.19 15.3 0 12 0 7.19 0 3.03 2.83 1.02 6.83l4 3.14c.98-2.95 3.73-5.14 6.98-5.14Z"
+    />
+  </svg>
+);
 
 export const AuthModal: React.FC<AuthModalProps> = ({
   isOpen,
@@ -26,24 +48,63 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [googleNotice, setGoogleNotice] = useState<string | null>(null);
+  const [googleEnabled, setGoogleEnabled] = useState<boolean | null>(null);
+
   const usernameRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (isOpen) {
-      setMode(initialMode);
-      setErrorMsg(null);
-      setPassword('');
-      setConfirmPassword('');
-    }
+    if (!isOpen) return;
+    setMode(initialMode);
+    setErrorMsg(null);
+    setGoogleNotice(null);
+    setPassword('');
+    setConfirmPassword('');
+
+    let active = true;
+    authApi
+      .getProviders()
+      .then((res) => {
+        if (active) setGoogleEnabled(res.google_enabled);
+      })
+      .catch(() => {
+        if (active) setGoogleEnabled(null);
+      });
+    return () => {
+      active = false;
+    };
   }, [isOpen, initialMode]);
 
   const mapAuthError = (err: unknown): string => {
     const code = (err as { code?: string } | null)?.code;
     if (code === 'INVALID_CREDENTIALS') return t('auth.errInvalidCredentials');
+    if (code === 'GOOGLE_ACCOUNT_ONLY') return t('auth.errGoogleOnly');
     if (code === 'USERNAME_TAKEN') return t('auth.errUsernameTaken');
     if (code === 'USERNAME_RESERVED') return t('auth.errUsernameReserved');
     if (code === 'ACCOUNT_DISABLED') return t('auth.errAccountDisabled');
     return t('auth.errGeneric');
+  };
+
+  const handleGoogleClick = async () => {
+    setErrorMsg(null);
+    setGoogleNotice(null);
+    let enabled = googleEnabled;
+    if (enabled === null) {
+      try {
+        const res = await authApi.getProviders();
+        enabled = res.google_enabled;
+        setGoogleEnabled(enabled);
+      } catch {
+        enabled = false;
+      }
+    }
+    if (!enabled) {
+      setGoogleNotice(t('auth.googleNotConfigured'));
+      return;
+    }
+    if (typeof window !== 'undefined') {
+      window.location.assign(authApi.getGoogleLoginUrl(window.location.origin));
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -102,6 +163,33 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         </>
       }
     >
+      {/* Nút đăng nhập nhanh bằng Google ở phía trên */}
+      <button
+        type="button"
+        data-testid="quick-auth-google"
+        title={t('auth.quickGoogleTitle')}
+        onClick={() => void handleGoogleClick()}
+        className="inline-flex min-h-[44px] w-full items-center justify-center gap-2.5 rounded-[10px] border border-line bg-surface-2 px-4 text-label font-semibold text-ink transition-colors hover:border-ink-3/50 hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
+      >
+        <GoogleGMark />
+        <span>{t('auth.quickGoogleLabel')}</span>
+      </button>
+
+      {googleNotice && (
+        <p
+          role="status"
+          className="mt-2.5 rounded-field border border-warning/30 bg-warning-soft/50 px-3 py-2 text-caption text-ink"
+        >
+          {googleNotice}
+        </p>
+      )}
+
+      <div className="my-3.5 flex items-center gap-3 text-caption text-ink-3">
+        <span className="h-px flex-1 bg-line" aria-hidden="true" />
+        <span>{t('auth.orDivider')}</span>
+        <span className="h-px flex-1 bg-line" aria-hidden="true" />
+      </div>
+
       <div className="mb-4 grid grid-cols-2 gap-1 rounded-field border border-line bg-surface-2 p-1">
         <button
           type="button"

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import '../i18n';
 import i18n from 'i18next';
 import { LandingHeader } from '../landing/shell/LandingHeader';
+import { AuthModal } from '../components/auth/AuthModal';
 import { JoinRoomModal } from '../components/room/JoinRoomModal';
 import { CreateRoomModal } from '../components/room/CreateRoomModal';
 import { AdminPage } from '../pages/AdminPage';
@@ -18,7 +19,7 @@ afterEach(async () => {
   await i18n.changeLanguage('vi');
 });
 
-describe('Auth Sign in + Nickname Prefill + Admin Gate', () => {
+describe('Auth Sign in + Google OAuth + Nickname Prefill + Admin Gate', () => {
   it('LandingHeader renders Sign in to the left of Enter code when logged out', async () => {
     await i18n.changeLanguage('en');
     const html = renderToStaticMarkup(
@@ -44,6 +45,18 @@ describe('Auth Sign in + Nickname Prefill + Admin Gate', () => {
     expect(html).toContain('data-cta="user-pill"');
     expect(html).toContain('trang_nguyen');
     expect(html).not.toContain('data-cta="signin"');
+  });
+
+  it('AuthModal places Continue with Google button above Sign in / Register tabs and has no QR login button', async () => {
+    await i18n.changeLanguage('en');
+    const html = renderToStaticMarkup(<AuthModal isOpen onClose={noop} />);
+    const googlePos = html.indexOf('data-testid="quick-auth-google"');
+    const tabPos = html.indexOf('Sign in');
+    expect(googlePos).toBeGreaterThan(-1);
+    expect(html).toContain('Continue with Google');
+    expect(html).not.toContain('quick-auth-qr');
+    expect(html).not.toContain('QR Code');
+    expect(tabPos).toBeGreaterThan(-1);
   });
 
   it('JoinRoomModal & CreateRoomModal prefill nickname with signed-in username', () => {

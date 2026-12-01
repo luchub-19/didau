@@ -2,6 +2,9 @@ export interface AuthUser {
   id: string;
   username: string;
   display_name: string | null;
+  email?: string | null;
+  avatar_url?: string | null;
+  auth_provider?: string;
   role: string;
   is_active: boolean;
   created_at: string;

@@ -1655,6 +1655,14 @@ export const en: Messages = {
     errAccountDisabled: 'This account has been disabled.',
     errGeneric: 'Could not complete the request. Please try again.',
     prefillHint: 'Suggested from your signed-in account (you can edit it freely).',
+    quickGoogleLabel: 'Continue with Google',
+    quickGoogleTitle: 'Sign in or auto-register with Google',
+    orDivider: 'or',
+    googleNotConfigured:
+      'Google OAuth needs GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET in backend/.env before Google login can connect.',
+    googleSuccess: 'Signed in with Google as {{name}}.',
+    googleCancelled: 'Google sign in was cancelled or failed.',
+    errGoogleOnly: 'This account uses Google sign in. Click Continue with Google above.',
   },
   admin: {
     badge: 'Admin',

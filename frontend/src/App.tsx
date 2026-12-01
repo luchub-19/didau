@@ -7,7 +7,7 @@ import { RoomPage } from './pages/RoomPage';
 import { coldStartManager, type ColdStartState } from './services/api/coldStart';
 import { authApi } from './services/api/authApi';
 import { useAuthStore } from './store/useAuthStore';
-import { Button, ToastViewport } from './components/ui';
+import { Button, ToastViewport, toast } from './components/ui';
 import { StyleGuide } from './dev/StyleGuide';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 
@@ -55,19 +55,51 @@ export default function App(): React.ReactElement {
   }, []);
 
   useEffect(() => {
-    useAuthStore.getState().hydrate();
-    if (typeof window !== 'undefined' && !isAdminPath()) {
-      try {
-        const key = 'tripper_visit_tracked';
-        if (!window.sessionStorage.getItem(key)) {
-          window.sessionStorage.setItem(key, '1');
-          void authApi.trackVisit();
+    const runBoot = async () => {
+      await useAuthStore.getState().hydrate();
+
+      if (typeof window !== 'undefined' && !isAdminPath()) {
+        try {
+          const key = 'tripper_visit_tracked';
+          if (!window.sessionStorage.getItem(key)) {
+            window.sessionStorage.setItem(key, '1');
+            void authApi.trackVisit();
+          }
+        } catch {
+          // ignore storage errors
         }
-      } catch {
-        // ignore storage errors
+
+        const params = new URLSearchParams(window.location.search);
+        const oauthCode = params.get('oauth_code');
+        const oauthError = params.get('oauth_error');
+
+        if (oauthCode || oauthError) {
+          params.delete('oauth_code');
+          params.delete('oauth_error');
+          const qs = params.toString();
+          const cleanUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`;
+          window.history.replaceState(null, '', cleanUrl);
+        }
+
+        if (oauthError) {
+          if (oauthError === 'disabled') {
+            toast.error(t('auth.errAccountDisabled'));
+          } else {
+            toast.error(t('auth.googleCancelled'));
+          }
+        } else if (oauthCode) {
+          try {
+            const user = await useAuthStore.getState().exchangeGoogleCode(oauthCode);
+            toast.success(t('auth.googleSuccess', { name: user.username }));
+          } catch {
+            toast.error(t('auth.googleCancelled'));
+          }
+        }
       }
-    }
-  }, []);
+    };
+
+    void runBoot();
+  }, [t]);
 
   useEffect(() => {
     const handlePopState = () => {

@@ -1,6 +1,9 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_BACKEND_ENV = Path(__file__).resolve().parents[1] / ".env"
 
 
 class Settings(BaseSettings):
@@ -60,6 +63,11 @@ class Settings(BaseSettings):
     ADMIN_PASSWORD: str = "password"
     ADMIN_TOKEN_SECRET: str = "tripper-admin-secret-key"
 
+    # Google OAuth 2.0 (bỏ trống = nút Google sẽ báo chưa cấu hình)
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+    GOOGLE_REDIRECT_URI: str = ""
+
     @property
     def cors_origins(self) -> list[str]:
         """Danh sách các allowed origins sau khi tách dấu phẩy.
@@ -75,7 +83,7 @@ class Settings(BaseSettings):
         return self.cors_origins
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(str(_BACKEND_ENV), ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )

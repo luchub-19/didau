@@ -19,6 +19,7 @@ from app.core.auth import (
 from app.core.exceptions import AppException, RoomNotFoundError
 from app.core.time_utils import now_utc, now_vietnam, utc_to_vietnam
 from app.core.traffic import get_in_memory_api_counts
+from app.core.user_sessions import revoke_all_user_sessions
 from app.domain.models.member import Member
 from app.domain.models.place import Place
 from app.domain.models.room import Room
@@ -639,7 +640,7 @@ async def update_admin_user(
     if payload.is_active is not None:
         user.is_active = payload.is_active
         if not payload.is_active:
-            user.session_token = None
+            await revoke_all_user_sessions(session, user.id)
 
     if payload.password is not None:
         user.password_hash = hash_password(payload.password)

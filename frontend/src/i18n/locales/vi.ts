@@ -1654,6 +1654,14 @@ export const vi = {
     errAccountDisabled: 'Tài khoản này đang bị tạm khóa.',
     errGeneric: 'Không thể xử lý yêu cầu lúc này. Vui lòng thử lại.',
     prefillHint: 'Gợi ý từ tài khoản đã đăng nhập (bạn có thể sửa thoải mái).',
+    quickGoogleLabel: 'Tiếp tục với Google',
+    quickGoogleTitle: 'Tự động đăng nhập / đăng ký bằng Google',
+    orDivider: 'hoặc',
+    googleNotConfigured:
+      'Chưa kết nối Google OAuth: hãy điền GOOGLE_CLIENT_ID và GOOGLE_CLIENT_SECRET vào backend/.env rồi khởi động lại backend.',
+    googleSuccess: 'Đã đăng nhập Google với tên {{name}}.',
+    googleCancelled: 'Đăng nhập Google đã bị huỷ hoặc chưa thành công.',
+    errGoogleOnly: 'Tài khoản này đăng nhập bằng Google. Hãy bấm "Tiếp tục với Google" ở trên.',
   },
   admin: {
     badge: 'Quản trị',

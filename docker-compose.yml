@@ -35,6 +35,9 @@ services:
       - GOOGLE_MAPS_SERVER_KEY=${GOOGLE_MAPS_SERVER_KEY:-}
       - GOOGLE_MATCH_DAILY_LIMIT=${GOOGLE_MATCH_DAILY_LIMIT:-1000}
       - SEED_DEMO=${SEED_DEMO:-false}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - GOOGLE_REDIRECT_URI=${GOOGLE_REDIRECT_URI:-}
     depends_on:
       db:
         condition: service_healthy

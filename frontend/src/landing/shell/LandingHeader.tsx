@@ -22,7 +22,7 @@ export interface LandingHeaderProps {
 }
 
 /**
- * Thanh đỉnh landing (PLAN §4.1 mục 0): Wordmark · Tạo phòng · Đăng nhập (tùy chọn) · Nhập mã · loa · VI/EN.
+ * Thanh đỉnh landing (PLAN §4.1 mục 0): Wordmark · Tạo phòng · Đăng nhập (tùy chọn) · Nhập mã · VI/EN.
  * Dính đầu trang, trong suốt ở đỉnh, có nền khi `scrollY > 24`. Dưới 440px logo đổi sang ô "T" để các nút
  * + VI/EN vừa 360px; dưới 480px nút "Tạo phòng" trên thanh luôn ẩn (CTA hero/cuối trang vẫn có).
  */
