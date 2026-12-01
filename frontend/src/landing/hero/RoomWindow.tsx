@@ -7,7 +7,6 @@ import { useTranslation } from 'react-i18next';
 import { MapPin } from '../../components/ui/Icon';
 import { Wordmark } from '../../components/shell/Wordmark';
 import type { MotionTier } from '../../motion/useMotionTier';
-import { playSound } from '../../sound/useSound';
 import { CAST, avatarFor } from '../cast';
 import type { PlaceId } from '../logic/types';
 import { HeroMiniMap, type PinModel } from './HeroMiniMap';
@@ -104,12 +103,10 @@ export const RoomWindow = forwardRef<HTMLDivElement, RoomWindowProps>(({ tier },
     const adding = !state.room.mine[id];
     act({ type: adding ? 'vote' : 'unvote', placeId: id });
     setPop(adding ? { id, key: (pop?.key ?? 0) + 1 } : null);
-    playSound('tick');
   };
   const onLock = (id: PlaceId) => {
     focusNext.current = 'undo';
     act({ type: 'lock', placeId: id });
-    playSound('chime');
   };
   const onUndo = () => {
     focusNext.current = 'lock';

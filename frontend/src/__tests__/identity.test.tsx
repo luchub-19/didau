@@ -126,7 +126,7 @@ describe('IdentityMenu', () => {
     expect(guest).not.toContain(vi.room.summary.tieBreakAction);
   });
 
-  it('có đủ mục: mời, thành viên, thông tin chuyến, ngôn ngữ, giao diện, âm thanh; nhãn nút nêu vai trò', () => {
+  it('có đủ mục: mời, thành viên, thông tin chuyến, ngôn ngữ, giao diện; nhãn nút nêu vai trò', () => {
     const html = renderToStaticMarkup(<IdentityMenu {...base} currentMember={mockHostMember} isHost />);
     expect(html).toContain('role="dialog"');
     expect(html).toContain(vi.invite.codeLabel);
@@ -134,7 +134,6 @@ describe('IdentityMenu', () => {
     expect(html).toContain(vi.room.summary.title);
     expect(html).toContain(vi.group.language);
     expect(html).toContain(vi.group.theme);
-    expect(html).toContain(vi.group.sound);
     expect(html).toContain(vi.member.host); // vai trò trong nhãn nút
     const guest = renderToStaticMarkup(<IdentityMenu {...base} currentMember={mockGuestMember} isHost={false} />);
     expect(guest).toContain(vi.member.guest);

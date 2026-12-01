@@ -4,7 +4,6 @@ import { useDecisionStore } from '../../store/useDecisionStore';
 import { usePlaceStore } from '../../store/usePlaceStore';
 import { formatMoney } from '../../i18n/format';
 import { motionAttrs, useMotionTier } from '../../motion';
-import { playSound } from '../../sound';
 import {
   StageDeck,
   DeckCardFace,
@@ -145,7 +144,6 @@ export const SwipeDeck: React.FC<SwipeDeckProps> = ({
       // Hướng phiếu cập nhật cùng lần render với chỉ số thẻ: thẻ cũ bay đúng chiều (bàn phím, nút, kéo)
       setLastVote(liked);
       setInternalCardIndex((prev) => prev + 1);
-      playSound('tick');
 
       if (onSubmitSwipe) {
         await onSubmitSwipe(currentPlace.id, liked);

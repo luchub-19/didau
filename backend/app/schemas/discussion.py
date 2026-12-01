@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from app.domain.enums import ChatTag
 
-MAX_MESSAGE_LENGTH = 200
+MAX_MESSAGE_LENGTH = 4000
 MAX_NOTE_LENGTH = 400
 MAX_SENDER_NAME_LENGTH = 30
 MAX_MESSAGES_PER_VENUE = 50

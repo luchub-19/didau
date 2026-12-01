@@ -90,7 +90,7 @@ describe('T-124: page skeleton, landmarks, i18n', () => {
     }
   });
 
-  it('EN renders English copy, uses the app language switch and the app SoundToggle', async () => {
+  it('EN renders English copy and uses the app language switch', async () => {
     await i18n.changeLanguage('en');
     const html = renderToStaticMarkup(
       <LandingPage onCreate={noop} onJoin={noop} resumeCode="AB12CD" onResume={noop} />,
@@ -100,7 +100,6 @@ describe('T-124: page skeleton, landmarks, i18n', () => {
     expect(html).toContain('rejoin room AB12CD');
     expect(html).toContain('Create a room');
     expect(html).toContain('data-lang="en"');
-    expect(html).toContain('aria-label="Turn sound on"');
   });
 
   it('landing root always uses night tokens (data-tier set, no theme-dependent stage-paper)', () => {

@@ -1,11 +1,13 @@
 import React, { useRef, useState } from 'react';
-import { FOCUS_PANEL_MAX_WIDTH, FOCUS_PANEL_MIN_WIDTH } from '../../store/useDiscussionStore';
+import { FOCUS_PANEL_MIN_WIDTH } from '../../store/useDiscussionStore';
 
 export interface ResizeHandleProps {
   side: 'left' | 'right';
   currentWidth: number;
   minWidth?: number;
   maxWidth: number;
+  /** Direction multiplier when dragging right: default 1 for right edge, -1 for left edge. */
+  deltaSign?: 1 | -1;
   ariaLabel: string;
   onResize: (nextWidth: number) => void;
   testId?: string;
@@ -16,6 +18,7 @@ export const ResizeHandle: React.FC<ResizeHandleProps> = ({
   currentWidth,
   minWidth = FOCUS_PANEL_MIN_WIDTH,
   maxWidth,
+  deltaSign,
   ariaLabel,
   onResize,
   testId,
@@ -23,7 +26,8 @@ export const ResizeHandle: React.FC<ResizeHandleProps> = ({
   const [dragging, setDragging] = useState(false);
   const startXRef = useRef(0);
   const startWidthRef = useRef(currentWidth);
-  const effectiveMax = Math.max(minWidth, Math.min(FOCUS_PANEL_MAX_WIDTH, maxWidth));
+  const effectiveMax = Math.max(minWidth, maxWidth);
+  const sign = deltaSign ?? (side === 'right' ? 1 : -1);
 
   const clamp = (value: number) => Math.max(minWidth, Math.min(effectiveMax, Math.round(value)));
 
@@ -45,8 +49,7 @@ export const ResizeHandle: React.FC<ResizeHandleProps> = ({
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!dragging) return;
     const delta = e.clientX - startXRef.current;
-    // Right handle: drag right -> wider; Left handle: drag left -> wider
-    const nextWidth = side === 'right' ? startWidthRef.current + delta : startWidthRef.current - delta;
+    const nextWidth = startWidthRef.current + delta * sign;
     onResize(clamp(nextWidth));
   };
 
@@ -68,12 +71,10 @@ export const ResizeHandle: React.FC<ResizeHandleProps> = ({
     const step = e.shiftKey ? 24 : 12;
     if (e.key === 'ArrowRight') {
       e.preventDefault();
-      const next = side === 'right' ? currentWidth + step : currentWidth - step;
-      onResize(clamp(next));
+      onResize(clamp(currentWidth + step * sign));
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault();
-      const next = side === 'right' ? currentWidth - step : currentWidth + step;
-      onResize(clamp(next));
+      onResize(clamp(currentWidth - step * sign));
     }
   };
 

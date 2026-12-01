@@ -2,7 +2,6 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Wordmark } from '../../components/shell/Wordmark';
 import { SignIn, SignOut, User } from '../../components/ui/Icon';
-import { SoundToggle } from '../../sound/SoundToggle';
 import { LandingButton } from './LandingButton';
 import { LandingLangSwitch } from './LandingLangSwitch';
 import { useScrolledPast } from './ctaState';
@@ -102,7 +101,6 @@ export const LandingHeader: React.FC<LandingHeaderProps> = ({
           <LandingButton size="sm" variant="ghost" onClick={onJoin}>
             {t('landing.nav.join')}
           </LandingButton>
-          <SoundToggle className="!h-11 !w-11 shrink-0 !rounded-full !text-night-moon-2 aria-pressed:!text-lamp" />
           <LandingLangSwitch />
         </nav>
       </div>

@@ -24,7 +24,6 @@ import { setMotionOverride } from '../motion/debug';
 import { useDecisionStore } from '../store/useDecisionStore';
 import { usePlaceStore } from '../store/usePlaceStore';
 import { useRoomStore } from '../store/useRoomStore';
-import { SoundToggle } from '../sound/SoundToggle';
 import { mockPlaces, mockRoom } from '../mocks/mockData';
 import type { DecisionSession, Place } from '../types';
 
@@ -342,15 +341,5 @@ describe('T-61: RevealStage (render tĩnh)', () => {
     expect(html).toContain('Let’s go');
     expect(html).toContain('Add to calendar');
     expect(html).not.toContain('Đi thôi');
-  });
-});
-
-describe('T-61: nút bật âm', () => {
-  it('icon (header trang chủ) có aria-label + aria-pressed; label (tab Nhóm) hiện chữ trạng thái', () => {
-    const icon = renderToStaticMarkup(<SoundToggle />);
-    expect(icon).toContain('aria-pressed="false"');
-    expect(icon).toContain(`aria-label="${i18n.t('sound.turnOn')}"`);
-    const label = renderToStaticMarkup(<SoundToggle variant="label" />);
-    expect(label).toContain(i18n.t('sound.off'));
   });
 });

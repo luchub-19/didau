@@ -81,8 +81,6 @@ export {
   Shuffle,
 
   // Âm thanh khoảnh khắc (T-61)
-  SpeakerHigh,
-  SpeakerSlash,
 
   // Loại quán chi tiết (`kind`, MAP-POI §3.1). Lớp bản đồ vẽ cùng các icon này từ path SVG trong
   // `components/map/poiIcons.ts` (canvas, không qua React); ở UI React dùng component dưới đây.

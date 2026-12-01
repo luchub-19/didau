@@ -9,7 +9,6 @@ import { useTranslation } from 'react-i18next';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { easingFn, motionAttrs, stageLog, type MotionTier } from '../../motion';
-import { playSound } from '../../sound';
 import { canFlyToPlace, flyToPlace } from '../../components/map/flyToPlace';
 import { buildInviteUrl, copyText } from '../../components/room/shareRoom';
 import { CATEGORY_METADATA } from '../../components/common/categoryMetadata';
@@ -56,7 +55,6 @@ const RevealStage: React.FC<RevealStageProps> = ({ place, room, tier, onClose })
     () => {
       stageLog('reveal', place.id, tier, canFly ? 'fly' : 'card-only', `${revealTotalMs(steps)}ms`);
       if (tier === 'static') {
-        playSound('chime');
         return;
       }
       const sec = (ms: number) => ms / 1000;
@@ -84,7 +82,6 @@ const RevealStage: React.FC<RevealStageProps> = ({ place, room, tier, onClose })
         );
         tl.call(
           () => {
-            playSound('chime');
             setAnnounced(true);
           },
           [],

@@ -22,7 +22,7 @@ import {
   X,
 } from '../ui/Icon';
 
-const MAX_MSG_CHARS = 200;
+const MAX_MSG_CHARS = 4000;
 const MAX_NOTE_CHARS = 400;
 const MISMATCH_DEBOUNCE_MS = 300;
 const NEAR_BOTTOM_PX = 80;
@@ -116,7 +116,6 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
   const selectedTagByVenue = useDiscussionStore((s) => s.selectedTagByVenue);
   const isHistoryLoading = useDiscussionStore((s) => s.isHistoryLoading);
   const historyError = useDiscussionStore((s) => s.historyError);
-  const isSending = useDiscussionStore((s) => s.isSending);
   const sendCooldownUntil = useDiscussionStore((s) => s.sendCooldownUntil);
   const lastSendError = useDiscussionStore((s) => s.lastSendError);
   const isSavingNoteByVenue = useDiscussionStore((s) => s.isSavingNoteByVenue);
@@ -326,7 +325,6 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
     Boolean(activeVenue) &&
     draft.trim().length > 0 &&
     draftLen <= MAX_MSG_CHARS &&
-    !isSending &&
     cooldownRemainingMs <= 0;
 
   const handleSubmitMessage = () => {
@@ -791,7 +789,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
           </div>
         )}
 
-        {/* Composer (200 chars, text-only, Enter sends, Shift+Enter newline) */}
+        {/* Composer (4000 chars, text-only, Enter sends, Shift+Enter newline) */}
         <footer className="shrink-0 border-t border-line bg-surface px-3.5 py-2.5">
           {lastSendError && (
             <p className="mb-1.5 text-[11px] text-danger" data-testid="focus-send-error">
@@ -804,9 +802,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
               onChange={(e) => handleDraftChange(e.target.value)}
               onKeyDown={handleKeyDown}
               rows={2}
-              placeholder={t('workspace.discussion.composerPlaceholder', {
-                name: activeVenue.name,
-              })}
+              placeholder={t('workspace.discussion.composerPlaceholder')}
               data-testid="focus-composer-input"
               className="min-h-[44px] max-h-28 min-w-0 flex-1 resize-none rounded-field border border-line bg-bg px-3 py-2 text-caption text-ink placeholder:text-ink-3 focus:border-[#FF6B4A] focus:outline-none"
             />

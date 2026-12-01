@@ -45,7 +45,6 @@ import {
   createFpsGuard,
   type MotionTier,
 } from '../motion';
-import { useSound, type SoundName } from '../sound';
 import { Wordmark } from '../components/shell/Wordmark';
 import { TripCard } from '../stage/card/TripCard';
 import { mockGuestMember, mockHostMember, mockPlaces, mockRoom, mockScheduleItems } from '../mocks/mockData';
@@ -257,8 +256,7 @@ const StageMapLab: React.FC = () => {
 
 const StageSection: React.FC = () => {
   const tier: MotionTier = useMotionTier();
-  const sound = useSound();
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
 
   useEffect(() => {
     const id = 'stage-font-candidates';
@@ -334,19 +332,6 @@ const StageSection: React.FC = () => {
           })}
         </tbody>
       </table>
-
-      <h3 className="text-label font-semibold mb-2">Âm thanh (mặc định tắt)</h3>
-      <div className="flex flex-wrap items-center gap-2 mb-6">
-        <Button variant={sound.on ? 'primary' : 'secondary'} onClick={sound.toggle} aria-pressed={sound.on}>
-          {sound.on ? t('sound.turnOff') : t('sound.turnOn')}
-        </Button>
-        {(['tick', 'chime', 'whoosh'] as SoundName[]).map((n) => (
-          <Button key={n} variant="secondary" disabled={!sound.on} onClick={() => sound.play(n)}>
-            {n}
-          </Button>
-        ))}
-        <span className="text-caption" style={{ color: 'rgb(var(--stage-ink-2))' }}>{t('sound.hint')}</span>
-      </div>
 
       <h3 className="text-label font-semibold mb-2">Thử bản đồ 3D (OpenFreeMap Liberty)</h3>
       <StageMapLab />

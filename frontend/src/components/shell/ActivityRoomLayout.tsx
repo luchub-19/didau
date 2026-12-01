@@ -5,7 +5,6 @@ import { ResizeHandle } from '../discussion/ResizeHandle';
 import {
   clampPanelWidth,
   FOCUS_PANEL_DEFAULT_WIDTH,
-  FOCUS_PANEL_MAX_WIDTH,
   FOCUS_PANEL_MIN_WIDTH,
 } from '../../store/useDiscussionStore';
 import { useWorkspaceLayout } from './workspace';
@@ -68,6 +67,7 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
 
   const [internalRightTab, setInternalRightTab] = useState<DesktopRightTab>('map');
   const [internalMobileTab, setInternalMobileTab] = useState<MobileActivityTab>('activities');
+  const [leftColWidth, setLeftColWidth] = useState<number>(LEFT_COL_FOCUS_WIDTH);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [containerWidth, setContainerWidth] = useState<number>(() =>
@@ -109,14 +109,45 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
   const availableForFocus =
     containerWidth - LEFT_COL_FOCUS_WIDTH - RIGHT_COL_MIN_WIDTH - HANDLES_TOTAL_WIDTH;
   const canRenderThreeColumns = isDesktop && showInlineFocus && availableForFocus >= FOCUS_PANEL_MIN_WIDTH;
+
+  // Bien phai toi da cua khung chat: giua man hinh (50% containerWidth), luon >= min tong 2 cot trai + chat
+  const minCombinedRightEdge = LEFT_COL_FOCUS_WIDTH + HANDLES_TOTAL_WIDTH + FOCUS_PANEL_MIN_WIDTH;
+  const maxCombinedRightEdge = Math.min(
+    containerWidth - RIGHT_COL_MIN_WIDTH,
+    Math.max(minCombinedRightEdge, Math.floor(containerWidth * 0.5)),
+  );
+
+  // Cot trai ("Chuoi hoat dong"): min = 340px (muc chua keo), max = cham nguong min cua khung chat
+  const maxLeftWidth = Math.max(
+    LEFT_COL_FOCUS_WIDTH,
+    maxCombinedRightEdge - HANDLES_TOTAL_WIDTH - FOCUS_PANEL_MIN_WIDTH,
+  );
+  const clampedLeftWidth = Math.max(LEFT_COL_FOCUS_WIDTH, Math.min(maxLeftWidth, leftColWidth));
+
+  // Khung chat: min = FOCUS_PANEL_MIN_WIDTH (muc ban dau), max = bien phai toi da (giua man hinh)
   const effectiveMaxWidth = Math.max(
     FOCUS_PANEL_MIN_WIDTH,
-    Math.min(FOCUS_PANEL_MAX_WIDTH, availableForFocus),
+    maxCombinedRightEdge - clampedLeftWidth - HANDLES_TOTAL_WIDTH,
   );
   const clampedFocusWidth = clampPanelWidth(focusPanelWidth, effectiveMaxWidth);
 
-  const handleResize = (nextWidth: number) => {
+  const handleRightResize = (nextWidth: number) => {
     onFocusPanelWidthChange?.(nextWidth, effectiveMaxWidth);
+  };
+
+  const handleLeftResize = (nextLeftWidth: number) => {
+    const boundedLeft = Math.max(LEFT_COL_FOCUS_WIDTH, Math.min(maxLeftWidth, Math.round(nextLeftWidth)));
+    const currentRightEdge = clampedLeftWidth + HANDLES_TOTAL_WIDTH + clampedFocusWidth;
+    const nextMaxFocus = Math.max(
+      FOCUS_PANEL_MIN_WIDTH,
+      maxCombinedRightEdge - boundedLeft - HANDLES_TOTAL_WIDTH,
+    );
+    const nextFocusWidth = clampPanelWidth(
+      currentRightEdge - HANDLES_TOTAL_WIDTH - boundedLeft,
+      nextMaxFocus,
+    );
+    setLeftColWidth(boundedLeft);
+    onFocusPanelWidthChange?.(nextFocusWidth, nextMaxFocus);
   };
 
   if (isDesktop) {
@@ -133,8 +164,9 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
         {/* Left Column: Chuoi Hoat dong */}
         <section
           aria-label={t('workspace.activities.title')}
+          style={canRenderThreeColumns ? { width: `${clampedLeftWidth}px` } : undefined}
           className={`relative h-full shrink-0 border-r border-line bg-bg [contain:layout] ${
-            canRenderThreeColumns ? 'w-[340px]' : 'w-[400px] xl:w-[440px]'
+            canRenderThreeColumns ? '' : 'w-[400px] xl:w-[440px]'
           }`}
         >
           <div className="h-full overflow-y-auto overscroll-contain p-4 pb-20">{activities}</div>
@@ -145,26 +177,30 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
           <>
             <ResizeHandle
               side="left"
-              currentWidth={clampedFocusWidth}
-              maxWidth={effectiveMaxWidth}
+              deltaSign={1}
+              currentWidth={clampedLeftWidth}
+              minWidth={LEFT_COL_FOCUS_WIDTH}
+              maxWidth={maxLeftWidth}
               ariaLabel={t('workspace.discussion.resizeLeftAria')}
-              onResize={handleResize}
+              onResize={handleLeftResize}
               testId="focus-resize-left"
             />
             <section
               aria-label={t('workspace.discussion.headerSuffix')}
               style={{ width: `${clampedFocusWidth}px` }}
               data-testid="focus-panel-column"
-              className="focus-panel relative flex h-full min-h-0 min-w-[320px] max-w-[680px] shrink-0 flex-col overflow-hidden border-r border-line bg-surface"
+              className="focus-panel relative flex h-full min-h-0 min-w-[320px] shrink-0 flex-col overflow-hidden border-r border-line bg-surface"
             >
               {focusPanel}
             </section>
             <ResizeHandle
               side="right"
+              deltaSign={1}
               currentWidth={clampedFocusWidth}
+              minWidth={FOCUS_PANEL_MIN_WIDTH}
               maxWidth={effectiveMaxWidth}
               ariaLabel={t('workspace.discussion.resizeRightAria')}
-              onResize={handleResize}
+              onResize={handleRightResize}
               testId="focus-resize-right"
             />
           </>

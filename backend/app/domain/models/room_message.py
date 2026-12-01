@@ -55,7 +55,7 @@ class RoomMessage(Base):
         nullable=True,
     )
     content: Mapped[str] = mapped_column(
-        String(200),
+        String(4000),
         nullable=False,
     )
     created_at: Mapped[datetime] = mapped_column(

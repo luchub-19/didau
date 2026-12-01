@@ -8,10 +8,10 @@ import type {
   VenueNoteState,
 } from '../types';
 
-export const FOCUS_PANEL_DEFAULT_WIDTH = 420;
+export const FOCUS_PANEL_DEFAULT_WIDTH = 320;
 export const FOCUS_PANEL_MIN_WIDTH = 320;
 export const FOCUS_PANEL_MAX_WIDTH = 680;
-export const SEND_COOLDOWN_MS = 1500;
+export const SEND_COOLDOWN_MS = 0;
 
 const PANEL_WIDTH_STORAGE_KEY = 'tripper.focus.panelWidth.v1';
 
@@ -20,7 +20,7 @@ function readCursorStorageKey(roomId: string, userId: string): string {
 }
 
 export function clampPanelWidth(width: number, maxWidth = FOCUS_PANEL_MAX_WIDTH): number {
-  const upper = Math.max(FOCUS_PANEL_MIN_WIDTH, Math.min(FOCUS_PANEL_MAX_WIDTH, maxWidth));
+  const upper = Math.max(FOCUS_PANEL_MIN_WIDTH, maxWidth);
   if (!Number.isFinite(width)) return Math.min(FOCUS_PANEL_DEFAULT_WIDTH, upper);
   return Math.max(FOCUS_PANEL_MIN_WIDTH, Math.min(upper, Math.round(width)));
 }
@@ -308,11 +308,12 @@ export const useDiscussionStore = create<DiscussionStoreState>((set, get) => ({
   },
 
   markSendStarted: (venueId, clientMessageId, draft, tag) => {
-    const cooldownUntil = Date.now() + SEND_COOLDOWN_MS;
     set((s) => ({
-      isSending: true,
-      sendCooldownUntil: cooldownUntil,
+      isSending: false,
+      sendCooldownUntil: null,
       lastSendError: null,
+      draftByVenue: { ...s.draftByVenue, [venueId]: '' },
+      selectedTagByVenue: { ...s.selectedTagByVenue, [venueId]: null },
       pendingSends: {
         ...s.pendingSends,
         [clientMessageId]: { venueId, draft, tag },
@@ -332,14 +333,9 @@ export const useDiscussionStore = create<DiscussionStoreState>((set, get) => ({
       const isFromSelf = Boolean(s.currentUserId && msg.senderId === s.currentUserId);
       const isPendingAck = Boolean(msg.clientMessageId && s.pendingSends[msg.clientMessageId]);
       const nextPending = { ...s.pendingSends };
-      const nextDrafts = { ...s.draftByVenue };
-      const nextTags = { ...s.selectedTagByVenue };
 
       if (msg.clientMessageId && nextPending[msg.clientMessageId]) {
         delete nextPending[msg.clientMessageId];
-        // Clear draft & tag on server confirmation
-        nextDrafts[msg.targetId] = '';
-        nextTags[msg.targetId] = null;
       }
 
       const isActiveOpen = s.activeChatVenueId === msg.targetId;
@@ -366,8 +362,6 @@ export const useDiscussionStore = create<DiscussionStoreState>((set, get) => ({
         lastReadAtByVenue: nextCursors,
         unreadCountsByVenue: nextUnread,
         pendingSends: nextPending,
-        draftByVenue: nextDrafts,
-        selectedTagByVenue: nextTags,
         isSending: isPendingAck ? false : s.isSending,
         lastSendError: isPendingAck ? null : s.lastSendError,
       };

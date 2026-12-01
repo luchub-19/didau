@@ -4,7 +4,6 @@
 import React, { useMemo, useReducer, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMotionTier } from '../../motion/useMotionTier';
-import { playSound } from '../../sound/useSound';
 import { CAST, avatarFor } from '../cast';
 import demoJson from '../data/demoCase.json';
 import gridJson from '../data/grid.json';
@@ -47,7 +46,6 @@ export const ExploreTie: React.FC<ExploreTieProps> = ({ initial }) => {
 
   const place = (ll: LngLat) => {
     dispatch({ type: 'place', ll });
-    playSound('tick');
   };
 
   return (
@@ -73,13 +71,12 @@ export const ExploreTie: React.FC<ExploreTieProps> = ({ initial }) => {
               area={state.area}
               onPick={(area) => {
                 dispatch({ type: 'chip', area });
-                playSound('tick');
               }}
             />
           }
           onPlace={place}
           onDrag={(ll) => dispatch({ type: 'drag', ll })}
-          onDragEnd={() => playSound('tick')}
+          onDragEnd={() => {}}
           onNudge={(key) => dispatch({ type: 'nudge', key })}
         />
         <div className="tie-side">

@@ -57,15 +57,22 @@ export interface OriginSettingProps {
   isOpen: boolean;
   onClose: () => void;
   /**
-   * CR-18: bước bắt buộc khi vào phòng mà chưa chia sẻ nơi xuất phát — không đóng được (không X/Esc/bấm nền),
-   * không có nút xoá; lưu xong thì nơi gọi tự đóng (cờ `has_origin` bật).
+   * CR-18: bước hỏi nơi xuất phát khi vào phòng; người dùng có thể chọn không chia sẻ (onSkip) để vào vote nhóm
+   * và sẽ bị loại khỏi công thức OMP hoà phiếu.
    */
   required?: boolean;
+  onSkip?: () => void;
 }
 
 type Busy = null | 'locating' | 'saving';
 
-export const OriginSetting: React.FC<OriginSettingProps> = ({ room, isOpen, onClose, required = false }) => {
+export const OriginSetting: React.FC<OriginSettingProps> = ({
+  room,
+  isOpen,
+  onClose,
+  required = false,
+  onSkip,
+}) => {
   const { t } = useTranslation();
   const me = useRoomStore((s) => s.currentMember);
   const updateMyOrigin = useRoomStore((s) => s.updateMyOrigin);
@@ -73,12 +80,21 @@ export const OriginSetting: React.FC<OriginSettingProps> = ({ room, isOpen, onCl
   const clearSearch = useMapStore((s) => s.clearSearch);
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showSearch, setShowSearch] = useState(false);
   const shared = originStatus(me) === 'shared';
 
   const close = () => {
     clearSearch();
     setError(null);
+    setShowSearch(false);
     onClose();
+  };
+
+  const handleSkip = () => {
+    clearSearch();
+    setError(null);
+    setShowSearch(false);
+    onSkip?.();
   };
 
   const save = async (point: { lat: number; lng: number } | null, label: string | null) => {
@@ -120,7 +136,7 @@ export const OriginSetting: React.FC<OriginSettingProps> = ({ room, isOpen, onCl
         required ? `${t('algo.origin.requiredDesc')} ${t('algo.origin.privacy')}` : t('algo.origin.privacy')
       }
     >
-      <div className="space-y-4 pb-2" data-testid="origin-setting" data-required={required}>
+      <div className="space-y-3 pb-2" data-testid="origin-setting" data-required={required}>
         <Button
           variant="primary"
           fullWidth
@@ -133,15 +149,45 @@ export const OriginSetting: React.FC<OriginSettingProps> = ({ room, isOpen, onCl
           {busy === 'locating' ? t('algo.origin.locating') : t('algo.origin.useCurrent')}
         </Button>
 
-        <div>
-          <p className="mb-1.5 text-label font-semibold text-ink-2">{t('algo.origin.searchLabel')}</p>
-          <MapSearchBox getCenter={() => searchCenter(room, me)} city={room.city} onPick={pick} />
-        </div>
-
         {error && (
           <p role="alert" className="text-caption text-danger" data-testid="origin-error">
             {error}
           </p>
+        )}
+
+        {/* Tuỳ chọn phụ tối giản: tìm địa điểm + không muốn chia sẻ vị trí */}
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 pt-1 text-caption">
+          <button
+            type="button"
+            onClick={() => setShowSearch((v) => !v)}
+            disabled={busy !== null}
+            aria-expanded={showSearch}
+            data-testid="origin-toggle-search"
+            className="text-ink-2 underline underline-offset-2 transition-colors hover:text-ink disabled:opacity-50"
+          >
+            {t('algo.origin.searchLabel')}
+          </button>
+
+          {onSkip && (
+            <>
+              <span className="text-line" aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={handleSkip}
+                disabled={busy !== null}
+                data-testid="origin-skip"
+                className="text-ink-3 underline underline-offset-2 transition-colors hover:text-ink disabled:opacity-50"
+              >
+                {t('algo.origin.skip')}
+              </button>
+            </>
+          )}
+        </div>
+
+        {showSearch && (
+          <div className="pt-1" data-testid="origin-search-panel">
+            <MapSearchBox getCenter={() => searchCenter(room, me)} city={room.city} onPick={pick} />
+          </div>
         )}
 
         {shared && !required && (

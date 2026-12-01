@@ -30,12 +30,12 @@ async def _make_session():
 
 
 def test_validation_unicode_and_tags() -> None:
-    # 200 ký tự tiếng Việt có dấu được chấp nhận
-    msg_200 = "ệ" * 200
-    assert len(validate_message_content(msg_200)) == 200
+    # 4000 ký tự tiếng Việt có dấu được chấp nhận
+    msg_4000 = "ệ" * 4000
+    assert len(validate_message_content(msg_4000)) == 4000
 
     with pytest.raises(DiscussionError) as exc_long:
-        validate_message_content("ệ" * 201)
+        validate_message_content("ệ" * 4001)
     assert exc_long.value.code == "CONTENT_TOO_LONG"
 
     with pytest.raises(DiscussionError) as exc_empty:
