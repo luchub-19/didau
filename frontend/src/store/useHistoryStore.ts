@@ -5,11 +5,34 @@ import {
   type HistoryActionType,
   type HistoryEntry,
 } from '../services/api/historyApi';
+import type { ActivityItem } from '../room/activities';
 
 const isMockMode = import.meta.env.VITE_ENABLE_MOCK === 'true';
 
 const STORAGE_PREFIX = 'tripper.room.history.v1.';
 const MAX_ENTRIES = 120;
+
+export function formatHistoryTimeLabel(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mo = String(d.getMonth() + 1).padStart(2, '0');
+  return `${hh}:${mm} · ${dd}/${mo}`;
+}
+
+export function canRevertHistoryEntry(entry: HistoryEntry): boolean {
+  const details = entry.details;
+  if (!details || typeof details !== 'object') return false;
+  if (details.before_snapshot && typeof details.before_snapshot === 'object') {
+    return true;
+  }
+  if (details.kind === 'add' && typeof details.itemId === 'string' && details.itemId.length > 0) {
+    return true;
+  }
+  return false;
+}
 
 export interface RecordHistoryInput {
   actionType: HistoryActionType;
@@ -20,13 +43,27 @@ export interface RecordHistoryInput {
   memberId?: string | null;
 }
 
+export interface RevertHistoryOptions {
+  actorNickname: string;
+  actorAvatarUrl?: string | null;
+  memberId?: string | null;
+  currentActivities?: ActivityItem[];
+  onRestoreActivities?: (activities: ActivityItem[]) => void;
+}
+
 interface HistoryState {
   roomId: string | null;
   entries: HistoryEntry[];
   isLoading: boolean;
+  revertingId: string | null;
 
   fetchHistory: (roomId: string) => Promise<void>;
   recordAction: (roomId: string, input: RecordHistoryInput) => Promise<void>;
+  revertAction: (
+    roomId: string,
+    target: HistoryEntry,
+    opts: RevertHistoryOptions,
+  ) => Promise<{ entry: HistoryEntry; scheduleRestored: boolean; placeRestored: boolean; placeRemovedId: string | null }>;
   receiveRealtimeEntry: (entry: HistoryEntry) => void;
   reset: () => void;
 }
@@ -78,6 +115,7 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
   roomId: null,
   entries: [],
   isLoading: false,
+  revertingId: null,
 
   fetchHistory: async (roomId) => {
     const cached = readCached(roomId);
@@ -142,6 +180,86 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
     }
   },
 
+  revertAction: async (roomId, target, opts) => {
+    const actor = opts.actorNickname || i18n.t('place.defaultMember');
+    const timeLabel = formatHistoryTimeLabel(target.created_at);
+    const revertSummary = i18n
+      .t('history.entries.reverted', {
+        actor,
+        action: target.summary,
+        time: timeLabel,
+      })
+      .slice(0, 300);
+
+    const currentActivities = opts.currentActivities?.map((a) => ({
+      ...a,
+      placeIds: [...a.placeIds],
+    }));
+
+    set({ revertingId: target.id });
+    try {
+      // Nếu là mốc chỉ lưu local (mock mode hoặc chưa đồng bộ được server)
+      if (isMockMode || target.id.startsWith('local-')) {
+        const snap = (target.details?.before_snapshot ?? null) as Record<string, unknown> | null;
+        if (snap && Array.isArray(snap.activities) && opts.onRestoreActivities) {
+          opts.onRestoreActivities(snap.activities as ActivityItem[]);
+        }
+        const localEntry: HistoryEntry = {
+          id: makeTempId(),
+          room_id: roomId,
+          member_id: opts.memberId ?? null,
+          actor_nickname: actor,
+          actor_avatar_url: opts.actorAvatarUrl ?? null,
+          action_type: 'reverted',
+          summary: revertSummary,
+          details: {
+            reverted_entry_id: target.id,
+            reverted_summary: target.summary,
+            reverted_at: target.created_at,
+            before_snapshot: {
+              ...(currentActivities ? { activities: currentActivities } : {}),
+            },
+          },
+          created_at: new Date().toISOString(),
+        };
+        const latest = get().roomId === roomId ? get().entries : readCached(roomId);
+        const merged = mergeEntries([localEntry], latest);
+        writeCached(roomId, merged);
+        set({ roomId, entries: merged, revertingId: null });
+        return {
+          entry: localEntry,
+          scheduleRestored: false,
+          placeRestored: false,
+          placeRemovedId: null,
+        };
+      }
+
+      const res = await historyApi.revertHistory(roomId, target.id, {
+        summary: revertSummary,
+        current_activities: currentActivities as unknown as Record<string, unknown>[] | undefined,
+      });
+
+      if (Array.isArray(res.restored_activities) && opts.onRestoreActivities) {
+        opts.onRestoreActivities(res.restored_activities as unknown as ActivityItem[]);
+      }
+
+      const latest = get().roomId === roomId ? get().entries : readCached(roomId);
+      const merged = mergeEntries([res.entry], latest);
+      writeCached(roomId, merged);
+      set({ roomId, entries: merged, revertingId: null });
+
+      return {
+        entry: res.entry,
+        scheduleRestored: res.schedule_restored,
+        placeRestored: res.place_restored,
+        placeRemovedId: res.place_removed_id,
+      };
+    } catch (err) {
+      set({ revertingId: null });
+      throw err;
+    }
+  },
+
   receiveRealtimeEntry: (entry) => {
     const state = get();
     if (state.roomId && state.roomId !== entry.room_id) return;
@@ -165,5 +283,5 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
     set({ roomId: entry.room_id, entries: next });
   },
 
-  reset: () => set({ roomId: null, entries: [], isLoading: false }),
+  reset: () => set({ roomId: null, entries: [], isLoading: false, revertingId: null }),
 }));

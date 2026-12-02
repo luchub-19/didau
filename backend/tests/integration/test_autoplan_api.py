@@ -708,14 +708,14 @@ async def test_unlock_place_removes_from_schedule_and_publishes_event(
 
 
 @pytest.mark.asyncio
-async def test_autoplan_preview_ignores_voting_places_in_schedule(client: AsyncClient) -> None:
-    """Nếu còn quán VOTING kẹt trong lịch cạnh quán ACCEPTED, preview AutoPlan vẫn loại bỏ quán VOTING."""
+async def test_autoplan_preview_keeps_manually_scheduled_places(client: AsyncClient) -> None:
+    """Các quán đã được người dùng chủ động thêm vào lịch (dù chưa ACCEPTED) vẫn được giữ đủ khi Re-plan."""
     room_data = await _create_room(client, "HostReplanFilter", "Phòng Replan Filter")
     room_id = room_data["room"]["id"]
     token = room_data["member_token"]
 
     p_accepted = await _create_place(client, room_id, token, "Phở Hòa", "FOOD")
-    p_voting = await _create_place(client, room_id, token, "Quán Đã Mở Khóa", "DRINK")
+    p_manual = await _create_place(client, room_id, token, "Quán Thêm Thủ Công", "DRINK")
 
     await client.patch(
         f"/api/v1/rooms/{room_id}/places/{p_accepted['id']}",
@@ -731,7 +731,7 @@ async def test_autoplan_preview_ignores_voting_places_in_schedule(client: AsyncC
     await client.post(
         f"/api/v1/rooms/{room_id}/schedule",
         headers={"X-Member-Token": token},
-        json={"place_id": p_voting["id"], "day_offset": 0, "start_minute": 1140, "end_minute": 1200},
+        json={"place_id": p_manual["id"], "day_offset": 0, "start_minute": 1140, "end_minute": 1200},
     )
 
     preview_res = await client.post(
@@ -744,6 +744,6 @@ async def test_autoplan_preview_ignores_voting_places_in_schedule(client: AsyncC
     assert data["used_fallback"] is False
     slot_place_ids = [s["place_id"] for s in data["slots"]]
     assert p_accepted["id"] in slot_place_ids
-    assert p_voting["id"] not in slot_place_ids
+    assert p_manual["id"] in slot_place_ids
 
 

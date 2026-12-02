@@ -115,14 +115,15 @@ describe('T-79: lưới lịch', () => {
     expect(html).not.toContain('data-testid="budget-meter"');
   });
 
-  it('vạch "bây giờ" chỉ khi ngày phòng là hôm nay và giờ nằm trong lưới', () => {
+  it('nhãn giờ hiện tại hiện đúng giờ và vị trí khi ngày phòng là hôm nay', () => {
     const today = new Date(2026, 10, 4, 19, 30);
     const withNow = render([item('a', 1080, 1140)], {
       room: { ...room, event_date: '2026-11-04' },
       now: today,
     });
-    // 19:30 − 17:00 = 150' → 160px
+    // 19:30 − 17:00 = 150' → 160px, kèm nhãn hiển thị giờ 19:30
     expect(withNow).toMatch(/data-testid="calendar-now"[^>]*style="top:160px"/);
+    expect(withNow).toContain('19:30');
     const otherDay = render([item('a', 1080, 1140)], { room: { ...room, event_date: '2026-11-05' }, now: today });
     expect(otherDay).not.toContain('data-testid="calendar-now"');
   });

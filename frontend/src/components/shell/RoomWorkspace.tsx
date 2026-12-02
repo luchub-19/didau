@@ -181,7 +181,7 @@ interface PlanColumnProps {
   children: React.ReactNode;
 }
 
-const PlanColumn: React.FC<PlanColumnProps> = ({ wide, open, onOpenChange, scheduleCount, hasConflicts, budgetText, budgetOver, children }) => {
+const PlanColumn: React.FC<PlanColumnProps> = ({ wide, open, onOpenChange, scheduleCount, hasConflicts, children }) => {
   const { t } = useTranslation();
   const panelId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -246,12 +246,6 @@ const PlanColumn: React.FC<PlanColumnProps> = ({ wide, open, onOpenChange, sched
           {scheduleCount > 0 && (
             <span className="text-caption px-2 py-0.5 rounded-full bg-surface-2 text-ink-2 tabular-nums">{scheduleCount}</span>
           )}
-          <span className="mt-auto flex flex-col items-center gap-0.5 text-caption text-ink-3">
-            <span>{t('room.workspace.budget')}</span>
-            <span className={`text-label font-semibold tabular-nums ${budgetOver ? 'text-warning' : 'text-ink-2'}`}>
-              {budgetText ?? '—'}
-            </span>
-          </span>
         </button>
       )}
 

@@ -149,16 +149,18 @@ class AutoPlanService:
             if isinstance(raw_existing, list):
                 existing_schedule = raw_existing
 
-        # Chỉ giữ lại các quán đang ở trạng thái ACCEPTED để tránh kéo quán đã mở khóa về VOTING vào lịch
-        accepted_place_ids: set[UUID] = {
-            p.place_id for p in places_summaries if p.status == PlaceStatus.ACCEPTED
+        # Giữ toàn bộ các quán đang có mặt trên lịch (chỉ loại quán đã bị REJECTED)
+        # Lưu ý: quán bị mở khóa bình chọn (ACCEPTED -> VOTING) đã được PlaceService tự rút khỏi lịch trước đó,
+        # nên mọi quán còn trên lịch đều là quán người dùng chủ động muốn xếp (kể cả quán thêm thủ công).
+        active_place_ids: set[UUID] = {
+            p.place_id for p in places_summaries if p.status != PlaceStatus.REJECTED
         }
 
         scheduled_place_ids: set[UUID] = set()
         merged_durations: dict[UUID, int] = {}
         for item in existing_schedule:
             pid = getattr(item, "place_id", None)
-            if pid is None or pid not in accepted_place_ids:
+            if pid is None or pid not in active_place_ids:
                 continue
             item_day = getattr(item, "day_offset", 0)
             if item_day == day_offset:
@@ -239,6 +241,39 @@ class AutoPlanService:
         planned_slots, dropped_places = await self.planner.plan_day(
             candidates, constraints
         )
+
+        # Nếu có quán bị rơi vì tổng thời lượng vượt khung giờ phòng (VD: 5 quán trong 6 tiếng),
+        # tự động co đều thời lượng (tối thiểu 30p/quán) để cố gắng xếp đủ tất cả các quán đang có trên lịch.
+        if dropped_places and len(candidates) > len(planned_slots):
+            window_min = max(60, end_minute - start_minute)
+            est_travel_reserve = max(0, (len(candidates) - 1) * 18)
+            usable_min = max(len(candidates) * 30, window_min - est_travel_reserve)
+            base_durs = {
+                c.place_id: merged_durations.get(c.place_id, 60) for c in candidates
+            }
+            total_base = sum(base_durs.values())
+            if total_base > usable_min:
+                ratio = usable_min / total_base
+                compressed: dict[UUID, int] = {}
+                for pid, dur in base_durs.items():
+                    scaled = max(30, int((dur * ratio) // 5) * 5)
+                    compressed[pid] = scaled
+                retry_constraints = PlanConstraints(
+                    event_date=event_date,
+                    day_offset=day_offset,
+                    num_days=1,
+                    start_minute=start_minute,
+                    end_minute=end_minute,
+                    meeting_point=meeting_point,
+                    member_origins=member_origins,
+                    duration_overrides=compressed,
+                    opening_hours_raw=raw_hours_map,
+                )
+                retry_slots, retry_dropped = await self.planner.plan_day(
+                    candidates, retry_constraints
+                )
+                if len(retry_slots) > len(planned_slots):
+                    planned_slots, dropped_places = retry_slots, retry_dropped
 
         total_travel_min = sum(s.travel_from_prev_min for s in planned_slots)
         cost_map = {p.place_id: p.estimated_cost for p in candidates}

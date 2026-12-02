@@ -41,11 +41,11 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     switch (variant) {
       case 'primary':
         variantClasses =
-          'bg-accent text-ink font-semibold [@media(hover:hover)]:hover:bg-accent-hover';
+          'bg-accent text-ink font-semibold shadow-xs [@media(hover:hover)]:hover:bg-accent-hover [@media(hover:hover)]:hover:shadow-[0_8px_22px_-6px_rgb(var(--color-accent)/0.55)]';
         break;
       case 'secondary':
         variantClasses =
-          'bg-surface-2 text-ink font-semibold border border-line [@media(hover:hover)]:hover:bg-line';
+          'bg-surface-2 text-ink font-semibold border border-line [@media(hover:hover)]:hover:bg-line [@media(hover:hover)]:hover:border-accent/40';
         break;
       case 'ghost':
         variantClasses =
@@ -53,7 +53,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         break;
       case 'danger':
         variantClasses =
-          'bg-danger-soft text-danger font-semibold border border-danger/20 [@media(hover:hover)]:hover:bg-danger/20';
+          'bg-danger-soft text-danger font-semibold border border-danger/20 [@media(hover:hover)]:hover:bg-danger/20 [@media(hover:hover)]:hover:border-danger/45';
         break;
     }
 

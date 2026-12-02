@@ -71,6 +71,9 @@ export {
   XCircle,
   Info,
   Sparkle,
+  Sun,
+  Moon,
+  Monitor,
 
   // Dải di chuyển trên lịch (T-90)
   Moped,

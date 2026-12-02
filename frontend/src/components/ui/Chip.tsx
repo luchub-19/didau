@@ -73,15 +73,16 @@ export const Chip: React.FC<ChipProps> = ({
 }) => {
   const { t } = useTranslation();
 
-  let stateClasses = 'bg-surface-2 text-ink-2 [@media(hover:hover)]:hover:bg-line';
+  let stateClasses =
+    'bg-surface-2 text-ink-2 border border-transparent [@media(hover:hover)]:hover:bg-line [@media(hover:hover)]:hover:border-accent/35 [@media(hover:hover)]:hover:text-ink';
 
   if (selected) {
     if (category && CATEGORY_STYLES[category]) {
       const cat = CATEGORY_STYLES[category];
-      stateClasses = `${cat.soft} ${cat.text} ${cat.activeRing} font-semibold`;
+      stateClasses = `${cat.soft} ${cat.text} ${cat.activeRing} font-semibold shadow-xs`;
     } else {
       stateClasses =
-        'bg-accent-soft text-accent-text border border-accent/20 font-semibold';
+        'bg-accent-soft text-accent-text border border-accent/35 font-semibold shadow-xs';
     }
   }
 

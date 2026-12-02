@@ -152,7 +152,7 @@ describe('T-21: Frontend UI - Drag-and-Drop Schedule Builder & Conflict Alert Ba
       expect(html).toContain('Thêm địa điểm vào lịch trình');
       expect(html).toContain('Chọn địa điểm');
       expect(html).toContain('Cà Phê Trứng 3T');
-      expect(html).toContain('Ngày 1');
+      expect(html).not.toContain('Ngày 1');
       expect(html).toContain('Khung giờ hoạt động');
       expect(html).toContain('Ghi chú (tùy chọn)');
       expect(html).toContain('Thêm vào lịch');
@@ -251,8 +251,8 @@ describe('T-21: Frontend UI - Drag-and-Drop Schedule Builder & Conflict Alert Ba
     });
   });
 
-  describe('8. Khung giờ phòng & khóa Export khi trùng giờ', () => {
-    it('AddScheduleItemModal ẩn nút thêm và hiện cảnh báo khi chọn giờ ngoài khung giờ phòng', () => {
+  describe('8. Khung giờ phòng & khóa Export / Vào lịch khi trùng giờ', () => {
+    it('AddScheduleItemModal khóa nút thêm và hiện cảnh báo khi chọn giờ ngoài khung giờ phòng, không hiện chọn nhiều ngày', () => {
       const eveningRoom = { start_minute: 1020, end_minute: 1380 }; // 17:00 – 23:00
 
       // Chọn 09:00 – 10:30 (ngoài khung 17:00 – 23:00)
@@ -270,9 +270,12 @@ describe('T-21: Frontend UI - Drag-and-Drop Schedule Builder & Conflict Alert Ba
       expect(outsideHtml).toContain('data-testid="outside-room-window-warning"');
       expect(outsideHtml).toContain('17:00');
       expect(outsideHtml).toContain('23:00');
-      expect(outsideHtml).not.toContain('Thêm vào lịch');
+      expect(outsideHtml).not.toContain('Ngày 2');
+      expect(outsideHtml).toMatch(
+        /data-testid="add-schedule-submit-btn"[^>]*disabled|disabled=""[^>]*data-testid="add-schedule-submit-btn"/,
+      );
 
-      // Khi khung giờ nằm gọn trong khung phòng (mặc định hoặc 18:00 – 19:30) → hiện lại nút thêm
+      // Khi khung giờ nằm gọn trong khung phòng (18:00 – 19:30) → mở khóa nút thêm
       const insideHtml = renderToStaticMarkup(
         <AddScheduleItemModal
           isOpen={true}
@@ -286,6 +289,9 @@ describe('T-21: Frontend UI - Drag-and-Drop Schedule Builder & Conflict Alert Ba
       );
       expect(insideHtml).not.toContain('data-testid="outside-room-window-warning"');
       expect(insideHtml).toContain('Thêm vào lịch');
+      expect(insideHtml).not.toMatch(
+        /data-testid="add-schedule-submit-btn"[^>]*disabled|disabled=""[^>]*data-testid="add-schedule-submit-btn"/,
+      );
     });
 
     it('CalendarColumn hiển thị banner cảnh báo trùng giờ rõ ràng và khóa nút Export plan cho tới khi hết trùng', () => {
@@ -326,8 +332,11 @@ describe('T-21: Frontend UI - Drag-and-Drop Schedule Builder & Conflict Alert Ba
       expect(conflictHtml).toMatch(
         /data-testid="export-plan-btn"[^>]*disabled|disabled=""[^>]*data-testid="export-plan-btn"/,
       );
+      expect(conflictHtml).toMatch(
+        /data-testid="add-to-calendar-btn"[^>]*disabled|disabled=""[^>]*data-testid="add-to-calendar-btn"/,
+      );
 
-      // Khi hết trùng giờ → ẩn banner cảnh báo và mở lại nút Export plan
+      // Khi hết trùng giờ → ẩn banner cảnh báo và mở lại nút Export plan + Vào lịch
       const fixedB: ScheduleItem = { ...b, start_minute: 1140, end_minute: 1200 };
       const cleanHtml = renderToStaticMarkup(
         <CalendarColumn
@@ -344,6 +353,9 @@ describe('T-21: Frontend UI - Drag-and-Drop Schedule Builder & Conflict Alert Ba
       expect(cleanHtml).toContain('data-testid="export-plan-btn"');
       expect(cleanHtml).not.toMatch(
         /data-testid="export-plan-btn"[^>]*disabled|disabled=""[^>]*data-testid="export-plan-btn"/,
+      );
+      expect(cleanHtml).not.toMatch(
+        /data-testid="add-to-calendar-btn"[^>]*disabled|disabled=""[^>]*data-testid="add-to-calendar-btn"/,
       );
     });
   });

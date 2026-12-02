@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   SignOut,
   TextField,
+  ThemeSwitcher,
   Trash,
   Users,
   toast,
@@ -349,7 +350,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onGoHome }) => {
             <ArrowLeft size={18} aria-hidden="true" />
             <span>{t('admin.backHome')}</span>
           </button>
-          <LanguageSwitcher />
+          <div className="flex items-center gap-2">
+            <ThemeSwitcher tone="app" />
+            <LanguageSwitcher />
+          </div>
         </header>
 
         <main className="flex-1 flex items-center justify-center p-4">
@@ -429,6 +433,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onGoHome }) => {
           </div>
 
           <div className="flex items-center gap-2">
+            <ThemeSwitcher tone="app" />
             <Button size="md" variant="secondary" onClick={handleRefreshAll} loading={loading}>
               <ArrowsClockwise size={15} aria-hidden="true" />
               <span className="hidden sm:inline">{t('admin.refresh')}</span>

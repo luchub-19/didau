@@ -219,7 +219,7 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
                 aria-selected={activeRightTab === 'map'}
                 onClick={() => setRightTab('map')}
                 data-testid="desktop-tab-map"
-                className={`inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-caption font-semibold transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-caption font-semibold pressable ${
                   activeRightTab === 'map' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink'
                 }`}
               >
@@ -232,7 +232,7 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
                 aria-selected={activeRightTab === 'calendar'}
                 onClick={() => setRightTab('calendar')}
                 data-testid="desktop-tab-calendar"
-                className={`relative inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-caption font-semibold transition-colors ${
+                className={`relative inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-caption font-semibold pressable ${
                   activeRightTab === 'calendar' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink'
                 }`}
               >

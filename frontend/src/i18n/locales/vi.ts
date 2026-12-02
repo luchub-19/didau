@@ -1803,13 +1803,19 @@ export const vi = {
   history: {
     buttonLabel: 'Lịch sử chỉnh sửa',
     title: 'Lịch sử chỉnh sửa',
-    subtitle: 'Ghi lại xóa địa điểm, đổi thứ tự chặng và chỉnh lịch theo từng thành viên.',
+    subtitle: 'Ghi lại xóa địa điểm, đổi thứ tự chặng, chỉnh lịch và các mốc quay lại theo từng thành viên.',
     empty: 'Chưa có thay đổi nào được ghi lại trong phòng này.',
+    revert: 'Quay lại',
+    reverting: 'Đang quay lại…',
+    revertTitle: 'Quay lại trạng thái ngay trước thao tác này',
+    revertSuccess: 'Đã quay lại lịch sử trước khi [{{action}}] ({{time}})',
+    revertError: 'Không thể quay lại mốc lịch sử này.',
     filters: {
       all: 'Tất cả',
       place_deleted: 'Xóa quán',
       activity_reordered: 'Thứ tự chặng',
       schedule_changed: 'Lịch trình',
+      reverted: 'Quay lại',
     },
     entries: {
       placeDeleted: 'Đã xóa quán "{{name}}"',
@@ -1820,6 +1826,7 @@ export const vi = {
       scheduleMoved: 'Cập nhật lịch trình ({{detail}})',
       scheduleDeleted: 'Xóa "{{name}}" khỏi lịch',
       scheduleAutoPlan: 'Áp dụng tự xếp lịch trình ({{count}} điểm)',
+      reverted: '{{actor}} đã quay lại lịch sử trước khi [{{action}}] ({{time}})',
     },
   },
 };

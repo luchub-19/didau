@@ -23,6 +23,17 @@ function placeNameForSchedule(placeId: string): string {
   );
 }
 
+function snapshotScheduleItems(items: readonly ScheduleItem[]): Record<string, unknown>[] {
+  return items.map((it) => ({
+    place_id: it.place_id,
+    day_offset: it.day_offset ?? 0,
+    start_minute: it.start_minute,
+    end_minute: it.end_minute,
+    order_index: it.order_index,
+    note: it.note ?? null,
+  }));
+}
+
 function recordScheduleHistory(roomId: string, summary: string, details: Record<string, unknown>): void {
   const me = useRoomStore.getState().currentMember;
   if (!me) return;
@@ -126,6 +137,7 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
   },
 
   addItem: async (roomId: string, data: CreateScheduleItemRequest) => {
+    const beforeSnapshot = snapshotScheduleItems(get().items);
     set({ isLoading: true, error: null });
     try {
       const item = await scheduleApi.createScheduleItem(roomId, data);
@@ -139,7 +151,12 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
           name: placeNameForSchedule(item.place_id),
           range: `${minuteToTimeString(item.start_minute)}–${minuteToTimeString(item.end_minute)}`,
         }),
-        { kind: 'add', itemId: item.id, placeId: item.place_id },
+        {
+          kind: 'add',
+          itemId: item.id,
+          placeId: item.place_id,
+          before_snapshot: { schedule_items: beforeSnapshot },
+        },
       );
       return item;
     } catch (err: unknown) {
@@ -193,7 +210,11 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
       recordScheduleHistory(
         roomId,
         i18n.t('history.entries.scheduleMoved', { detail }),
-        { kind: 'move', count: updates.length },
+        {
+          kind: 'move',
+          count: updates.length,
+          before_snapshot: { schedule_items: snapshotScheduleItems(before) },
+        },
       );
       return updated;
     } catch (err: unknown) {
@@ -207,6 +228,7 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
   },
 
   deleteItem: async (roomId: string, itemId: string) => {
+    const beforeSnapshot = snapshotScheduleItems(get().items);
     const existing = get().items.find((i) => i.id === itemId);
     try {
       await scheduleApi.deleteScheduleItem(roomId, itemId);
@@ -219,7 +241,12 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
           i18n.t('history.entries.scheduleDeleted', {
             name: placeNameForSchedule(existing.place_id),
           }),
-          { kind: 'delete', itemId, placeId: existing.place_id },
+          {
+            kind: 'delete',
+            itemId,
+            placeId: existing.place_id,
+            before_snapshot: { schedule_items: beforeSnapshot },
+          },
         );
       }
     } catch (err: unknown) {
@@ -245,6 +272,7 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
   },
 
   applyAutoPlan: async (roomId: string, data: AutoPlanApplyRequest) => {
+    const beforeSnapshot = snapshotScheduleItems(get().items);
     set({ isAutoPlanLoading: true, autoPlanError: null });
     try {
       const items = await scheduleApi.applyAutoPlan(roomId, data);
@@ -253,7 +281,11 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
       recordScheduleHistory(
         roomId,
         i18n.t('history.entries.scheduleAutoPlan', { count: sorted.length }),
-        { kind: 'auto_plan', count: sorted.length },
+        {
+          kind: 'auto_plan',
+          count: sorted.length,
+          before_snapshot: { schedule_items: beforeSnapshot },
+        },
       );
       return sorted;
     } catch (err: unknown) {

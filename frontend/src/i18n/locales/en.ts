@@ -1804,13 +1804,19 @@ export const en: Messages = {
   history: {
     buttonLabel: 'Change history',
     title: 'Version history',
-    subtitle: 'Tracks deleted places, reordered activity stages, and schedule changes.',
+    subtitle: 'Tracks deleted places, reordered stages, schedule edits, and revert checkpoints.',
     empty: 'No changes recorded in this room yet.',
+    revert: 'Revert',
+    reverting: 'Reverting…',
+    revertTitle: 'Restore the state right before this change',
+    revertSuccess: 'Reverted to before [{{action}}] ({{time}})',
+    revertError: 'Could not revert to this history point.',
     filters: {
       all: 'All',
       place_deleted: 'Deleted place',
       activity_reordered: 'Stage order',
       schedule_changed: 'Schedule',
+      reverted: 'Reverted',
     },
     entries: {
       placeDeleted: 'Deleted "{{name}}"',
@@ -1821,6 +1827,7 @@ export const en: Messages = {
       scheduleMoved: 'Updated schedule ({{detail}})',
       scheduleDeleted: 'Removed "{{name}}" from schedule',
       scheduleAutoPlan: 'Applied auto-schedule ({{count}} stops)',
+      reverted: '{{actor}} reverted to before [{{action}}] ({{time}})',
     },
   },
 };

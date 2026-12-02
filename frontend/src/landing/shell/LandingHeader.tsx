@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Wordmark } from '../../components/shell/Wordmark';
 import { SignIn, SignOut, User } from '../../components/ui/Icon';
+import { ThemeSwitcher } from '../../components/ui/ThemeSwitcher';
 import { LandingButton } from './LandingButton';
 import { LandingLangSwitch } from './LandingLangSwitch';
 import { useScrolledPast } from './ctaState';
@@ -101,6 +102,7 @@ export const LandingHeader: React.FC<LandingHeaderProps> = ({
           <LandingButton size="sm" variant="ghost" onClick={onJoin}>
             {t('landing.nav.join')}
           </LandingButton>
+          <ThemeSwitcher tone="landing" />
           <LandingLangSwitch />
         </nav>
       </div>

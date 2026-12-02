@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Copy, ShareNetwork, IconButton } from '../ui';
+import { ArrowLeft, Copy, ShareNetwork, IconButton, ThemeSwitcher } from '../ui';
 import { copyText, shareRoom } from '../room/shareRoom';
 import { useRoomPhase, type UseRoomPhaseResult } from '../../room/useRoomPhase';
 import { PhaseStepper } from './PhaseStepper';
@@ -93,9 +93,10 @@ export const RoomTopBar: React.FC<RoomTopBarProps> = ({
           <PhaseStepper step={step} viewStep={viewStep} onViewStep={setViewStep} className="hidden md:block flex-shrink-0" />
         )}
 
-        {/* Bên phải: N đang xem · lịch sử · mời · avatar */}
+        {/* Bên phải: N đang xem · giao diện · lịch sử · mời · avatar */}
         <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
           {viewers}
+          <ThemeSwitcher tone="app" />
           {historyButton}
 
           <IconButton

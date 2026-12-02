@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { Member, Room } from '../../types';
 import { Avatar, Card, CaretDown, LanguageSwitcher, Segmented, Sheet } from '../ui';
 import { InviteCard } from '../room/InviteCard';
-import { formatMoney, formatTimeRange } from '../../i18n/format';
+import { formatTimeRange } from '../../i18n/format';
 import { useLanguage } from '../../i18n/useLanguage';
 import { useTheme, type Theme } from '../../theme/useTheme';
 import { usePresenceStore } from '../../store/usePresenceStore';
@@ -246,7 +246,6 @@ export const IdentityMenu: React.FC<IdentityMenuProps> = ({
     [t('room.summary.totalSchedule'), scheduleCount],
     [t('room.summary.tieBreakStrategy'), t(`group.strategy.${room.tie_break_strategy}`)],
   );
-  if (room.budget_limit) rows.push([t('room.summary.budgetPerPerson'), formatMoney(room.budget_limit, lang)]);
 
   return (
     <>
