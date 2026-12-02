@@ -466,14 +466,14 @@ async def test_update_place_forbidden_for_other_member(client: AsyncClient) -> N
     )
     place_id = create_res.json()["id"]
 
-    # User 2 cố gắng sửa quán do User 1 tạo
+    # Bình đẳng thành viên: User 2 trong cùng phòng được phép sửa quán
     patch_res = await client.patch(
         f"/api/v1/rooms/{room_id}/places/{place_id}",
-        json={"notes": "Hacker edit"},
+        json={"notes": "Peer edit"},
         headers={"X-Member-Token": user2["member_token"]},
     )
-    assert patch_res.status_code == 403
-    assert patch_res.json()["error"]["code"] == "FORBIDDEN_HOST_ONLY"
+    assert patch_res.status_code == 200
+    assert patch_res.json()["notes"] == "Peer edit"
 
 
 @pytest.mark.asyncio
@@ -557,13 +557,13 @@ async def test_delete_place_forbidden_for_other_member(client: AsyncClient) -> N
     )
     place_id = create_res.json()["id"]
 
-    # User 2 cố gắng xóa
+    # Bình đẳng thành viên: User 2 trong cùng phòng được phép xóa quán
     del_res = await client.delete(
         f"/api/v1/rooms/{room_id}/places/{place_id}",
         headers={"X-Member-Token": user2["member_token"]},
     )
-    assert del_res.status_code == 403
-    assert del_res.json()["error"]["code"] == "FORBIDDEN_HOST_ONLY"
+    assert del_res.status_code == 200
+    assert del_res.json()["success"] is True
 
 
 @pytest.mark.asyncio
