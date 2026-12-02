@@ -9,6 +9,7 @@ import { useDecisionStore } from '../store/useDecisionStore';
 import { useActivityStore } from '../store/useActivityStore';
 import { useScheduleStore } from '../store/useScheduleStore';
 import { useDiscussionStore } from '../store/useDiscussionStore';
+import { useHistoryStore } from '../store/useHistoryStore';
 import type { Place, SelfMember } from '../types';
 
 import {
@@ -25,6 +26,7 @@ import {
 
 import {
   ActivityRoomLayout,
+  HistoryButton,
   IdentityMenu,
   RoomShell,
   ViewersButton,
@@ -66,7 +68,6 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
     room,
     members,
     currentMember,
-    isHost,
     places,
     schedule,
     conflicts,
@@ -76,11 +77,15 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
     reload,
     ws,
   } = useRoom(roomId);
+  // Bình đẳng toàn bộ thành viên trong phòng (Google Docs/Sheets style)
+  const canEdit = Boolean(currentMember);
 
   const deletePlace = usePlaceStore((s) => s.deletePlace);
   const updatePlace = usePlaceStore((s) => s.updatePlace);
   const updateRoom = useRoomStore((s) => s.updateRoom);
   const addScheduleItem = useScheduleStore((s) => s.addItem);
+  const fetchHistory = useHistoryStore((s) => s.fetchHistory);
+  const recordHistory = useHistoryStore((s) => s.recordAction);
 
   const initActivityRoom = useActivityStore((s) => s.initForRoom);
   const activities = useActivityStore((s) => s.activities);
@@ -108,8 +113,9 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
   useEffect(() => {
     if (room && currentMember) {
       void initDiscussionHistory(room.id, currentMember.id);
+      void fetchHistory(room.id);
     }
-  }, [room, currentMember, initDiscussionHistory]);
+  }, [room, currentMember, initDiscussionHistory, fetchHistory]);
 
   // Dong bo read cursor giua nhieu tab cung user bang storage event (Spec 2.10)
   useEffect(() => {
@@ -289,9 +295,25 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
 
   const handleConfirmDeletePlace = async () => {
     if (!placeToDelete) return;
+    const targetPlace = places.find((p) => p.id === placeToDelete);
     setIsDeletingPlace(true);
     try {
       await deletePlace(roomId, placeToDelete);
+      if (currentMember) {
+        void recordHistory(roomId, {
+          actionType: 'place_deleted',
+          summary: t('history.entries.placeDeleted', {
+            name: targetPlace?.name ?? placeToDelete,
+          }),
+          details: {
+            placeId: placeToDelete,
+            placeName: targetPlace?.name ?? null,
+          },
+          actorNickname: currentMember.nickname,
+          actorAvatarUrl: currentMember.avatar_url,
+          memberId: currentMember.id,
+        });
+      }
       toast.success(t('room.deletePlaceSuccess'));
       setPlaceToDelete(null);
     } catch (err: unknown) {
@@ -437,12 +459,13 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
       topBarViewers={
         <ViewersButton members={members} currentMember={currentMember} isConnected={ws.isConnected} />
       }
+      topBarHistory={<HistoryButton roomId={room.id} />}
       topBarIdentity={
         <IdentityMenu
           room={room}
           members={members}
           currentMember={currentMember}
-          isHost={isHost}
+          isHost={canEdit}
           isConnected={ws.isConnected}
           placesCount={places.length}
           scheduleCount={schedule.length}
@@ -494,7 +517,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
             places={places}
             members={members as SelfMember[]}
             currentMemberId={currentMember?.id}
-            isHost={isHost}
+            isHost={canEdit}
             onOriginChange={handleOriginChange}
             onOpenAddModal={handleOpenAddModal}
             onDeletePlace={handleRequestDeletePlace}
@@ -509,7 +532,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
           <MapPanel
             room={room}
             places={places}
-            isHost={isHost}
+            isHost={canEdit}
             isVotingDisabled={false}
             onOriginChange={handleOriginChange}
             showSearch
@@ -522,7 +545,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
             items={schedule}
             places={places}
             members={members}
-            isHost={isHost}
+            isHost={canEdit}
             onOpenAddModal={() => setIsAddScheduleOpen(true)}
           />
         }
@@ -564,7 +587,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
           setDecideIntent(null);
         }}
         roomId={roomId}
-        isHost={isHost}
+        isHost={canEdit}
         initialMode={decideIntent?.mode}
         startChoosing={decideIntent?.chooseMode}
         hideRevealHost

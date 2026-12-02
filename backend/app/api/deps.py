@@ -6,9 +6,8 @@ from fastapi import Depends, Header
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import AsyncSessionLocal
-from app.core.exceptions import ForbiddenHostOnlyError, UnauthorizedError
+from app.core.exceptions import UnauthorizedError
 from app.core.state_version import record_state_version
-from app.domain.enums import MemberRole
 from app.domain.models.member import Member
 from app.domain.patterns.event_bus import IEventBus, InMemoryEventBus
 from app.repositories import (
@@ -155,15 +154,5 @@ async def get_current_member(
 async def get_current_host(
     current_member: Annotated[Member, Depends(get_current_member)],
 ) -> Member:
-    """Dependency đảm bảo người dùng hiện tại là HOST của phòng."""
-    role_val = (
-        current_member.role.value
-        if isinstance(current_member.role, MemberRole)
-        else str(current_member.role)
-    )
-    if role_val != MemberRole.HOST.value:
-        raise ForbiddenHostOnlyError(
-            message="Thao tác này chỉ dành riêng cho Chủ phòng (HOST).",
-            details={"member_id": str(current_member.id), "role": role_val},
-        )
+    """Dependency phân quyền bình đẳng (Google Docs style): mọi thành viên hợp lệ trong phòng đều được thao tác."""
     return current_member

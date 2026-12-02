@@ -1,10 +1,12 @@
 import type {
   ExpressionSpecification,
   FilterSpecification,
+  GeoJSONSource,
   Map as MapLibreMap,
   MapMouseEvent,
 } from 'maplibre-gl';
 import type { Poi, PlaceCategory } from '../../types';
+import { viewportSnapshotRegion, type CityGuess } from '../../room/city';
 import { useMapStore, type BrandFocus } from '../../store/useMapStore';
 import {
   DOT_SIZE,
@@ -95,17 +97,22 @@ export const BASEMAP_POI_KEEP_FILTER: ExpressionSpecification = [
   ],
 ];
 
-/** Lớp nền đã gắn điều kiện ẩn (mỗi map một lần; style mới = map mới ở MapView nên tự áp lại). */
+/** Lớp nền đã gắn điều kiện ẩn + lưu filter gốc để bật lại khi lia sang tỉnh ngoài HCM/HN. */
 const hiddenApplied = new WeakMap<MapLibreMap, Set<string>>();
+const originalBasemapFilters = new WeakMap<MapLibreMap, Map<string, FilterSpecification | undefined>>();
+const loadedSnapshotCity = new WeakMap<MapLibreMap, CityGuess>();
 
 /** Ẩn POI nền nhóm mình thay thế. Trả về id các lớp đã sửa. Style raster dự phòng không có lớp nào. */
 export function hideBasemapPois(map: MapLibreMap): string[] {
   const done = hiddenApplied.get(map) ?? new Set<string>();
   hiddenApplied.set(map, done);
+  const saved = originalBasemapFilters.get(map) ?? new Map<string, FilterSpecification | undefined>();
+  originalBasemapFilters.set(map, saved);
   const changed: string[] = [];
   for (const layer of map.getStyle()?.layers ?? []) {
     if (layer.type !== 'symbol' || layer['source-layer'] !== 'poi' || done.has(layer.id)) continue;
-    const orig = map.getFilter(layer.id);
+    const orig = (map.getFilter(layer.id) ?? undefined) as FilterSpecification | undefined;
+    if (!saved.has(layer.id)) saved.set(layer.id, orig);
     try {
       map.setFilter(
         layer.id,
@@ -118,6 +125,96 @@ export function hideBasemapPois(map: MapLibreMap): string[] {
     }
   }
   return changed;
+}
+
+/** Khôi phục POI nền (chỉ gọi khi khung nhìn nằm hoàn toàn ngoài vùng an toàn HCM & HN). */
+export function showBasemapPois(map: MapLibreMap): void {
+  const done = hiddenApplied.get(map);
+  const saved = originalBasemapFilters.get(map);
+  if (!done || !saved) return;
+  for (const layerId of Array.from(done)) {
+    if (!map.getLayer(layerId)) continue;
+    try {
+      const orig = saved.get(layerId);
+      map.setFilter(layerId, orig ?? null);
+      done.delete(layerId);
+    } catch (err) {
+      console.warn('[PoiLayer] khong bat lai duoc POI nen', layerId, err);
+    }
+  }
+}
+
+/** Nạp đúng GeoJSON snapshot HCM hoặc HN khi người dùng lia sang vùng đó. */
+export function setPoiSnapshotCity(map: MapLibreMap, city: CityGuess): void {
+  if (loadedSnapshotCity.get(map) === city) return;
+  const src = map.getSource(POI_SOURCE) as GeoJSONSource | undefined;
+  if (!src || typeof src.setData !== 'function') return;
+  loadedSnapshotCity.set(map, city);
+  src.setData(poiDataUrl(city));
+}
+
+const RESTORE_BASEMAP_DEBOUNCE_MS = 900;
+
+/**
+ * Đồng bộ lớp POI cho cả nước với ưu tiên tuyệt đối KHÔNG TRÙNG ở HCM & HN:
+ * - Chạm vùng đệm HCM/HN (~28 km quanh biên): Ẩn POI nền NGAY LẬP TỨC (0 ms) + nạp snapshot tương ứng.
+ * - Ra ngoài hoàn toàn cả 2 vùng đệm (Đà Nẵng, Cà Mau...): chờ ổn định 900 ms và kiểm tra lại một lần nữa
+ *   trước khi bật lại POI nền.
+ */
+export function attachNationwidePoiSync(
+  map: MapLibreMap,
+  initialCity?: string | null,
+): () => void {
+  loadedSnapshotCity.set(map, (initialCity ?? 'HCM').toLowerCase() === 'hn' ? 'HN' : 'HCM');
+  let restoreTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const getRegion = () => {
+    const b = map.getBounds();
+    return viewportSnapshotRegion({
+      west: b.getWest(),
+      south: b.getSouth(),
+      east: b.getEast(),
+      north: b.getNorth(),
+    });
+  };
+
+  const syncNow = () => {
+    const region = getRegion();
+    if (region !== null) {
+      if (restoreTimer !== null) {
+        clearTimeout(restoreTimer);
+        restoreTimer = null;
+      }
+      hideBasemapPois(map);
+      setPoiSnapshotCity(map, region);
+      return;
+    }
+
+    if (restoreTimer !== null) clearTimeout(restoreTimer);
+    restoreTimer = setTimeout(() => {
+      restoreTimer = null;
+      // Kiểm tra lại trước khi mở POI nền — lỡ người dùng vừa lia ngược về HCM/HN thì giữ ẩn.
+      const recheck = getRegion();
+      if (recheck !== null) {
+        hideBasemapPois(map);
+        setPoiSnapshotCity(map, recheck);
+        return;
+      }
+      showBasemapPois(map);
+    }, RESTORE_BASEMAP_DEBOUNCE_MS);
+  };
+
+  syncNow();
+  map.on('moveend', syncNow);
+  const cleanup = () => {
+    if (restoreTimer !== null) {
+      clearTimeout(restoreTimer);
+      restoreTimer = null;
+    }
+    map.off('moveend', syncNow);
+  };
+  map.on('remove', cleanup);
+  return cleanup;
 }
 
 export function getCssColor(varName: string, fallback: string): string {

@@ -11,6 +11,8 @@ from app.api.deps import (
     get_room_repository,
     get_vote_repository,
 )
+from app.core.exceptions import AppException
+from app.core.rate_limiter import place_submission_limiter
 from app.domain.models.member import Member
 from app.domain.patterns.event_bus import IEventBus
 from app.repositories import (
@@ -61,6 +63,14 @@ async def create_place(
 ) -> PlaceResponse:
     """Thêm địa điểm đề xuất mới, tự động nhận diện danh mục và phát sự kiện PLACE_ADDED."""
     _ensure_room_access(current_member, room_id)
+    allowed, retry_after = place_submission_limiter.check(f"{room_id}:{current_member.id}")
+    if not allowed:
+        raise AppException(
+            code="PLACE_RATE_LIMITED",
+            message=f"Bạn thêm quán hơi nhanh rồi, chờ khoảng {retry_after} giây nữa rồi thêm tiếp nhé!",
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            details={"retry_after": retry_after},
+        )
     result = await place_service.add_place(
         room_id=room_id,
         member_id=current_member.id,

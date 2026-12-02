@@ -7,8 +7,14 @@ import { CITY_CENTER, FALLBACK_MAP_STYLE, MAP_STYLE_URL } from '../../config';
 import { useMapStore } from '../../store/useMapStore';
 import { usePlaceStore } from '../../store/usePlaceStore';
 import { useScheduleStore } from '../../store/useScheduleStore';
-import type { Place, Poi, Room } from '../../types';
-import { highlightPoi, installPoiLayer, setRoomExcluded, updatePoiLayerTheme } from './PoiLayer';
+import type { Place, Poi, Room, SelfMember } from '../../types';
+import {
+  attachNationwidePoiSync,
+  highlightPoi,
+  installPoiLayer,
+  setRoomExcluded,
+  updatePoiLayerTheme,
+} from './PoiLayer';
 import {
   ROOM_PLACES_LAYER,
   installRoomPlacesLayer,
@@ -87,6 +93,7 @@ export function MapView({
   const placesLoading = usePlaceStore((s) => s.isLoading);
   const layout = useWorkspaceLayout();
   const { lang } = useLanguage();
+  const currentMember = useRoomStore((s) => s.currentMember) as SelfMember | null;
   const groupCenter = useAlgoStore((s) => s.groupCenter);
   const showRadius = useAlgoStore((s) => s.showRadius);
   const radiusCenter = showRadius && centerVisible(groupCenter) ? groupCenter.center : null;
@@ -167,6 +174,7 @@ export function MapView({
             yieldTo: [ROOM_PLACES_LAYER],
             city: initialCity.current,
           });
+          attachNationwidePoiSync(m, initialCity.current);
           installRoomPlacesLayer(m, (id) => !pinning() && useMapStore.getState().selectPlace(id));
           installRouteLayer(m);
         } catch (err) {
@@ -199,6 +207,28 @@ export function MapView({
       setMapReady(false);
     };
   }, [t]);
+
+  // Tự động đưa khung nhìn bản đồ về khu vực người dùng vừa chia sẻ vị trí (hỗ trợ cả nước).
+  const hasAutoCenteredOnOrigin = useRef(false);
+  useEffect(() => {
+    if (!map || !mapReady || hasAutoCenteredOnOrigin.current) return;
+    const lat = currentMember?.origin_lat;
+    const lng = currentMember?.origin_lng;
+    if (lat == null || lng == null) return;
+    hasAutoCenteredOnOrigin.current = true;
+    const reduce =
+      typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    try {
+      map.flyTo({
+        center: [lng, lat],
+        zoom: 13.5,
+        duration: reduce ? 0 : 700,
+        essential: true,
+      });
+    } catch (err) {
+      console.warn('[MapView] loi tu dong scale toi vi tri nguoi dung', err);
+    }
+  }, [map, mapReady, currentMember?.origin_lat, currentMember?.origin_lng]);
 
   // Khung ban do doi kich thuoc (cot Ke hoach mo/thu, doi giai doan, xoay man hinh, tab mobile hien lai)
   // -> map.resize(). Thay meo dispatchEvent('resize') cu (T-67).

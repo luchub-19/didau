@@ -500,13 +500,14 @@ async def test_update_room_member_forbidden_and_invalid_window(client: AsyncClie
         )
     ).json()
 
-    forbidden = await client.patch(
+    # Bình đẳng thành viên: mọi thành viên trong phòng đều được sửa phòng; start >= end vẫn 422
+    allowed = await client.patch(
         f"/api/v1/rooms/{room_id}",
         json={"title": "Đổi tên"},
         headers={"X-Member-Token": joined["member_token"]},
     )
-    assert forbidden.status_code == 403
-    assert forbidden.json()["error"]["code"] == "FORBIDDEN_HOST_ONLY"
+    assert allowed.status_code == 200
+    assert allowed.json()["title"] == "Đổi tên"
 
     invalid = await client.patch(
         f"/api/v1/rooms/{room_id}",

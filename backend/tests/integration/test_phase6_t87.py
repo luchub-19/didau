@@ -406,7 +406,8 @@ def test_priority_10_members_x_30_places_timing(client: TestClient) -> None:
     for i, who in enumerate(members):
         _share(client, room, who, (10.70 + i * 0.012, 106.62 + i * 0.01))
     for j in range(30):
-        _place(client, room, host, f"Q{j}", (10.72 + j * 0.004, 106.64 + (j % 7) * 0.01), open_minute=600 + (j % 4) * 180, close_minute=1380)
+        # Chia đều 30 quán cho 10 thành viên (3 quán/người) để khớp kịch bản thật và không chạm rate-limit 5 quán/phút
+        _place(client, room, members[j % len(members)], f"Q{j}", (10.72 + j * 0.004, 106.64 + (j % 7) * 0.01), open_minute=600 + (j % 4) * 180, close_minute=1380)
     url = f"/api/v1/rooms/{room['id']}/places?sort=priority"
     client.get(url, headers=host["h"])  # làm nóng
     t = time.perf_counter()

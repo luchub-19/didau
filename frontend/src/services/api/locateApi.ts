@@ -15,11 +15,29 @@ export interface LocateLinkResult {
   name: string | null;
 }
 
+export interface LocateSearchOptions {
+  city?: string;
+  lat?: number;
+  lng?: number;
+}
+
 export const locateApi = {
   /** Chỉ gọi khi người dùng bấm Tìm (luật Nominatim: không gọi theo từng phím gõ). */
-  async searchAddress(roomId: string, q: string, city?: string): Promise<LocateCandidate[]> {
+  async searchAddress(
+    roomId: string,
+    q: string,
+    cityOrOpts?: string | LocateSearchOptions,
+  ): Promise<LocateCandidate[]> {
+    const opts: LocateSearchOptions =
+      typeof cityOrOpts === 'string' ? { city: cityOrOpts } : (cityOrOpts ?? {});
+    const params: Record<string, string | number> = { q };
+    if (opts.city) params.city = opts.city;
+    if (opts.lat != null && opts.lng != null) {
+      params.lat = opts.lat;
+      params.lng = opts.lng;
+    }
     const res = await apiClient.get<LocateCandidate[]>(`/rooms/${roomId}/locate/search`, {
-      params: city ? { q, city } : { q },
+      params,
     });
     return res.data;
   },

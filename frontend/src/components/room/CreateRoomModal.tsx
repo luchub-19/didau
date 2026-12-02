@@ -1,13 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, CaretDown, CharacterAvatar, Chip, Sheet, Shuffle, TextField, randomSeed, toast } from '../ui';
+import { Button, CharacterAvatar, Chip, Sheet, Shuffle, TextField, randomSeed, toast } from '../ui';
 import { useRoomStore } from '../../store/useRoomStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { describeRoomError } from './roomErrors';
-import { BudgetChips } from './BudgetChips';
 import { minuteToTimeString, timeStringToMinute } from '../../i18n/format';
-import { SHOW_BUDGET_IN_CREATE, buildCreatePayload, localIsoDate, type BudgetChoice } from '../../room/createRoom';
-import { PLACE_LIMIT_CHOICES } from '../../room/placeLimit';
+import { buildCreatePayload, localIsoDate } from '../../room/createRoom';
 import { loadProfile, saveProfile } from '../../room/profileMemory';
 import type { TieBreakStrategyName } from '../../types';
 
@@ -59,17 +57,11 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
     }
   }, [isOpen, authUser?.username]);
   const [seed, setSeed] = useState(() => saved?.seed || randomSeed());
-  const [showMore, setShowMore] = useState(false);
   const [dateChoice, setDateChoice] = useState<'today' | 'tomorrow' | 'pick'>('tomorrow');
   const [pickedDate, setPickedDate] = useState(() => localIsoDate(2));
-  const [budget, setBudget] = useState<BudgetChoice>('none');
-  const [city, setCity] = useState('HCM');
   const [startTime, setStartTime] = useState(minuteToTimeString(DEFAULT_START));
   const [endTime, setEndTime] = useState(minuteToTimeString(DEFAULT_END));
-  const [customBudget, setCustomBudget] = useState('');
   const [strategy, setStrategy] = useState<TieBreakStrategyName>(DEFAULT_STRATEGY);
-  const [description, setDescription] = useState('');
-  const [maxPlaces, setMaxPlaces] = useState<number | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -86,8 +78,6 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
     if (endMinute <= startMinute) next.time = t('room.create.errTime');
     setErrors(next);
     if (Object.keys(next).length > 0) {
-      // Lỗi nằm trong phần đang thu gọn thì mở ra cho thấy
-      if (next.date || next.time) setShowMore(true);
       return;
     }
     // T5.4: tên phòng không bắt buộc — trống thì "Kèo của <biệt danh>"
@@ -102,12 +92,12 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
           eventDate,
           startMinute,
           endMinute,
-          city,
-          budget,
-          customBudget,
+          city: 'HCM',
+          budget: 'none',
+          customBudget: '',
           strategy,
-          description,
-          maxPlaces,
+          description: '',
+          maxPlaces: null,
         }),
       );
 
@@ -185,145 +175,63 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
           enterKeyHint="go"
         />
 
-        {/* Ngày · giờ · thành phố gói thành 1 dòng; bấm Đổi mới mở các ô (mặc định Ngày mai 17:00–23:00) */}
-        <button
-          type="button"
-          onClick={() => setShowMore((v) => !v)}
-          aria-expanded={showMore}
-          aria-controls="create-room-more"
-          aria-label={t('room.create.summaryAria')}
-          data-testid="create-summary"
-          className="flex w-full min-h-[44px] items-center justify-between gap-3 rounded-field border border-line bg-surface-2 px-3.5 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
-        >
-          <span className="min-w-0 truncate text-label font-medium text-ink">
-            {t('room.create.summary', {
-              day:
-                dateChoice === 'today'
-                  ? t('room.create.today')
-                  : dateChoice === 'tomorrow'
-                    ? t('room.create.tomorrow')
-                    : pickedDate.split('-').reverse().slice(0, 2).join('/'),
-              start: startTime,
-              end: endTime,
-              city: city === 'HN' ? t('room.create.cityHnShort') : t('room.create.cityHcmShort'),
-            })}
-          </span>
-          <span className="inline-flex shrink-0 items-center gap-1 text-label font-semibold text-accent-text">
-            {t('room.create.change')}
-            <CaretDown size={16} className={showMore ? 'rotate-180' : ''} aria-hidden="true" />
-          </span>
-        </button>
-
-        {showMore && (
-          <div id="create-room-more" className="space-y-4">
-            <fieldset className="space-y-2">
-              <legend className="text-label font-semibold text-ink-2">{t('room.create.when')}</legend>
-              <div className="flex flex-wrap gap-2">
-                <Chip selected={dateChoice === 'today'} onClick={() => setDateChoice('today')}>
-                  {t('room.create.today')}
-                </Chip>
-                <Chip selected={dateChoice === 'tomorrow'} onClick={() => setDateChoice('tomorrow')}>
-                  {t('room.create.tomorrow')}
-                </Chip>
-                <Chip selected={dateChoice === 'pick'} onClick={() => setDateChoice('pick')}>
-                  {t('room.create.pickDate')}
-                </Chip>
-              </div>
-              {dateChoice === 'pick' && (
-                <TextField
-                  label={t('room.create.date')}
-                  type="date"
-                  error={errors.date}
-                  value={pickedDate}
-                  min={localIsoDate(0)}
-                  onChange={(e) => setPickedDate(e.target.value)}
-                />
-              )}
-              <div className="grid grid-cols-2 gap-3">
-                <TextField
-                  label={t('room.create.startTime')}
-                  type="time"
-                  value={startTime}
-                  onChange={(e) => setStartTime(e.target.value)}
-                />
-                <TextField
-                  label={t('room.create.endTime')}
-                  type="time"
-                  error={errors.time}
-                  value={endTime}
-                  onChange={(e) => setEndTime(e.target.value)}
-                />
-              </div>
-            </fieldset>
-
-            <fieldset className="space-y-2">
-              <legend className="text-label font-semibold text-ink-2">{t('room.create.city')}</legend>
-              <div className="flex flex-wrap gap-2">
-                <Chip selected={city === 'HCM'} onClick={() => setCity('HCM')}>
-                  {t('room.create.cityHcm')}
-                </Chip>
-                <Chip selected={city === 'HN'} onClick={() => setCity('HN')}>
-                  {t('room.create.cityHn')}
-                </Chip>
-              </div>
-            </fieldset>
-
-            {SHOW_BUDGET_IN_CREATE && (
-              <fieldset className="space-y-2">
-                <legend className="text-label font-semibold text-ink-2">{t('room.create.budget')}</legend>
-                <BudgetChips value={budget} onChange={setBudget} />
-                {budget === 'custom' && (
-                  <TextField
-                    label={t('room.create.budgetCustom')}
-                    type="number"
-                    inputMode="numeric"
-                    min="0"
-                    step="10000"
-                    value={customBudget}
-                    onChange={(e) => setCustomBudget(e.target.value)}
-                  />
-                )}
-                <p className="text-caption text-ink-3">{t('room.create.budgetHint')}</p>
-              </fieldset>
-            )}
-
-            {SHOW_LEGACY_STRATEGIES && (
+        <div id="create-room-more" className="space-y-4">
+          <fieldset className="space-y-2">
+            <legend className="text-label font-semibold text-ink-2">{t('room.create.when')}</legend>
+            <div className="flex flex-wrap gap-2">
+              <Chip selected={dateChoice === 'today'} onClick={() => setDateChoice('today')}>
+                {t('room.create.today')}
+              </Chip>
+              <Chip selected={dateChoice === 'tomorrow'} onClick={() => setDateChoice('tomorrow')}>
+                {t('room.create.tomorrow')}
+              </Chip>
+              <Chip selected={dateChoice === 'pick'} onClick={() => setDateChoice('pick')}>
+                {t('room.create.pickDate')}
+              </Chip>
+            </div>
+            {dateChoice === 'pick' && (
               <TextField
-                as="select"
-                label={t('room.create.strategy')}
-                hint={t('room.create.strategyHint')}
-                value={strategy}
-                onChange={(e) => setStrategy(e.target.value as TieBreakStrategyName)}
-              >
-                {STRATEGIES.map((s) => (
-                  <option key={s.value} value={s.value}>
-                    {t(s.key)}
-                  </option>
-                ))}
-              </TextField>
+                label={t('room.create.date')}
+                type="date"
+                error={errors.date}
+                value={pickedDate}
+                min={localIsoDate(0)}
+                onChange={(e) => setPickedDate(e.target.value)}
+              />
             )}
+            <div className="grid grid-cols-2 gap-3">
+              <TextField
+                label={t('room.create.startTime')}
+                type="time"
+                value={startTime}
+                onChange={(e) => setStartTime(e.target.value)}
+              />
+              <TextField
+                label={t('room.create.endTime')}
+                type="time"
+                error={errors.time}
+                value={endTime}
+                onChange={(e) => setEndTime(e.target.value)}
+              />
+            </div>
+          </fieldset>
 
-            <fieldset className="space-y-2" data-testid="create-max-places">
-              <legend className="text-label font-semibold text-ink-2">{t('room.create.maxPlaces')}</legend>
-              <div className="flex flex-wrap gap-2">
-                {PLACE_LIMIT_CHOICES.map((v) => (
-                  <Chip key={v ?? 'none'} selected={maxPlaces === v} onClick={() => setMaxPlaces(v)}>
-                    {v === null ? t('algo.limit.unlimited') : String(v)}
-                  </Chip>
-                ))}
-              </div>
-              <p className="text-caption text-ink-3">{t('room.create.maxPlacesHint')}</p>
-            </fieldset>
-
+          {SHOW_LEGACY_STRATEGIES && (
             <TextField
-              as="textarea"
-              label={t('room.create.note')}
-              rows={2}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </div>
-        )}
+              as="select"
+              label={t('room.create.strategy')}
+              hint={t('room.create.strategyHint')}
+              value={strategy}
+              onChange={(e) => setStrategy(e.target.value as TieBreakStrategyName)}
+            >
+              {STRATEGIES.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {t(s.key)}
+                </option>
+              ))}
+            </TextField>
+          )}
+        </div>
 
         {errors.form && (
           <p role="alert" className="text-caption text-danger">

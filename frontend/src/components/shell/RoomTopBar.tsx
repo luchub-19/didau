@@ -20,6 +20,8 @@ export interface RoomTopBarProps {
   timeWindow?: { startMinute: number; endMinute: number; eventDate?: string };
   /** "N đang xem" — đứng trước nút mời. */
   viewers?: React.ReactNode;
+  /** Nút lịch sử chỉnh sửa kiểu Google Docs/Sheets. */
+  historyButton?: React.ReactNode;
   /** Avatar + tên + vai trò (IdentityMenu) — cuối thanh. */
   identity?: React.ReactNode;
   /** Ẩn thanh 4 bước cứng khi dùng bố cục Kho -> Hoạt động. */
@@ -34,6 +36,7 @@ export const RoomTopBar: React.FC<RoomTopBarProps> = ({
   phase,
   timeWindow,
   viewers,
+  historyButton,
   identity,
   hideStepper = false,
 }) => {
@@ -90,9 +93,10 @@ export const RoomTopBar: React.FC<RoomTopBarProps> = ({
           <PhaseStepper step={step} viewStep={viewStep} onViewStep={setViewStep} className="hidden md:block flex-shrink-0" />
         )}
 
-        {/* Bên phải: N đang xem · mời · avatar (viền avatar = trạng thái kết nối, DESIGN gđ5 §4) */}
+        {/* Bên phải: N đang xem · lịch sử · mời · avatar */}
         <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
           {viewers}
+          {historyButton}
 
           <IconButton
             icon={<ShareNetwork size={20} />}

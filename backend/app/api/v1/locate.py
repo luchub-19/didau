@@ -22,11 +22,13 @@ async def locate_search(
     current_member: Annotated[Member, Depends(get_current_member)],
     service: Annotated[NominatimService, Depends(get_nominatim_service)],
     q: Annotated[str, Query(min_length=3, max_length=200, description="Địa chỉ hoặc tên địa điểm")],
-    city: Annotated[CityCode | None, Query(description="Khung thành phố của phòng (CR-18)")] = None,
+    city: Annotated[CityCode | None, Query(description="Khung thành phố ưu tiên (tuỳ chọn)")] = None,
+    lat: Annotated[float | None, Query(ge=-90.0, le=90.0, description="Vĩ độ khu vực ưu tiên")] = None,
+    lng: Annotated[float | None, Query(ge=-180.0, le=180.0, description="Kinh độ khu vực ưu tiên")] = None,
 ) -> list[LocateCandidate]:
-    """≤ 5 ứng viên trong khung thành phố. Client chỉ gọi khi người dùng bấm Tìm (luật Nominatim: không autocomplete)."""
+    """≤ 5 ứng viên toàn Việt Nam (ưu tiên quanh vị trí hoặc thành phố). Không gọi theo phím gõ."""
     ensure_room_access(current_member, room_id)
-    rows = await search_address(service, q.strip(), city.value if city else None)
+    rows = await search_address(service, q.strip(), city.value if city else None, lat=lat, lng=lng)
     return [LocateCandidate.model_validate(r) for r in rows]
 
 
