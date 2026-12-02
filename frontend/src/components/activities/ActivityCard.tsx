@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import type { Place } from '../../types';
 import { useActivityStore } from '../../store/useActivityStore';
 import { useDiscussionStore } from '../../store/useDiscussionStore';
+import { useHistoryStore } from '../../store/useHistoryStore';
+import { useRoomStore } from '../../store/useRoomStore';
 import { sortActivities, type ActivityItem } from '../../room/activities';
 import { formatPriceShort } from '../../room/placeView';
 import { CATEGORY_METADATA } from '../common/categoryMetadata';
@@ -118,8 +120,40 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
   };
 
   const commitTime = () => {
+    const clean = timeDraft.trim() ? timeDraft.trim() : null;
+    const prev = activity.optionalTime ?? null;
     setActivityTime(activity.id, timeDraft);
     setEditingTime(false);
+    if (clean !== prev) {
+      const me = useRoomStore.getState().currentMember;
+      void useHistoryStore.getState().recordAction(roomId, {
+        actionType: 'schedule_changed',
+        summary: clean
+          ? t('history.entries.activityTimeSet', { title, time: clean })
+          : t('history.entries.activityTimeCleared', { title }),
+        details: { activityId: activity.id, title, time: clean },
+        actorNickname: me?.nickname ?? t('place.defaultMember'),
+        actorAvatarUrl: me?.avatar_url,
+        memberId: me?.id,
+      });
+    }
+  };
+
+  const handleReorder = (nextIdx: number) => {
+    moveActivity(index, nextIdx);
+    const me = useRoomStore.getState().currentMember;
+    void useHistoryStore.getState().recordAction(roomId, {
+      actionType: 'activity_reordered',
+      summary: t('history.entries.activityReordered', {
+        title,
+        from: index + 1,
+        to: nextIdx + 1,
+      }),
+      details: { activityId: activity.id, title, from: index + 1, to: nextIdx + 1 },
+      actorNickname: me?.nickname ?? t('place.defaultMember'),
+      actorAvatarUrl: me?.avatar_url,
+      memberId: me?.id,
+    });
   };
 
   return (
@@ -208,6 +242,15 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                     setTimeDraft('');
                     setActivityTime(activity.id, null);
                     setEditingTime(false);
+                    const me = useRoomStore.getState().currentMember;
+                    void useHistoryStore.getState().recordAction(roomId, {
+                      actionType: 'schedule_changed',
+                      summary: t('history.entries.activityTimeCleared', { title }),
+                      details: { activityId: activity.id, title, time: null },
+                      actorNickname: me?.nickname ?? t('place.defaultMember'),
+                      actorAvatarUrl: me?.avatar_url,
+                      memberId: me?.id,
+                    });
                   }}
                   className="text-[11px] text-ink-3 hover:text-danger"
                 >
@@ -236,7 +279,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
             type="button"
             disabled={index === 0}
             aria-label={t('workspace.activities.moveUp')}
-            onClick={() => moveActivity(index, index - 1)}
+            onClick={() => handleReorder(index - 1)}
             className="inline-flex h-7 w-7 items-center justify-center rounded-field text-ink-3 hover:bg-surface-2 hover:text-ink disabled:opacity-30"
           >
             <ArrowUp size={14} aria-hidden="true" />
@@ -245,7 +288,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
             type="button"
             disabled={index === totalCount - 1}
             aria-label={t('workspace.activities.moveDown')}
-            onClick={() => moveActivity(index, index + 1)}
+            onClick={() => handleReorder(index + 1)}
             className="inline-flex h-7 w-7 items-center justify-center rounded-field text-ink-3 hover:bg-surface-2 hover:text-ink disabled:opacity-30"
           >
             <ArrowDown size={14} aria-hidden="true" />

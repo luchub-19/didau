@@ -58,6 +58,7 @@ export {
   ChatCircleText,
   LockSimple,
   LockSimpleOpen,
+  ClockCounterClockwise,
   ListChecks,
   Tray,
   ArrowsOutSimple,

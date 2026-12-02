@@ -8,6 +8,7 @@ from app.domain.models.member import Member
 from app.domain.models.place import Place
 from app.domain.models.review import PlaceReview
 from app.domain.models.room import Room
+from app.domain.models.room_history import RoomHistory
 from app.domain.models.room_message import RoomMessage, VenueNote
 from app.domain.models.schedule import ScheduleItem
 from app.domain.models.traffic import TrafficDaily
@@ -25,6 +26,7 @@ __all__ = [
     "Place",
     "PlaceReview",
     "Room",
+    "RoomHistory",
     "RoomMessage",
     "ScheduleItem",
     "TrafficDaily",

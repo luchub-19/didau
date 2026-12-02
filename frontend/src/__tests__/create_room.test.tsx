@@ -81,22 +81,25 @@ describe('T-74: city từ toạ độ', () => {
 });
 
 describe('T-74: markup form', () => {
-  it('T5.4: mặc định chỉ biệt danh + tên phòng (tuỳ chọn) + 1 dòng tóm tắt; ngày/giờ/thành phố thu gọn', () => {
+  it('mở sẵn ngày/giờ, đã bỏ Thành phố, Số quán mỗi người và Ghi chú cho nhóm', () => {
     const html = renderToStaticMarkup(<CreateRoomModal isOpen onClose={() => {}} onSuccess={() => {}} />);
     for (const s of [
       vi.avatar.reroll,
       vi.room.create.nicknameLabel,
       vi.room.create.titleOptional,
-      'data-testid="create-summary"',
-      // Tóm tắt mặc định: Ngày mai · 17:00–23:00 · TP. Hồ Chí Minh
-      `${vi.room.create.tomorrow} · 17:00–23:00 · ${vi.room.create.cityHcmShort}`,
+      vi.room.create.today,
+      vi.room.create.tomorrow,
+      vi.room.create.startTime,
+      vi.room.create.endTime,
     ]) {
       expect(html).toContain(s);
     }
     for (const s of [
-      vi.room.create.today,
+      'data-testid="create-summary"',
+      'data-testid="create-max-places"',
+      vi.room.create.cityHcm,
       vi.room.create.cityHn,
-      vi.room.create.startTime,
+      vi.room.create.note,
       vi.room.create.budget,
       vi.room.create.budgetChip.under200,
       'Nhóm hẹn nhau ở đâu?',

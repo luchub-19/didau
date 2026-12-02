@@ -188,9 +188,14 @@ async def test_search_address_bounded_to_city() -> None:
     ]
     call = fake.calls[0]
     assert call["viewbox"] == (10.35, 106.35, 11.17, 107.05)
-    assert call["bounded"] is True
+    assert call["bounded"] is False
     assert call["country_codes"] == "vn"
     assert call["limit"] == 5
+
+    await search_address(fake, "cau rong", None, lat=16.06, lng=108.22)
+    assert fake.calls[1]["bounded"] is False
+    assert fake.calls[1]["country_codes"] == "vn"
+    assert fake.calls[1]["viewbox"] == pytest.approx((15.71, 107.87, 16.41, 108.57))
 
 
 @pytest.mark.asyncio

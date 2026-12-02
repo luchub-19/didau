@@ -11,7 +11,7 @@ from app.core.exceptions import (
     RoomStatusInvalidError,
     ValidationError,
 )
-from app.domain.enums import MemberRole, PlaceCategory, PlaceSource, PlaceStatus, RoomStatus
+from app.domain.enums import PlaceCategory, PlaceSource, PlaceStatus, RoomStatus
 from app.domain.models.member import Member
 from app.domain.models.place import Place
 from app.domain.patterns.category_detector import (
@@ -37,6 +37,9 @@ logger = logging.getLogger(__name__)
 
 PRIORITY_FIELDS = {"status", "latitude", "longitude", "open_minute", "close_minute"}
 """Trường của quán mà ALGO-04 dùng — sửa một trong số này thì phát lại PRIORITY_UPDATED (CR-12)."""
+
+DEFAULT_PLACE_SOFT_CAP = 15
+"""Trần an toàn ngầm khi phòng không đặt giới hạn tường minh — tránh spam ngập phòng."""
 
 
 class PlaceService:
@@ -143,18 +146,18 @@ class PlaceService:
                 details={"room_id": str(room_id), "status": room_status_str},
             )
 
-        # 2b. Giới hạn số quán mỗi người đề xuất (CR-14). Khoá hàng phòng để hai request song song
-        # của cùng một người không cùng lọt qua; quán đã xoá đã bị xoá thật nên không được đếm.
-        limit = getattr(room, "max_places_per_member", None)
-        if limit is not None:
-            await self.room_repo.lock_for_update(room_id)
-            used = sum(
-                1
-                for existing in await self.place_repo.list_by_room(room_id)
-                if existing.submitted_by_id == member_id
-            )
-            if used >= limit:
-                raise PlaceLimitReachedError(limit=limit, used=used)
+        # 2b. Giới hạn số quán mỗi người đề xuất (CR-14) hoặc trần an toàn ngầm 15 quán/người.
+        # Khoá hàng phòng để hai request song song của cùng một người không cùng lọt qua.
+        configured_limit = getattr(room, "max_places_per_member", None)
+        limit = configured_limit if configured_limit is not None else DEFAULT_PLACE_SOFT_CAP
+        await self.room_repo.lock_for_update(room_id)
+        used = sum(
+            1
+            for existing in await self.place_repo.list_by_room(room_id)
+            if existing.submitted_by_id == member_id
+        )
+        if used >= limit:
+            raise PlaceLimitReachedError(limit=limit, used=used)
 
         # 3. Kiểm tra tên địa điểm
         raw_name = data.get("name")
@@ -358,14 +361,10 @@ class PlaceService:
                 details={"place_id": str(place_id), "room_id": str(room_id)},
             )
 
-        # Kiểm tra phân quyền: Phải là HOST hoặc chính người đề xuất (Submitter)
-        role_val = member.role.value if isinstance(member.role, MemberRole) else str(member.role)
-        is_host = role_val == MemberRole.HOST.value
-        is_submitter = place.submitted_by_id == member.id
-
-        if not (is_host or is_submitter):
+        # Bình đẳng toàn bộ thành viên trong phòng (Google Docs style): mọi thành viên hợp lệ đều được sửa.
+        if member.room_id != room_id:
             raise ForbiddenHostOnlyError(
-                message="Chỉ người đề xuất hoặc Chủ phòng (HOST) mới có quyền chỉnh sửa địa điểm này.",
+                message="Bạn không có quyền chỉnh sửa địa điểm trong phòng này.",
                 details={"place_id": str(place_id), "member_id": str(member.id)},
             )
 
@@ -458,14 +457,10 @@ class PlaceService:
                 details={"place_id": str(place_id), "room_id": str(room_id)},
             )
 
-        # Kiểm tra phân quyền: Phải là HOST hoặc chính người đề xuất (Submitter)
-        role_val = member.role.value if isinstance(member.role, MemberRole) else str(member.role)
-        is_host = role_val == MemberRole.HOST.value
-        is_submitter = place.submitted_by_id == member.id
-
-        if not (is_host or is_submitter):
+        # Bình đẳng toàn bộ thành viên trong phòng (Google Docs style): mọi thành viên hợp lệ đều được xóa.
+        if member.room_id != room_id:
             raise ForbiddenHostOnlyError(
-                message="Chỉ người đề xuất hoặc Chủ phòng (HOST) mới có quyền xóa địa điểm này.",
+                message="Bạn không có quyền xóa địa điểm trong phòng này.",
                 details={"place_id": str(place_id), "member_id": str(member.id)},
             )
 

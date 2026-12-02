@@ -503,13 +503,13 @@ async def test_resolve_voting_forbidden_non_host(
     info = await _create_room_and_join(client, member_nickname="NonHostVoter")
     await _add_place(client, info["room_id"], info["host_token"], "Quán Bị Cấm")
 
+    # Bình đẳng thành viên: thành viên trong phòng cũng chốt kết quả bình chọn được
     res = await client.post(
         f"/api/v1/rooms/{info['room_id']}/voting/resolve",
         json={"strategy": "EARLIEST_SUBMISSION", "max_accepted_places": 1},
         headers={"X-Member-Token": info["member_token"]},
     )
-    assert res.status_code == 403
-    assert res.json()["error"]["code"] == "FORBIDDEN_HOST_ONLY"
+    assert res.status_code == 200
 
     await db_session.execute(delete(Room).where(Room.id == info["room_id"]))
     await db_session.commit()

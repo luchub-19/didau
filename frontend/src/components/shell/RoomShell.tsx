@@ -20,6 +20,8 @@ export interface RoomShellProps {
   hasConflicts?: boolean;
   /** "N đang xem" trên thanh đỉnh (ViewersButton). */
   topBarViewers?: React.ReactNode;
+  /** Nút lịch sử chỉnh sửa phòng trên thanh đỉnh. */
+  topBarHistory?: React.ReactNode;
   /** Menu avatar trên thanh đỉnh (IdentityMenu). */
   topBarIdentity?: React.ReactNode;
   hideStepper?: boolean;
@@ -37,6 +39,7 @@ export const RoomShell: React.FC<RoomShellProps> = ({
   phase,
   hasConflicts,
   topBarViewers,
+  topBarHistory,
   topBarIdentity,
   hideStepper = false,
   hideBottomBar = false,
@@ -56,6 +59,7 @@ export const RoomShell: React.FC<RoomShellProps> = ({
             : undefined
         }
         viewers={topBarViewers}
+        historyButton={topBarHistory}
         identity={topBarIdentity}
         hideStepper={hideStepper}
       />
