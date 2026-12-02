@@ -554,6 +554,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
         onClose={() => setIsAddScheduleOpen(false)}
         roomId={roomId}
         places={places}
+        room={room}
       />
 
       <DecideModal

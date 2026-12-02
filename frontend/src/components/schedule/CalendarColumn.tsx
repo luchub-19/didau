@@ -7,6 +7,7 @@ import {
   MAX_COLUMNS,
   PX_PER_MIN,
   dropSlot,
+  findTimeOverlaps,
   gridRange,
   layoutColumns,
   yAtMinute,
@@ -168,6 +169,7 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
   const layout = useWorkspaceLayout();
 
   const moveItems = useScheduleStore((s) => s.moveItems);
+  const fetchSchedule = useScheduleStore((s) => s.fetchSchedule);
   const previewAutoPlan = useScheduleStore((s) => s.previewAutoPlan);
   const isLoading = useScheduleStore((s) => s.isLoading);
   const storeConflicts = useConflictStore((s) => s.conflicts);
@@ -210,6 +212,9 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
   const range = (s: Slot) =>
     t('calendar.range', { start: formatTime(s.start_minute, lang), end: formatTime(s.end_minute, lang) });
 
+  // Phát hiện trùng giờ tức thời ngay trên client (ngay cả khi server chưa trả conflict mới)
+  const timeOverlaps = useMemo(() => findTimeOverlaps(items), [items]);
+
   // Xung đột theo mục: câu mô tả của mọi xung đột chứa mục (ô chỉ báo icon, popup hiện đầy đủ)
   const itemConflicts = useMemo(() => {
     const map = new Map<string, { messages: string[] }>();
@@ -222,8 +227,13 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
         map.set(id, e);
       }
     }
+    for (const id of timeOverlaps.itemIds) {
+      if (!map.has(id)) {
+        map.set(id, { messages: [t('conflict.generic.TIME_OVERLAP')] });
+      }
+    }
     return map;
-  }, [conflicts, items, places, t]);
+  }, [conflicts, items, places, t, timeOverlaps]);
   // Chỉ đếm xung đột còn chạm mục đang có (xung đột cũ của mục đã xoá chờ đánh giá lại thì bỏ qua)
   const scheduleConflictCount = useMemo(() => {
     const ids = new Set(items.map((i) => i.id));
@@ -231,6 +241,8 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
       (c) => c.entity_type === 'SCHEDULE' && c.rule_code !== TRAVEL_RULE && c.entity_ids?.some((id) => ids.has(id)),
     ).length;
   }, [conflicts, items]);
+  const effectiveConflictCount = Math.max(scheduleConflictCount, timeOverlaps.pairCount);
+  const hasBlockingConflict = effectiveConflictCount > 0;
 
   const commit = useCallback(
     async (id: string, slot: Slot) => {
@@ -492,7 +504,19 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
 
   const handleOpenAutoPlan = async () => {
     try {
-      await previewAutoPlan(roomId);
+      // Ưu tiên truyền thời lượng (duration) hiện có trên lịch của ngày đầu để Re-plan giữ nguyên thời lượng người dùng đã chọn
+      const existingDurations: Record<string, number> = {};
+      for (const it of items) {
+        if ((it.day_offset ?? 0) === 0 && it.end_minute > it.start_minute) {
+          existingDurations[it.place_id] = Math.max(15, Math.min(480, it.end_minute - it.start_minute));
+        }
+      }
+      const currentOverrides = useScheduleStore.getState().durationOverrides;
+      const mergedOverrides = { ...existingDurations, ...currentOverrides };
+      await previewAutoPlan(
+        roomId,
+        Object.keys(mergedOverrides).length > 0 ? { duration_overrides: mergedOverrides } : undefined,
+      );
     } catch (err) {
       console.error('Failed to load auto plan preview:', err);
     } finally {
@@ -549,7 +573,7 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
           <h3 className="text-body font-semibold leading-tight text-ink tabular-nums" data-testid="calendar-title">
             {title}
           </h3>
-          {scheduleConflictCount > 0 && (
+          {effectiveConflictCount > 0 && (
             <button
               type="button"
               onClick={focusFirstConflict}
@@ -557,10 +581,50 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-chip px-3 text-caption font-semibold text-danger hover:bg-danger-soft"
             >
               <WarningCircle size={16} weight="fill" aria-hidden="true" />
-              {t('calendar.conflicts', { count: scheduleConflictCount })}
+              {t('calendar.conflicts', { count: effectiveConflictCount })}
             </button>
           )}
         </div>
+        {hasBlockingConflict && (
+          <div
+            role="alert"
+            data-testid="calendar-conflict-banner"
+            className="rounded-card border border-danger/40 bg-danger-soft p-3 text-caption text-danger"
+          >
+            <div className="flex items-start gap-2">
+              <WarningCircle size={16} weight="fill" aria-hidden="true" className="mt-0.5 shrink-0" />
+              <div className="min-w-0 flex-1 space-y-1">
+                <p className="font-semibold text-danger">{t('calendar.conflictBannerTitle')}</p>
+                <p className="text-danger/90">
+                  {timeOverlaps.overlappingNames.length > 0
+                    ? t('calendar.conflictBannerOverlap', {
+                        names: timeOverlaps.overlappingNames.join(', '),
+                      })
+                    : t('calendar.conflictBannerGeneric', { count: effectiveConflictCount })}
+                </p>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={focusFirstConflict}
+                    className="inline-flex items-center gap-1 rounded-chip border border-danger/30 bg-surface px-2.5 py-1 text-caption font-semibold text-danger transition-colors hover:bg-danger/10"
+                  >
+                    {t('calendar.conflictBannerAction')}
+                  </button>
+                  {isHost && (
+                    <button
+                      type="button"
+                      onClick={() => void handleOpenAutoPlan()}
+                      className="inline-flex items-center gap-1 rounded-chip border border-accent/40 bg-accent/15 px-2.5 py-1 text-caption font-semibold text-ink transition-colors hover:bg-accent/25"
+                    >
+                      <Sparkle size={13} aria-hidden="true" />
+                      {t(room ? 'plan.reoptimizeShort' : 'schedule.reoptimize')}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
         {summary && (
           <p
             data-testid="calendar-feasibility"
@@ -879,15 +943,30 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
         {hasItems ? (
           <>
             {room && (
-              <Button
-                variant="primary"
-                className="w-full"
-                onClick={() => setExportOpen(true)}
-                data-testid="export-plan-btn"
-                leftIcon={<ImageSquare size={18} weight="bold" />}
-              >
-                {t('export.button')}
-              </Button>
+              <div>
+                <Button
+                  variant="primary"
+                  className="w-full"
+                  disabled={hasBlockingConflict}
+                  aria-describedby={hasBlockingConflict ? 'export-conflict-hint' : undefined}
+                  onClick={() => {
+                    if (!hasBlockingConflict) setExportOpen(true);
+                  }}
+                  data-testid="export-plan-btn"
+                  leftIcon={<ImageSquare size={18} weight="bold" />}
+                >
+                  {t('export.button')}
+                </Button>
+                {hasBlockingConflict && (
+                  <p
+                    id="export-conflict-hint"
+                    data-testid="export-conflict-hint"
+                    className="mt-1 text-center text-caption font-medium text-danger"
+                  >
+                    {t('export.conflictHint')}
+                  </p>
+                )}
+              </div>
             )}
             <div className={`grid gap-2 ${room ? 'grid-cols-3' : 'grid-cols-1'}`}>
               {room && (
@@ -974,7 +1053,7 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
       {exportOpen !== undefined && room && (
         <Suspense fallback={null}>
           <ExportPlanModal
-            isOpen={exportOpen}
+            isOpen={Boolean(exportOpen && !hasBlockingConflict)}
             onClose={() => setExportOpen(false)}
             room={room}
             items={items}
@@ -995,7 +1074,11 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
         places={places}
         isHost={isHost}
         onApplySuccess={() => {
-          void evaluateConflicts(roomId);
+          void Promise.allSettled([
+            fetchSchedule(roomId),
+            evaluateConflicts(roomId),
+            useAlgoStore.getState().fetchFeasibility(roomId),
+          ]);
         }}
       />
     </section>

@@ -11,10 +11,15 @@ from app.domain.patterns.itinerary import (
     PlanConstraints,
     PlannedSlot,
     get_travel_estimator,
-    select_candidates,
+    select_replan_candidates,
 )
 from app.domain.patterns.tie_break.strategy import PlaceVoteSummary
-from app.repositories import IPlaceRepository, IRoomRepository, IVoteRepository
+from app.repositories import (
+    IMemberRepository,
+    IPlaceRepository,
+    IRoomRepository,
+    IVoteRepository,
+)
 from app.schemas.schedule import (
     AutoPlanPreviewResponse,
     DroppedPlaceResponse,
@@ -35,12 +40,14 @@ class AutoPlanService:
         vote_repo: IVoteRepository,
         schedule_service: ScheduleService,
         planner: HeuristicItineraryPlanner | None = None,
+        member_repo: IMemberRepository | None = None,
     ) -> None:
         self.room_repo = room_repo
         self.place_repo = place_repo
         self.vote_repo = vote_repo
         self.schedule_service = schedule_service
         self.planner = planner or HeuristicItineraryPlanner(get_travel_estimator())
+        self.member_repo = member_repo
 
     def _build_place_vote_summaries(
         self,
@@ -134,7 +141,50 @@ class AutoPlanService:
         vote_summaries = await self.vote_repo.get_vote_summary_by_room(room_id)
         places_summaries = self._build_place_vote_summaries(all_places, vote_summaries)
 
-        candidates, used_fallback = select_candidates(places_summaries)
+        # Lấy lịch hiện tại để ưu tiên giữ các địa điểm đang có + thời lượng (duration) của chúng
+        existing_schedule: list[Any] = []
+        schedule_repo = getattr(self.schedule_service, "schedule_repo", None)
+        if schedule_repo is not None and hasattr(schedule_repo, "list_by_room"):
+            raw_existing = await schedule_repo.list_by_room(room_id)
+            if isinstance(raw_existing, list):
+                existing_schedule = raw_existing
+
+        scheduled_place_ids: set[UUID] = set()
+        merged_durations: dict[UUID, int] = {}
+        for item in existing_schedule:
+            pid = getattr(item, "place_id", None)
+            if pid is None:
+                continue
+            item_day = getattr(item, "day_offset", 0)
+            if item_day == day_offset:
+                scheduled_place_ids.add(pid)
+                sm = getattr(item, "start_minute", None)
+                em = getattr(item, "end_minute", None)
+                if isinstance(sm, int) and isinstance(em, int) and em > sm:
+                    merged_durations[pid] = max(15, min(480, em - sm))
+
+        if duration_overrides:
+            for pid, dur in duration_overrides.items():
+                merged_durations[pid] = max(15, min(480, int(dur)))
+
+        # Thu thập tọa độ xuất phát của các thành viên đang hoạt động để tối ưu OMP
+        member_origins: list[tuple[float, float]] = []
+        if self.member_repo is not None:
+            raw_members = await self.member_repo.list_by_room(room_id)
+            if isinstance(raw_members, list):
+                for m in raw_members:
+                    if (
+                        getattr(m, "is_active", True)
+                        and getattr(m, "origin_lat", None) is not None
+                        and getattr(m, "origin_lng", None) is not None
+                    ):
+                        member_origins.append((float(m.origin_lat), float(m.origin_lng)))
+
+        candidates, used_fallback = select_replan_candidates(
+            places_summaries,
+            scheduled_place_ids=scheduled_place_ids,
+            member_origins=member_origins,
+        )
 
         start_minute = room.start_minute if room.start_minute is not None else 1020
         end_minute = room.end_minute if room.end_minute is not None else 1380
@@ -176,7 +226,8 @@ class AutoPlanService:
             start_minute=start_minute,
             end_minute=end_minute,
             meeting_point=meeting_point,
-            duration_overrides=duration_overrides or {},
+            member_origins=member_origins,
+            duration_overrides=merged_durations,
             opening_hours_raw=raw_hours_map,
         )
 

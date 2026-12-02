@@ -11,7 +11,8 @@ import { TimeSlotPicker } from '../components/schedule/TimeSlotPicker';
 import { CalendarColumn } from '../components/schedule/CalendarColumn';
 import { AddScheduleItemModal } from '../components/schedule/AddScheduleItemModal';
 import { ConflictListModal } from '../components/conflicts/ConflictListModal';
-import { mockScheduleItems, mockPlaces, mockConflicts } from '../mocks/mockData';
+import { mockScheduleItems, mockPlaces, mockConflicts, mockRoom } from '../mocks/mockData';
+import { findTimeOverlaps } from '../room/calendar';
 import type { ScheduleItem } from '../types';
 
 describe('T-21: Frontend UI - Drag-and-Drop Schedule Builder & Conflict Alert Banner', () => {
@@ -247,6 +248,103 @@ describe('T-21: Frontend UI - Drag-and-Drop Schedule Builder & Conflict Alert Ba
 
       expect(html).not.toContain('data-testid="auto-plan-button"');
       expect(html).not.toContain('Cần ít nhất 1 quán đã chốt');
+    });
+  });
+
+  describe('8. Khung giờ phòng & khóa Export khi trùng giờ', () => {
+    it('AddScheduleItemModal ẩn nút thêm và hiện cảnh báo khi chọn giờ ngoài khung giờ phòng', () => {
+      const eveningRoom = { start_minute: 1020, end_minute: 1380 }; // 17:00 – 23:00
+
+      // Chọn 09:00 – 10:30 (ngoài khung 17:00 – 23:00)
+      const outsideHtml = renderToStaticMarkup(
+        <AddScheduleItemModal
+          isOpen={true}
+          onClose={() => {}}
+          roomId={mockRoom.id}
+          places={mockPlaces}
+          room={eveningRoom}
+          initialStartMinute={540}
+          initialEndMinute={630}
+        />,
+      );
+      expect(outsideHtml).toContain('data-testid="outside-room-window-warning"');
+      expect(outsideHtml).toContain('17:00');
+      expect(outsideHtml).toContain('23:00');
+      expect(outsideHtml).not.toContain('Thêm vào lịch');
+
+      // Khi khung giờ nằm gọn trong khung phòng (mặc định hoặc 18:00 – 19:30) → hiện lại nút thêm
+      const insideHtml = renderToStaticMarkup(
+        <AddScheduleItemModal
+          isOpen={true}
+          onClose={() => {}}
+          roomId={mockRoom.id}
+          places={mockPlaces}
+          room={eveningRoom}
+          initialStartMinute={1080}
+          initialEndMinute={1170}
+        />,
+      );
+      expect(insideHtml).not.toContain('data-testid="outside-room-window-warning"');
+      expect(insideHtml).toContain('Thêm vào lịch');
+    });
+
+    it('CalendarColumn hiển thị banner cảnh báo trùng giờ rõ ràng và khóa nút Export plan cho tới khi hết trùng', () => {
+      const a: ScheduleItem = {
+        ...mockScheduleItems[0],
+        id: 'overlap-a',
+        place_name: 'Bún Đậu Mắm Tôm',
+        start_minute: 1065, // 17:45
+        end_minute: 1125, // 18:45
+        order_index: 0,
+      };
+      const b: ScheduleItem = {
+        ...mockScheduleItems[0],
+        id: 'overlap-b',
+        place_name: 'Trà Sữa Phố Cổ',
+        start_minute: 1095, // 18:15
+        end_minute: 1155, // 19:15
+        order_index: 1,
+      };
+
+      const summary = findTimeOverlaps([a, b]);
+      expect(summary.pairCount).toBe(1);
+      expect(summary.overlappingNames).toEqual(['Bún Đậu Mắm Tôm', 'Trà Sữa Phố Cổ']);
+
+      const conflictHtml = renderToStaticMarkup(
+        <CalendarColumn
+          roomId={mockRoom.id}
+          room={{ ...mockRoom, start_minute: 1020, end_minute: 1380 }}
+          items={[a, b]}
+          places={mockPlaces}
+          conflicts={[]}
+          isHost={true}
+        />,
+      );
+      expect(conflictHtml).toContain('data-testid="calendar-conflict-banner"');
+      expect(conflictHtml).toContain('Bún Đậu Mắm Tôm, Trà Sữa Phố Cổ');
+      expect(conflictHtml).toContain('data-testid="export-conflict-hint"');
+      expect(conflictHtml).toMatch(
+        /data-testid="export-plan-btn"[^>]*disabled|disabled=""[^>]*data-testid="export-plan-btn"/,
+      );
+
+      // Khi hết trùng giờ → ẩn banner cảnh báo và mở lại nút Export plan
+      const fixedB: ScheduleItem = { ...b, start_minute: 1140, end_minute: 1200 };
+      const cleanHtml = renderToStaticMarkup(
+        <CalendarColumn
+          roomId={mockRoom.id}
+          room={{ ...mockRoom, start_minute: 1020, end_minute: 1380 }}
+          items={[a, fixedB]}
+          places={mockPlaces}
+          conflicts={[]}
+          isHost={true}
+        />,
+      );
+      expect(cleanHtml).not.toContain('data-testid="calendar-conflict-banner"');
+      expect(cleanHtml).not.toContain('data-testid="export-conflict-hint"');
+      expect(cleanHtml).toContain('data-testid="export-plan-btn"');
+      expect(cleanHtml).not.toMatch(
+        /data-testid="export-plan-btn"[^>]*disabled|disabled=""[^>]*data-testid="export-plan-btn"/,
+      );
     });
   });
 });

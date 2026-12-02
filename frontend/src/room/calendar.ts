@@ -112,6 +112,52 @@ export function overlaps(a: Slot, b: Slot): boolean {
   return a.start_minute < b.end_minute && b.start_minute < a.end_minute;
 }
 
+/** Kết quả kiểm tra trùng giờ trực tiếp trên lịch (cùng `day_offset`). */
+export interface TimeOverlapSummary {
+  /** Số cặp mục bị trùng giờ. */
+  pairCount: number;
+  /** Tập id các mục có ít nhất một mục khác trùng giờ. */
+  itemIds: Set<string>;
+  /** Danh sách tên các điểm đang bị trùng giờ (đã khử trùng, giữ thứ tự thời gian). */
+  overlappingNames: string[];
+}
+
+/**
+ * Phát hiện tức thời các mục bị trùng khung giờ (cùng `day_offset`, hai khoảng chồng lên nhau).
+ * Dùng để hiển thị cảnh báo ngay trên lịch và khóa Export ngay cả trước khi server trả conflict.
+ */
+export function findTimeOverlaps(
+  items: readonly Pick<ScheduleItem, 'id' | 'day_offset' | 'start_minute' | 'end_minute' | 'place_name'>[],
+): TimeOverlapSummary {
+  const sorted = [...items].sort(
+    (a, b) =>
+      (a.day_offset ?? 0) - (b.day_offset ?? 0) ||
+      a.start_minute - b.start_minute ||
+      a.end_minute - b.end_minute ||
+      a.id.localeCompare(b.id),
+  );
+  let pairCount = 0;
+  const itemIds = new Set<string>();
+  const nameSet = new Set<string>();
+
+  for (let i = 0; i < sorted.length; i += 1) {
+    const a = sorted[i];
+    for (let j = i + 1; j < sorted.length; j += 1) {
+      const b = sorted[j];
+      if ((a.day_offset ?? 0) !== (b.day_offset ?? 0)) break;
+      if (b.start_minute >= a.end_minute) break;
+      if (overlaps(a, b)) {
+        pairCount += 1;
+        itemIds.add(a.id);
+        itemIds.add(b.id);
+        if (a.place_name) nameSet.add(a.place_name);
+        if (b.place_name) nameSet.add(b.place_name);
+      }
+    }
+  }
+  return { pairCount, itemIds, overlappingNames: Array.from(nameSet) };
+}
+
 /** Vị trí cột của một ô khi chồng giờ (kiểu Google Calendar). */
 export interface ColumnLayout {
   id: string;

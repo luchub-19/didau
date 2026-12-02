@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Place } from '../../types';
+import type { Place, Room } from '../../types';
 import { Sheet } from '../ui/Sheet';
 import { Button } from '../ui/Button';
 import { TextField } from '../ui/TextField';
@@ -10,6 +10,8 @@ import { TimeSlotPicker } from './TimeSlotPicker';
 import { WarningCircle, Clock } from '../ui/Icon';
 import { useScheduleStore } from '../../store/useScheduleStore';
 import { useConflictStore } from '../../store/useConflictStore';
+import { useAlgoStore } from '../../store/useAlgoStore';
+import { addToCalendarSlot } from '../../room/calendar';
 import { formatTime } from '../../i18n/format';
 import { useLanguage } from '../../i18n/useLanguage';
 import { describeApiError } from '../../i18n/serverText';
@@ -19,7 +21,10 @@ export interface AddScheduleItemModalProps {
   onClose: () => void;
   roomId: string;
   places: Place[];
+  room?: Pick<Room, 'start_minute' | 'end_minute'> | null;
   preselectedPlaceId?: string;
+  initialStartMinute?: number;
+  initialEndMinute?: number;
   onSuccess?: () => void;
 }
 
@@ -28,20 +33,50 @@ export const AddScheduleItemModal: React.FC<AddScheduleItemModalProps> = ({
   onClose,
   roomId,
   places,
+  room,
   preselectedPlaceId,
+  initialStartMinute,
+  initialEndMinute,
   onSuccess,
 }) => {
   const { t } = useTranslation();
   const { lang: language } = useLanguage();
   const addItem = useScheduleStore((s) => s.addItem);
+  const fetchSchedule = useScheduleStore((s) => s.fetchSchedule);
   const evaluateConflicts = useConflictStore((s) => s.evaluateConflicts);
+
+  const rawStart = room?.start_minute;
+  const rawEnd = room?.end_minute;
+  const hasRoomWindow =
+    typeof rawStart === 'number' &&
+    typeof rawEnd === 'number' &&
+    rawStart >= 0 &&
+    rawEnd > rawStart;
+  const roomStart: number = hasRoomWindow ? rawStart : 0;
+  const roomEnd: number = hasRoomWindow ? rawEnd : 1439;
+
+  const computeInitialSlot = useCallback(() => {
+    if (typeof initialStartMinute === 'number' && typeof initialEndMinute === 'number') {
+      return { start_minute: initialStartMinute, end_minute: initialEndMinute };
+    }
+    if (hasRoomWindow) {
+      const roomGrid = {
+        start: roomStart,
+        end: roomEnd,
+        windowStart: roomStart,
+        windowEnd: roomEnd,
+      };
+      return addToCalendarSlot(useScheduleStore.getState().items, roomGrid, 90);
+    }
+    return { start_minute: 540, end_minute: 630 };
+  }, [hasRoomWindow, roomStart, roomEnd, initialStartMinute, initialEndMinute]);
 
   const [selectedPlaceId, setSelectedPlaceId] = useState<string>(
     () => preselectedPlaceId || (places.length > 0 ? places[0].id : ''),
   );
   const [dayOffset, setDayOffset] = useState<number>(0);
-  const [startMinute, setStartMinute] = useState<number>(540); // 09:00
-  const [endMinute, setEndMinute] = useState<number>(630); // 10:30
+  const [startMinute, setStartMinute] = useState<number>(() => computeInitialSlot().start_minute);
+  const [endMinute, setEndMinute] = useState<number>(() => computeInitialSlot().end_minute);
   const [note, setNote] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -51,16 +86,29 @@ export const AddScheduleItemModal: React.FC<AddScheduleItemModalProps> = ({
     if (isOpen) {
       const initialPlaceId =
         preselectedPlaceId || (places.length > 0 ? places[0].id : '');
+      const slot = computeInitialSlot();
       setSelectedPlaceId(initialPlaceId);
       setDayOffset(0);
-      setStartMinute(540);
-      setEndMinute(630);
+      setStartMinute(slot.start_minute);
+      setEndMinute(slot.end_minute);
       setNote('');
       setErrorMessage(null);
     }
-  }, [isOpen, preselectedPlaceId, places]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, preselectedPlaceId, computeInitialSlot]);
+
+  // Nếu danh sách quán tải về sau khi modal đã mở, tự chọn quán đầu tiên
+  useEffect(() => {
+    if (isOpen && !selectedPlaceId && places.length > 0) {
+      setSelectedPlaceId(preselectedPlaceId || places[0].id);
+    }
+  }, [isOpen, selectedPlaceId, places, preselectedPlaceId]);
 
   const selectedPlace = places.find((p) => p.id === selectedPlaceId);
+
+  // Chặn nếu khung giờ người dùng chọn nằm ngoài khung giờ buổi hẹn do Host cài đặt
+  const isOutsideRoomWindow =
+    hasRoomWindow && (startMinute < roomStart || endMinute > roomEnd);
 
   // Cảnh báo ngay nếu khung giờ nằm ngoài giờ mở cửa của quán
   const isOutsideHours =
@@ -75,6 +123,7 @@ export const AddScheduleItemModal: React.FC<AddScheduleItemModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
+    if (isOutsideRoomWindow) return;
     if (!selectedPlaceId) {
       setErrorMessage(t('schedule.selectPlacePlaceholder'));
       return;
@@ -101,12 +150,12 @@ export const AddScheduleItemModal: React.FC<AddScheduleItemModalProps> = ({
         note: note.trim() || undefined,
       });
 
-      // Tự động đánh giá lại xung đột ở nền
-      try {
-        await evaluateConflicts(roomId);
-      } catch {
-        // Bỏ qua nếu đánh giá nền gặp lỗi
-      }
+      // Luôn đồng bộ lại lịch trình mới nhất, đánh giá xung đột và tính khả thi di chuyển
+      await Promise.allSettled([
+        fetchSchedule(roomId),
+        evaluateConflicts(roomId),
+        useAlgoStore.getState().fetchFeasibility(roomId),
+      ]);
 
       toast.success(t('schedule.addSuccess'));
       onSuccess?.();
@@ -130,15 +179,17 @@ export const AddScheduleItemModal: React.FC<AddScheduleItemModalProps> = ({
       >
         {t('common.cancel')}
       </Button>
-      <Button
-        type="button"
-        variant="primary"
-        onClick={handleSubmit}
-        loading={isSubmitting}
-        disabled={places.length === 0 || startMinute >= endMinute}
-      >
-        {t('schedule.addItem')}
-      </Button>
+      {!isOutsideRoomWindow && (
+        <Button
+          type="button"
+          variant="primary"
+          onClick={handleSubmit}
+          loading={isSubmitting}
+          disabled={places.length === 0 || startMinute >= endMinute}
+        >
+          {t('schedule.addItem')}
+        </Button>
+      )}
     </div>
   );
 
@@ -258,6 +309,23 @@ export const AddScheduleItemModal: React.FC<AddScheduleItemModalProps> = ({
             setEndMinute(end);
           }}
         />
+
+        {/* Cảnh báo chặn khi khung giờ nằm ngoài thời gian buổi hẹn do Host đặt */}
+        {isOutsideRoomWindow && (
+          <div
+            role="alert"
+            data-testid="outside-room-window-warning"
+            className="p-3 bg-danger-soft border border-danger/40 rounded-card text-caption text-danger font-medium flex items-start gap-2"
+          >
+            <WarningCircle size={16} weight="fill" className="shrink-0 mt-0.5" />
+            <span>
+              {t('schedule.outsideRoomWindow', {
+                start: formatTime(roomStart, language),
+                end: formatTime(roomEnd, language),
+              })}
+            </span>
+          </div>
+        )}
 
         {/* Ghi chú */}
         <TextField

@@ -9,6 +9,7 @@ from app.api.deps import (
     get_current_host,
     get_current_member,
     get_event_bus,
+    get_member_repository,
     get_place_repository,
     get_room_repository,
     get_schedule_repository,
@@ -18,6 +19,7 @@ from app.domain.models.member import Member
 from app.domain.patterns.event_bus import IEventBus
 from app.repositories import (
     IConflictRepository,
+    IMemberRepository,
     IPlaceRepository,
     IRoomRepository,
     IScheduleRepository,
@@ -61,6 +63,7 @@ def get_autoplan_service(
     room_repo: Annotated[IRoomRepository, Depends(get_room_repository)],
     place_repo: Annotated[IPlaceRepository, Depends(get_place_repository)],
     vote_repo: Annotated[IVoteRepository, Depends(get_vote_repository)],
+    member_repo: Annotated[IMemberRepository, Depends(get_member_repository)],
     schedule_service: Annotated[ScheduleService, Depends(get_schedule_service)],
 ) -> AutoPlanService:
     """Dependency cung cấp AutoPlanService."""
@@ -69,6 +72,7 @@ def get_autoplan_service(
         place_repo=place_repo,
         vote_repo=vote_repo,
         schedule_service=schedule_service,
+        member_repo=member_repo,
     )
 
 

@@ -12,6 +12,20 @@ import { errorKey } from '../i18n/serverText';
 import { reorderByStart, toBulkPayload, type ScheduleChange } from '../room/calendar';
 
 const byOrder = (a: ScheduleItem, b: ScheduleItem) => a.order_index - b.order_index;
+/** Khử trùng theo `id` và sắp xếp lịch theo (ngày, giờ bắt đầu, giờ kết thúc, order_index). */
+const dedupeAndSort = (items: ScheduleItem[]): ScheduleItem[] => {
+  const byId = new Map<string, ScheduleItem>();
+  for (const item of items) {
+    byId.set(item.id, item);
+  }
+  return Array.from(byId.values()).sort(
+    (a, b) =>
+      a.day_offset - b.day_offset ||
+      a.start_minute - b.start_minute ||
+      a.end_minute - b.end_minute ||
+      a.order_index - b.order_index,
+  );
+};
 /** Số thứ tự của lần `moveItems` mới nhất: kết quả server của lần cũ không được đè bản vẽ lạc quan của lần sau. */
 let moveSeq = 0;
 
@@ -77,8 +91,7 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const items = await scheduleApi.listSchedule(roomId);
-      items.sort((a, b) => a.order_index - b.order_index);
-      set({ items, isLoading: false });
+      set({ items: dedupeAndSort(items), isLoading: false });
     } catch (err: unknown) {
       const errorMsg =
         errorKey(err, 'LOAD_SCHEDULE_FAILED');
@@ -92,9 +105,7 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
     try {
       const item = await scheduleApi.createScheduleItem(roomId, data);
       set((state) => ({
-        items: [...state.items, item].sort(
-          (a, b) => a.order_index - b.order_index,
-        ),
+        items: dedupeAndSort([...state.items, item]),
         isLoading: false,
       }));
       return item;
@@ -185,7 +196,7 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
     set({ isAutoPlanLoading: true, autoPlanError: null });
     try {
       const items = await scheduleApi.applyAutoPlan(roomId, data);
-      const sorted = [...items].sort((a, b) => a.order_index - b.order_index);
+      const sorted = dedupeAndSort(items);
       set({ items: sorted, autoPlanPreview: null, isAutoPlanLoading: false });
       return sorted;
     } catch (err: unknown) {
@@ -216,19 +227,13 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
     }),
 
   setItems: (items) => {
-    const sorted = [...items].sort((a, b) => a.order_index - b.order_index);
-    set({ items: sorted });
+    set({ items: dedupeAndSort(items) });
   },
 
   upsertItem: (item) =>
-    set((state) => {
-      const exists = state.items.some((i) => i.id === item.id);
-      const newItems = exists
-        ? state.items.map((i) => (i.id === item.id ? item : i))
-        : [...state.items, item];
-      newItems.sort((a, b) => a.order_index - b.order_index);
-      return { items: newItems };
-    }),
+    set((state) => ({
+      items: dedupeAndSort([...state.items, item]),
+    })),
 
   removeItem: (itemId) =>
     set((state) => ({

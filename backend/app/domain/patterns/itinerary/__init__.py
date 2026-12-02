@@ -6,6 +6,7 @@ from app.domain.patterns.itinerary.planner import (
     PlanConstraints,
     PlannedSlot,
     select_candidates,
+    select_replan_candidates,
 )
 from app.domain.patterns.itinerary.travel import (
     CachedEstimator,
@@ -38,4 +39,5 @@ __all__ = [
     "parse_opening_hours",
     "reset_travel_estimator",
     "select_candidates",
+    "select_replan_candidates",
 ]

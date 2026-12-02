@@ -18,8 +18,10 @@ from app.domain.patterns.itinerary import (
     HeuristicItineraryPlanner,
     PlanConstraints,
     select_candidates,
+    select_replan_candidates,
 )
 from app.domain.patterns.tie_break.strategy import PlaceVoteSummary
+from app.services.autoplan_service import AutoPlanService
 
 BASE = datetime(2026, 10, 17, tzinfo=UTC)
 EVENT = date(2026, 10, 17)  # Thứ Bảy
@@ -433,4 +435,156 @@ def test_cr06_planner_reason_codes_and_dropped():
     closed_drop = next(d for d in dropped if d.place_id == p_closed.place_id)
     assert closed_drop.reason_code == "CLOSED_OR_NO_FIT"
     assert isinstance(closed_drop.reason_params, dict)
+
+
+def test_select_replan_candidates_keeps_scheduled_proposed_and_accepted():
+    scheduled_proposed = mk("Bánh xèo", PlaceCategory.FOOD, status=PlaceStatus.PROPOSED, score=0)
+    accepted_unscheduled = mk("Cafe", PlaceCategory.DRINK, status=PlaceStatus.ACCEPTED, score=2)
+    other_proposed = mk("Khác", PlaceCategory.SHOPPING, status=PlaceStatus.PROPOSED, score=5)
+
+    chosen, used_fallback = select_replan_candidates(
+        [scheduled_proposed, accepted_unscheduled, other_proposed],
+        scheduled_place_ids={scheduled_proposed.place_id},
+    )
+    assert used_fallback is False
+    assert {p.place_id for p in chosen} == {
+        scheduled_proposed.place_id,
+        accepted_unscheduled.place_id,
+    }
+
+
+def test_select_replan_candidates_omp_tiebreak_when_schedule_empty():
+    # Hai quán cùng danh mục và cùng điểm vote: quán ở giữa 2 thành viên phải thắng nhờ OMP
+    mid = mk("Ở giữa", PlaceCategory.FOOD, pos=(10.775, 106.700), status=PlaceStatus.PROPOSED, score=3)
+    far = mk("Rất xa", PlaceCategory.FOOD, pos=(10.900, 106.850), status=PlaceStatus.PROPOSED, score=3)
+    origins = [(10.770, 106.695), (10.780, 106.705)]
+
+    chosen, used_fallback = select_replan_candidates(
+        [far, mid],
+        scheduled_place_ids=set(),
+        member_origins=origins,
+    )
+    assert used_fallback is True
+    assert len(chosen) == 1
+    assert chosen[0].place_id == mid.place_id
+
+
+def test_planner_omp_member_origins_adds_reason_and_stays_conflict_free():
+    p1 = mk("Điểm A", PlaceCategory.FOOD, pos=(10.770, 106.695), open_minute=600, close_minute=1380)
+    p2 = mk("Điểm B", PlaceCategory.SHOPPING, pos=(10.785, 106.710), open_minute=600, close_minute=1380)
+    origins = [(10.768, 106.693), (10.782, 106.708)]
+
+    slots = _contract_check(
+        [p1, p2],
+        start_minute=1020,
+        end_minute=1380,
+        member_origins=origins,
+        duration_overrides={p1.place_id: 90, p2.place_id: 45},
+    )
+    assert len(slots) == 2
+    by_id = {s.place_id: s for s in slots}
+    assert by_id[p1.place_id].end_minute - by_id[p1.place_id].start_minute == 90
+    assert by_id[p2.place_id].end_minute - by_id[p2.place_id].start_minute == 45
+    assert any(
+        rc["code"] == "OMP_BALANCED"
+        for slot in slots
+        for rc in slot.reason_codes
+    )
+
+
+@pytest.mark.asyncio
+async def test_autoplan_service_replan_preserves_durations_and_uses_member_origins():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    room_id = uuid4()
+    p1_id = uuid4()
+    p2_id = uuid4()
+
+    room = SimpleNamespace(
+        id=room_id,
+        event_date=EVENT,
+        start_minute=1020,  # 17:00
+        end_minute=1380,  # 23:00
+        origin_lat=10.772,
+        origin_lng=106.698,
+    )
+    places = [
+        SimpleNamespace(
+            id=p1_id,
+            name="Bánh xèo",
+            category=PlaceCategory.FOOD,
+            status=PlaceStatus.PROPOSED,
+            submitted_by_id=SUBMITTER,
+            estimated_cost=60000,
+            open_minute=600,
+            close_minute=1380,
+            created_at=BASE,
+            latitude=10.772,
+            longitude=106.698,
+            address="Q1",
+            opening_hours_raw=None,
+        ),
+        SimpleNamespace(
+            id=p2_id,
+            name="Cà phê",
+            category=PlaceCategory.DRINK,
+            status=PlaceStatus.ACCEPTED,
+            submitted_by_id=SUBMITTER,
+            estimated_cost=50000,
+            open_minute=600,
+            close_minute=1380,
+            created_at=BASE + timedelta(minutes=1),
+            latitude=10.778,
+            longitude=106.702,
+            address="Q1",
+            opening_hours_raw=None,
+        ),
+    ]
+    # Lịch hiện tại đang bị trùng giờ: 17:45-19:15 (90') và 17:45-18:30 (45')
+    existing_schedule = [
+        SimpleNamespace(place_id=p1_id, day_offset=0, start_minute=1065, end_minute=1155),
+        SimpleNamespace(place_id=p2_id, day_offset=0, start_minute=1065, end_minute=1110),
+    ]
+    members = [
+        SimpleNamespace(is_active=True, origin_lat=10.770, origin_lng=106.695),
+        SimpleNamespace(is_active=True, origin_lat=10.780, origin_lng=106.705),
+    ]
+
+    room_repo = AsyncMock()
+    room_repo.get_by_id.return_value = room
+    place_repo = AsyncMock()
+    place_repo.list_by_room.return_value = places
+    vote_repo = AsyncMock()
+    vote_repo.get_vote_summary_by_room.return_value = {}
+    member_repo = AsyncMock()
+    member_repo.list_by_room.return_value = members
+    schedule_repo = AsyncMock()
+    schedule_repo.list_by_room.return_value = existing_schedule
+    schedule_service = SimpleNamespace(schedule_repo=schedule_repo)
+
+    svc = AutoPlanService(
+        room_repo=room_repo,
+        place_repo=place_repo,
+        vote_repo=vote_repo,
+        schedule_service=schedule_service,  # type: ignore[arg-type]
+        member_repo=member_repo,
+    )
+    preview = await svc.preview(room_id=room_id)
+
+    assert len(preview.slots) == 2
+    slots_sorted = sorted(preview.slots, key=lambda s: s.start_minute)
+    # Không trùng giờ và nằm trọn trong khung 17:00 - 23:00
+    assert slots_sorted[0].start_minute >= 1020
+    assert slots_sorted[1].end_minute <= 1380
+    assert slots_sorted[0].end_minute <= slots_sorted[1].start_minute
+    # Bảo toàn đúng thời lượng 90' và 45' từ lịch hiện tại
+    durations = {s.place_id: s.end_minute - s.start_minute for s in preview.slots}
+    assert durations == {p1_id: 90, p2_id: 45}
+    assert any(
+        rc["code"] == "OMP_BALANCED"
+        for s in preview.slots
+        for rc in s.reason_codes
+    )
+
 

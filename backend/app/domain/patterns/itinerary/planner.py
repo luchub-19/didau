@@ -8,7 +8,11 @@ from pydantic import BaseModel, Field
 from app.core import algo_config as cfg
 from app.domain.enums import PlaceCategory, PlaceStatus
 from app.domain.patterns.itinerary.opening_hours import parse_opening_hours
-from app.domain.patterns.itinerary.travel import HaversineTravelEstimator, ITravelTimeEstimator
+from app.domain.patterns.itinerary.travel import (
+    HaversineTravelEstimator,
+    ITravelTimeEstimator,
+    haversine_distance_km,
+)
 from app.domain.patterns.tie_break.strategy import PlaceVoteSummary
 from app.domain.phase2_interfaces.route_optimization import IRouteOptimizationService
 
@@ -27,6 +31,7 @@ LUNCH_WINDOW = (11 * 60, 13 * 60 + 30)
 
 WAIT_WEIGHT = 0.5
 MEAL_DEVIATION_WEIGHT = 2.0
+OMP_FAIRNESS_WEIGHT = 3.0
 DROP_PENALTY = 1000.0
 DRINK_BEFORE_FOOD_PENALTY = 60.0
 BRUTE_FORCE_MAX = 7
@@ -43,6 +48,8 @@ class PlanConstraints(BaseModel):
     start_minute: int = 1020  # 17:00
     end_minute: int = 1380  # 23:00
     meeting_point: tuple[float, float] | None = None
+    # Toạ độ xuất phát của các thành viên đã chia sẻ vị trí để tối ưu công bằng theo OMP
+    member_origins: list[tuple[float, float]] = Field(default_factory=list)
     duration_overrides: dict[UUID, int] = Field(default_factory=dict)
     # Chuỗi opening_hours gốc (OSM) theo place_id; ưu tiên hơn open/close_minute
     opening_hours_raw: dict[UUID, str] = Field(default_factory=dict)
@@ -85,6 +92,78 @@ def select_candidates(places: list[PlaceVoteSummary]) -> tuple[list[PlaceVoteSum
     return list(best.values()), bool(best)
 
 
+def select_replan_candidates(
+    places: list[PlaceVoteSummary],
+    scheduled_place_ids: set[UUID],
+    member_origins: list[tuple[float, float]] | None = None,
+) -> tuple[list[PlaceVoteSummary], bool]:
+    """Chọn quán để Re-plan/Auto-plan:
+
+    - Nếu lịch đang có mục: giữ đầy đủ các quán đang có trên lịch + mọi quán ACCEPTED (không bỏ sót quán Host/nhóm vừa thêm).
+    - Nếu lịch trống: ưu tiên ACCEPTED; nếu chưa có ACCEPTED thì chọn 1 quán mỗi danh mục, khi hoà điểm sẽ dùng OMP chọn quán công bằng nhất.
+    """
+    if scheduled_place_ids:
+        picked: list[PlaceVoteSummary] = []
+        seen: set[UUID] = set()
+        ordered = sorted(
+            places,
+            key=lambda x: (
+                0 if x.place_id in scheduled_place_ids else 1,
+                0 if x.status == PlaceStatus.ACCEPTED else 1,
+                -x.score,
+                x.created_at,
+                str(x.place_id),
+            ),
+        )
+        for p in ordered:
+            if (
+                p.place_id in scheduled_place_ids or p.status == PlaceStatus.ACCEPTED
+            ) and p.place_id not in seen:
+                seen.add(p.place_id)
+                picked.append(p)
+        if picked:
+            return picked, False
+
+    accepted = [p for p in places if p.status == PlaceStatus.ACCEPTED]
+    if accepted:
+        return accepted, False
+
+    pool = [p for p in places if p.status in (PlaceStatus.PROPOSED, PlaceStatus.VOTING)]
+    if not pool:
+        return [], False
+
+    by_cat: dict[PlaceCategory, list[PlaceVoteSummary]] = {}
+    for p in pool:
+        by_cat.setdefault(p.category, []).append(p)
+
+    origins = member_origins or []
+    chosen: list[PlaceVoteSummary] = []
+    for cat_places in by_cat.values():
+        ranked = sorted(cat_places, key=lambda x: (-x.score, x.created_at, str(x.place_id)))
+        top_score = ranked[0].score
+        tied = [p for p in ranked if p.score == top_score]
+        if len(tied) >= 2 and origins:
+            coord_tied = [p for p in tied if p.latitude is not None and p.longitude is not None]
+            if len(coord_tied) >= 2:
+                from app.domain.algorithms.ordered_median import omp_weights, penalty, psi
+
+                weights = omp_weights(len(origins))
+
+                def _omp_rank(
+                    place: PlaceVoteSummary,
+                    w: list[float] = weights,
+                ) -> tuple[float, float, Any, str]:
+                    plat, plng = float(place.latitude or 0.0), float(place.longitude or 0.0)
+                    dists = [2.0 * haversine_distance_km(lat, lng, plat, plng) for lat, lng in origins]
+                    score_psi = psi([penalty(d) for d in dists], w)
+                    return (score_psi, max(dists), place.created_at, str(place.place_id))
+
+                chosen.append(min(coord_tied, key=_omp_rank))
+                continue
+        chosen.append(ranked[0])
+    return chosen, True
+
+
 class _DayState:
     """Dữ liệu tiền xử lý của một ngày để mô phỏng timeline nhanh."""
 
@@ -121,17 +200,25 @@ class _DayState:
             for p in places
         ]
         self.travel = [[0] * n for _ in range(n)]
+        self.dist_km = [[0.0] * n for _ in range(n)]
         self.from_meeting = [0] * n
+        self.member_origins = list(constraints.member_origins)
+        self.member_to_place_km = [[0.0] * n for _ in range(len(self.member_origins))]
         for i in range(n):
             ci = self.coords[i]
             if ci is None:
                 continue
             if self.meeting is not None:
                 self.from_meeting[i] = estimator.minutes(self.meeting, ci)
+            for m_idx, (m_lat, m_lng) in enumerate(self.member_origins):
+                self.member_to_place_km[m_idx][i] = haversine_distance_km(
+                    m_lat, m_lng, ci[0], ci[1]
+                )
             for j in range(n):
                 cj = self.coords[j]
                 if i != j and cj is not None:
                     self.travel[i][j] = estimator.minutes(ci, cj)
+                    self.dist_km[i][j] = haversine_distance_km(ci[0], ci[1], cj[0], cj[1])
         self.meal_windows = [DINNER_WINDOW]
         if self.day_start <= LUNCH_WINDOW[0] and self.day_end >= LUNCH_WINDOW[1]:
             self.meal_windows.append(LUNCH_WINDOW)
@@ -214,6 +301,26 @@ class _DayState:
                 cost += DRINK_BEFORE_FOOD_PENALTY
             placed.append((idx, start, end, travel))
             t, prev = end, idx
+        if self.member_origins and placed:
+            coord_placed = [idx for idx, _, _, _ in placed if self.coords[idx] is not None]
+            if coord_placed:
+                from app.domain.algorithms.ordered_median import omp_weights, penalty, psi
+
+                middle_km = sum(
+                    self.dist_km[a][b] for a, b in itertools.pairwise(coord_placed)
+                )
+                first_idx, last_idx = coord_placed[0], coord_placed[-1]
+                weights = omp_weights(len(self.member_origins))
+                costs = [
+                    penalty(
+                        self.member_to_place_km[m_idx][first_idx]
+                        + middle_km
+                        + self.member_to_place_km[m_idx][last_idx]
+                    )
+                    for m_idx in range(len(self.member_origins))
+                ]
+                weight_sum = sum(weights) or 1.0
+                cost += OMP_FAIRNESS_WEIGHT * (psi(costs, weights) / weight_sum)
         return cost, placed, dropped
 
 
@@ -403,6 +510,9 @@ class HeuristicItineraryPlanner(IRouteOptimizationService):
                     "code": "TRAVEL_FROM",
                     "params": {"travel_min": travel, "from_origin": True},
                 })
+        if prev_name is None and state.member_origins and state.coords[idx] is not None:
+            reasons.append("Tối ưu lộ trình công bằng cho cả nhóm (OMP)")
+            reason_codes.append({"code": "OMP_BALANCED", "params": {}})
         return reasons, reason_codes
 
     @staticmethod
