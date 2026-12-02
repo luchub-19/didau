@@ -48,6 +48,7 @@ Số đo độ phủ ảnh Mapillary/Commons (T-116): `docs/PHOTOS-PROBE.md`; ch
 | Việc | Trạng thái | Còn thiếu |
 | :--- | :--- | :--- |
 | T-116 đo Mapillary/Commons | Xong 2026-12-02 (`scripts/probe_place_photos.py` + `docs/PHOTOS-PROBE.md`). Mapillary: 65,5 % quán ngẫu nhiên có ảnh nhìn về quán trong 50 m (ngưỡng G1 đề xuất 15 %); Commons: 21,9 % có ảnh license tự do, 2,6 % khớp tên | G1 câu 1 chờ bạn quyết. Lưu ý: `graph.mapillary.com/images` trả rỗng với client token nên script đọc vector tile z14; token này cũng không đọc được thumb theo id (HTTP 400), nên hiện ảnh Mapillary trên giao diện (T-119) cần token khác có quyền đọc ảnh |
+| Ảnh Mapillary vào tầng 2 (phần Mapillary của T-119) | **Đã quyết đưa vào** (G1 câu 1, 2026-12-02, dựa trên số đo ở `docs/PHOTOS-PROBE.md`). Chưa code | Token Mapillary có quyền đọc ảnh theo id: client token hiện tại đọc được vector tile nhưng `GET /{id}`, `/images?image_ids=` và `/images?bbox|radius` đều trả lỗi/rỗng (thử lại 2026-12-02), nên chưa lấy được URL thumb. Cần user access token (OAuth) hoặc app có đủ quyền; sau đó tách snapshot id ảnh (đã có bộ giải mã tile ở `probe_place_photos.py`) + tầng 2 ở FE + ghi công CC-BY-SA |
 | T-120 kiểm Google UI Kit ở trang chi tiết | Đã kiểm bằng đọc code, chưa kiểm thật | Key Google thật (`VITE_GOOGLE_MAPS_BROWSER_KEY`, `GOOGLE_MAPS_SERVER_KEY`, `PLACES_PROVIDER=google`) |
 | T-121 đo % thẻ theo tầng, thời gian/thẻ, GPU, pin | Chưa làm | Sau T-120 |
 | Duyệt ứng viên ảnh cho 38 quán tuyển chọn | Chưa làm | Một lượt tích ở `curated-inbox/checklist.html` |
