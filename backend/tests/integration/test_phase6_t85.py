@@ -20,6 +20,7 @@ import app.main as main_module
 from app.api.deps import get_db, set_event_bus
 from app.api.v1.router import api_router, register_exception_handlers
 from app.config import get_settings
+from app.core.rate_limiter import place_submission_limiter
 from app.domain.models import Member, Room
 from app.domain.patterns.event_bus import InMemoryEventBus
 from app.main import app
@@ -350,18 +351,20 @@ def test_place_limit_default_two_then_409_delete_and_host_unlimited(client: Test
     assert _place(client, room, host_h, "Q3").status_code == 201
     assert _place(client, room, host_h, "Q4").status_code == 409
 
-    # Chỉ HOST đổi được; ngoài 1–10 là 422
-    assert client.patch(f"/api/v1/rooms/{rid}", headers=guest["h"], json={"max_places_per_member": 5}).status_code == 403
+    # Bình đẳng thành viên: thành viên trong phòng cũng đổi được; ngoài 1–10 là 422
+    assert client.patch(f"/api/v1/rooms/{rid}", headers=guest["h"], json={"max_places_per_member": 5}).status_code == 200
     for bad in (0, 11):
         assert client.patch(f"/api/v1/rooms/{rid}", headers=host_h, json={"max_places_per_member": bad}).status_code == 422
 
-    # Host nâng lên 3 → thêm được; đặt null → bỏ giới hạn
+    # Nâng lên 3 → thêm được; đặt null → bỏ giới hạn tường minh (tách khỏi rate-limit 5 quán/phút)
+    place_submission_limiter.reset()
     r3 = client.patch(f"/api/v1/rooms/{rid}", headers=host_h, json={"max_places_per_member": 3})
     assert r3.status_code == 200 and r3.json()["max_places_per_member"] == 3
     assert _place(client, room, host_h, "Q4").status_code == 201
     assert _place(client, room, host_h, "Q5").status_code == 409
     unl = client.patch(f"/api/v1/rooms/{rid}", headers=host_h, json={"max_places_per_member": None})
     assert unl.status_code == 200 and unl.json()["max_places_per_member"] is None
+    place_submission_limiter.reset()
     for i in range(4):
         assert _place(client, room, host_h, f"Q{10 + i}").status_code == 201
 

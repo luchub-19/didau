@@ -573,13 +573,14 @@ def test_resolve_travel_time_recomputes_with_current_votes(client: TestClient, e
 
 
 def test_resolve_travel_time_by_non_host_is_forbidden(client: TestClient, estimator: FixedEstimator) -> None:
+    """Bình đẳng thành viên: mọi thành viên trong phòng đều được chốt kết quả bình chọn."""
     room = _tie_setup(client, {"dinh_doc_lap": 3, "saigon_centre": 3, "van_hanh_mall": 3})
     res = client.post(
         f"/api/v1/rooms/{room['id']}/voting/resolve",
         headers=room["people"]["nam"]["h"],
         json={"strategy": "TRAVEL_TIME", "max_accepted_places": 1},
     )
-    assert res.status_code == 403
+    assert res.status_code == 200
 
 
 def test_resolve_travel_time_without_origins_falls_back_to_upvotes_then_earliest(

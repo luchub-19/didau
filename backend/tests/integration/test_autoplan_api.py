@@ -304,7 +304,7 @@ async def test_autoplan_apply_forbidden_for_non_host(client: AsyncClient) -> Non
     assert preview_res.status_code == 200
     preview_data = preview_res.json()
 
-    # Nhưng Member gọi apply bị 403
+    # Bình đẳng thành viên (Google Docs style): mọi thành viên trong phòng đều được áp dụng lịch trình
     apply_res = await client.post(
         f"/api/v1/rooms/{room_id}/schedule/auto-plan/apply",
         headers={"X-Member-Token": member_token},
@@ -313,8 +313,8 @@ async def test_autoplan_apply_forbidden_for_non_host(client: AsyncClient) -> Non
             "slots": preview_data["slots"],
         },
     )
-    assert apply_res.status_code == 403
-    assert apply_res.json()["error"]["code"] == "FORBIDDEN_HOST_ONLY"
+    assert apply_res.status_code == 200
+    assert len(apply_res.json()) == len(preview_data["slots"])
 
 
 @pytest.mark.asyncio
