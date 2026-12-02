@@ -6,7 +6,7 @@
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import { getCssColor } from '../map/PoiLayer';
 import { ROOM_PLACES_LAYER } from '../map/RoomPlacesLayer';
-import type { LatLng, MyRoutes, ScheduleRouteLeg } from '../../types';
+import type { LatLng, MyRoutes, RouteLeg, ScheduleRouteLeg } from '../../types';
 import { decodePolyline } from './polyline';
 
 export const ALGO_ROUTE_SOURCE = 'algo-routes';
@@ -15,13 +15,20 @@ export const ALGO_ROUTE_LINE = 'algo-routes-line';
 export const ALGO_ROUTE_DASHED = 'algo-routes-dashed';
 export const ALGO_ROUTE_HOME = 'algo-routes-home';
 
-export type RouteKind = 'mine-to' | 'mine-home' | 'schedule';
+export type RouteKind = 'mine-to' | 'mine-leg' | 'mine-home' | 'schedule';
 
 export interface MyRouteInput {
   routes: MyRoutes;
   /** Toạ độ của chính mình (chỉ để vẽ nét ước lượng khi chưa có `shape`). */
   origin: LatLng | null;
   place: LatLng | null;
+}
+
+export interface RecommendedChainInput {
+  origin: LatLng;
+  stops: readonly LatLng[];
+  toFirst: RouteLeg;
+  fromLast: RouteLeg;
 }
 
 export interface ScheduleRouteInput {
@@ -49,9 +56,39 @@ const decoded = (shape: string | null): [number, number][] | null => {
 };
 
 /** Hàm thuần: dựng GeoJSON cho mọi đường (test được không cần MapLibre). */
-export function buildRouteFeatures(mine: readonly MyRouteInput[], schedule: ScheduleRouteInput | null): GeoJSON.FeatureCollection {
+export function buildRouteFeatures(
+  mine: readonly MyRouteInput[],
+  schedule: ScheduleRouteInput | null,
+  chain: RecommendedChainInput | null = null,
+): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature[] = [];
   let homeAdded = false;
+  if (chain && chain.stops.length >= 2) {
+    const first = chain.stops[0];
+    const last = chain.stops[chain.stops.length - 1];
+    const to = decoded(chain.toFirst.shape);
+    if (to) features.push(line(to, { kind: 'mine-to', real: true }));
+    else {
+      const s = straight(chain.origin, first);
+      if (s) features.push(line(s, { kind: 'mine-to', real: false }));
+    }
+    for (let i = 0; i < chain.stops.length - 1; i++) {
+      const legLine = straight(chain.stops[i], chain.stops[i + 1]);
+      if (legLine) features.push(line(legLine, { kind: 'mine-leg', real: false }));
+    }
+    const back = decoded(chain.fromLast.shape);
+    if (back) features.push(line(back, { kind: 'mine-home', real: true }));
+    else if (last.lat !== first.lat || last.lng !== first.lng) {
+      const s = straight(last, chain.origin);
+      if (s) features.push(line(s, { kind: 'mine-home', real: false }));
+    }
+    homeAdded = true;
+    features.push({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [chain.origin.lng, chain.origin.lat] },
+      properties: { kind: 'home' },
+    });
+  }
   for (const m of mine) {
     const to = decoded(m.routes.to_place.shape);
     if (to) features.push(line(to, { kind: 'mine-to', real: true }));
@@ -139,7 +176,12 @@ function install(map: MapLibreMap): void {
       source: ALGO_ROUTE_SOURCE,
       filter: isLine(false),
       layout: { 'line-cap': 'butt' },
-      paint: { 'line-color': colorExpr(c), 'line-width': 3, 'line-opacity': 0.85, 'line-dasharray': [1.5, 1.5] },
+      paint: {
+        'line-color': colorExpr(c),
+        'line-width': ['match', ['get', 'kind'], 'mine-home', 2, 3],
+        'line-opacity': ['match', ['get', 'kind'], 'mine-home', 0.45, 0.85],
+        'line-dasharray': [1.5, 1.5],
+      },
     },
     before,
   );

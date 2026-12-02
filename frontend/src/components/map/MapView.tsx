@@ -303,8 +303,8 @@ export function MapView({
 
   // Đường thật (Valhalla) hoặc nét đứt ước lượng: của mình + giữa các mục lịch
   const algoFeatures = useMemo(
-    () => buildRouteFeatures(algoRoutes.mine, algoRoutes.schedule),
-    [algoRoutes.mine, algoRoutes.schedule],
+    () => buildRouteFeatures(algoRoutes.mine, algoRoutes.schedule, algoRoutes.chain),
+    [algoRoutes.mine, algoRoutes.schedule, algoRoutes.chain],
   );
   useEffect(() => {
     if (!map || !mapReady) return;
@@ -316,18 +316,38 @@ export function MapView({
   }, [map, mapReady, algoFeatures, resolvedTheme]);
 
   // Đường của mình mới xuất hiện mà nằm ngoài khung nhìn → lia bản đồ một lần cho thấy trọn (§5.4 "luôn hiện").
-  // Mỗi quán chỉ lia một lần để không giật bản đồ mỗi khi tải lại đường.
+  // Mỗi chuỗi / quán chỉ lia một lần để không giật bản đồ mỗi khi tải lại đường.
   const fittedRoutes = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (!map || !mapReady) return;
+    const fitTargets: { key: string; pts: [number, number][] }[] = [];
+    if (algoRoutes.chain) {
+      fitTargets.push({
+        key: algoRoutes.chain.key,
+        pts: [
+          [algoRoutes.chain.origin.lng, algoRoutes.chain.origin.lat],
+          ...algoRoutes.chain.stops.map((s): [number, number] => [s.lng, s.lat]),
+        ],
+      });
+    }
     for (const m of algoRoutes.mine) {
-      const id = m.routes.place_id;
-      if (fittedRoutes.current.has(id) || !m.origin || !m.place) continue;
-      fittedRoutes.current.add(id);
+      if (m.origin && m.place) {
+        fitTargets.push({
+          key: m.routes.place_id,
+          pts: [
+            [m.origin.lng, m.origin.lat],
+            [m.place.lng, m.place.lat],
+          ],
+        });
+      }
+    }
+    for (const target of fitTargets) {
+      if (fittedRoutes.current.has(target.key)) continue;
+      fittedRoutes.current.add(target.key);
       const pts = algoFeatures.features
         .filter((f) => f.geometry.type === 'LineString' && String(f.properties?.kind).startsWith('mine'))
         .flatMap((f) => (f.geometry as GeoJSON.LineString).coordinates as [number, number][]);
-      pts.push([m.origin.lng, m.origin.lat], [m.place.lng, m.place.lat]);
+      pts.push(...target.pts);
       const view = map.getBounds();
       if (pts.every(([lng, lat]) => view.contains([lng, lat]))) continue;
       const bounds = pts.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(pts[0], pts[0]));
@@ -344,7 +364,7 @@ export function MapView({
         console.warn('[MapView] loi lia toi duong cua minh', err);
       }
     }
-  }, [map, mapReady, algoRoutes.mine, algoFeatures, layout]);
+  }, [map, mapReady, algoRoutes.mine, algoRoutes.chain, algoFeatures, layout]);
 
   // Tuyen duong theo lich trinh hoac ban xem truoc tu len lich. Lich that da co lop duong o tren (T-96) thi lop
   // thang nay chi con cho ban xem truoc tu xep lich, hoac khi chua tai duoc `schedule/routes`.
@@ -505,8 +525,8 @@ export function MapView({
 
       {/* Widget tam nhom (desktop); tren mobile chip nam o dinh tab Kham pha (GatherPanel) */}
       {layout !== 'mobile' && <GroupCenterWidget variant="map" aboveHostButton={isHost} />}
-      {/* Đường của mình (T-96): chú thích nhỏ, hoặc nhắc chia sẻ vị trí khi có đề xuất mà mình chưa chia sẻ */}
-      {(algoRoutes.needShare || algoRoutes.mine.length > 0) && (
+      {/* Đường của mình (T-96 + T1.4): chuỗi nối tiếp hoặc chú thích nhỏ, hoặc nhắc chia sẻ vị trí */}
+      {(algoRoutes.needShare || algoRoutes.chain || algoRoutes.mine.length > 0) && (
         <div
           className={`absolute left-3 z-10 flex max-w-[calc(100%-1.5rem)] flex-col items-start gap-1.5 ${showSearch ? 'top-16' : 'top-3'}`}
           data-testid="map-route-chips"
@@ -521,6 +541,36 @@ export function MapView({
               <MapPin size={16} weight="fill" className="text-accent-text" aria-hidden="true" />
               {t('algo.route.share')}
             </button>
+          ) : algoRoutes.chain ? (
+            (() => {
+              const chain = algoRoutes.chain;
+              const to = formatMinutes(chain.toMinutes, lang);
+              const back = formatMinutes(chain.backMinutes, lang);
+              const total = formatMinutes(chain.totalMinutes, lang);
+              const aria = t('algo.route.chainAria', {
+                stops: chain.stopNames.join(' → '),
+                to,
+                back,
+                total,
+              });
+              return (
+                <p
+                  data-testid="map-route-chain"
+                  data-estimated={chain.estimated}
+                  aria-label={aria}
+                  title={aria}
+                  className="inline-flex min-h-9 max-w-full items-center gap-2 rounded-full bg-surface/95 px-3 text-caption font-semibold text-ink shadow-float"
+                >
+                  <Moped size={16} weight="fill" className="shrink-0 text-accent-text" aria-hidden="true" />
+                  <span className="truncate">
+                    {t(chain.estimated ? 'algo.route.chainEstimated' : 'algo.route.chain', {
+                      count: chain.stops.length,
+                      total,
+                    })}
+                  </span>
+                </p>
+              );
+            })()
           ) : (
             algoRoutes.mine.map((m) => {
               const to = formatMinutes(m.routes.to_place.minutes, lang);
