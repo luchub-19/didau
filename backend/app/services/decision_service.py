@@ -7,7 +7,6 @@ from uuid import UUID
 
 from app.core.exceptions import (
     AppException,
-    ForbiddenHostOnlyError,
     RoomNotFoundError,
     ValidationError,
 )
@@ -15,7 +14,6 @@ from app.core.time_utils import now_utc
 from app.domain.enums import (
     DecisionMode,
     DecisionStatus,
-    MemberRole,
     PlaceStatus,
     TieBreakStrategyName,
 )
@@ -166,13 +164,8 @@ class DecisionService:
         host_member: Member,
         payload: CreateDecisionRequest,
     ) -> dict[str, Any]:
-        """Tạo một phiên Chọn hộ mới (chỉ Host)."""
-        role_val = host_member.role.value if hasattr(host_member.role, "value") else str(host_member.role)
-        if role_val != MemberRole.HOST.value:
-            raise ForbiddenHostOnlyError(
-                message="Chỉ Chủ phòng (HOST) mới có quyền tạo phiên chọn hộ.",
-                details={"member_id": str(host_member.id), "role": role_val},
-            )
+        """Tạo một phiên Chọn hộ mới (bình đẳng mọi thành viên)."""
+        _ = host_member
 
         room = await self.room_repo.get_by_id(room_id)
         if room is None:
@@ -462,13 +455,8 @@ class DecisionService:
         session_id: UUID,
         host_member: Member,
     ) -> dict[str, Any]:
-        """Host chấp nhận kết quả phiên Chọn hộ và áp dụng vào phòng (ACCEPTED)."""
-        role_val = host_member.role.value if hasattr(host_member.role, "value") else str(host_member.role)
-        if role_val != MemberRole.HOST.value:
-            raise ForbiddenHostOnlyError(
-                message="Chỉ Chủ phòng (HOST) mới có quyền chốt kết quả phiên chọn hộ.",
-                details={"member_id": str(host_member.id), "role": role_val},
-            )
+        """Chấp nhận kết quả phiên Chọn hộ và áp dụng vào phòng (ACCEPTED) — bình đẳng mọi thành viên."""
+        _ = host_member
 
         session = await self.decision_repo.get_by_id(session_id)
         if session is None or session.room_id != room_id:
@@ -597,13 +585,8 @@ class DecisionService:
         session_id: UUID,
         host_member: Member,
     ) -> dict[str, Any]:
-        """Host hủy phiên Chọn hộ đang diễn ra."""
-        role_val = host_member.role.value if hasattr(host_member.role, "value") else str(host_member.role)
-        if role_val != MemberRole.HOST.value:
-            raise ForbiddenHostOnlyError(
-                message="Chỉ Chủ phòng (HOST) mới có quyền hủy phiên chọn hộ.",
-                details={"member_id": str(host_member.id), "role": role_val},
-            )
+        """Hủy phiên Chọn hộ đang diễn ra — bình đẳng mọi thành viên."""
+        _ = host_member
 
         session = await self.decision_repo.get_by_id(session_id)
         if session is None or session.room_id != room_id:

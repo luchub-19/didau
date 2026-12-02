@@ -3,7 +3,6 @@ from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from app.core.exceptions import (
-    ForbiddenHostOnlyError,
     PlaceNotFoundError,
     RoomNotFoundError,
     RoomStatusInvalidError,
@@ -11,7 +10,6 @@ from app.core.exceptions import (
 )
 from app.core.time_utils import now_utc
 from app.domain.enums import (
-    MemberRole,
     PlaceCategory,
     PlaceStatus,
     RoomStatus,
@@ -265,17 +263,8 @@ class VotingService:
         Returns:
             Dict chứa resolved_places, tie_break_applied, tie_break_strategy.
         """
-        # 1. Kiểm tra role HOST
-        role_val = (
-            host_member.role.value
-            if isinstance(host_member.role, MemberRole)
-            else str(host_member.role)
-        )
-        if role_val != MemberRole.HOST.value:
-            raise ForbiddenHostOnlyError(
-                message="Chỉ Chủ phòng (HOST) mới có quyền chốt kết quả bình chọn.",
-                details={"member_id": str(host_member.id), "role": role_val},
-            )
+        # 1. Bình đẳng toàn bộ thành viên: mọi thành viên hợp lệ trong phòng đều được chốt kết quả.
+        _ = host_member
 
         # 2. Kiểm tra phòng tồn tại
         room = await self.room_repo.get_by_id(room_id)
