@@ -78,6 +78,28 @@ describe('buildRouteFeatures', () => {
     expect(fs[0].geometry.coordinates).toEqual([[me.lng, me.lat], [vhm.lng, vhm.lat]]);
   });
 
+  it('chuỗi đa chặng (K >= 2): nối vòng Nhà -> Quán 1 -> Quán 2 -> Nhà thay vì 2 tia rời từ Nhà', () => {
+    const p2 = { lat: 10.785, lng: 106.71 };
+    const r = routes(null);
+    const fs = feats(
+      buildRouteFeatures([], null, {
+        origin: me,
+        stops: [vhm, p2],
+        toFirst: r.to_place,
+        fromLast: r.to_home,
+      }),
+    );
+    expect(fs.map((f) => [f.properties.kind, f.properties.real ?? null])).toEqual([
+      ['mine-to', false],
+      ['mine-leg', false],
+      ['mine-home', false],
+      ['home', null],
+    ]);
+    expect(fs[0].geometry.coordinates).toEqual([[me.lng, me.lat], [vhm.lng, vhm.lat]]);
+    expect(fs[1].geometry.coordinates).toEqual([[vhm.lng, vhm.lat], [p2.lng, p2.lat]]);
+    expect(fs[2].geometry.coordinates).toEqual([[p2.lng, p2.lat], [me.lng, me.lat]]);
+  });
+
   it('đường lịch: shape → thật, null → nét thẳng giữa hai quán; thiếu toạ độ thì bỏ', () => {
     const legs: ScheduleRoutes['legs'] = [
       { from_item_id: 'i1', to_item_id: 'i2', km: 1, minutes: 3, shape, source: 'VALHALLA' },
