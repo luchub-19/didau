@@ -1,10 +1,5 @@
 import apiClient from './client';
-import type {
-  ResolveVotingRequest,
-  ResolveVotingResponse,
-  VoteResponse,
-  VoteValue,
-} from '../../types';
+import type { VoteResponse, VoteValue } from '../../types';
 
 export const voteApi = {
   async castVote(
@@ -22,17 +17,6 @@ export const voteApi = {
   async retractVote(roomId: string, placeId: string): Promise<VoteResponse> {
     const res = await apiClient.delete<VoteResponse>(
       `/rooms/${roomId}/places/${placeId}/votes`,
-    );
-    return res.data;
-  },
-
-  async resolveVoting(
-    roomId: string,
-    data: ResolveVotingRequest,
-  ): Promise<ResolveVotingResponse> {
-    const res = await apiClient.post<ResolveVotingResponse>(
-      `/rooms/${roomId}/voting/resolve`,
-      data,
     );
     return res.data;
   },

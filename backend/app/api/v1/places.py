@@ -1,7 +1,7 @@
-from typing import Annotated, Literal
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, status
 
 from app.api.deps import (
     ensure_room_access,
@@ -9,6 +9,7 @@ from app.api.deps import (
     get_event_bus,
     get_place_repository,
     get_room_repository,
+    get_schedule_repository,
     get_vote_repository,
 )
 from app.core.exceptions import AppException
@@ -18,6 +19,7 @@ from app.domain.patterns.event_bus import IEventBus
 from app.repositories import (
     IPlaceRepository,
     IRoomRepository,
+    IScheduleRepository,
     IVoteRepository,
 )
 from app.schemas.place import (
@@ -36,6 +38,7 @@ def get_place_service(
     room_repo: Annotated[IRoomRepository, Depends(get_room_repository)],
     vote_repo: Annotated[IVoteRepository, Depends(get_vote_repository)],
     event_bus: Annotated[IEventBus, Depends(get_event_bus)],
+    schedule_repo: Annotated[IScheduleRepository, Depends(get_schedule_repository)],
 ) -> PlaceService:
     """Dependency cung cấp PlaceService."""
     return PlaceService(
@@ -43,6 +46,7 @@ def get_place_service(
         room_repo=room_repo,
         vote_repo=vote_repo,
         event_bus=event_bus,
+        schedule_repo=schedule_repo,
     )
 
 
@@ -89,17 +93,12 @@ async def list_places(
     room_id: UUID,
     current_member: Annotated[Member, Depends(get_current_member)],
     place_service: Annotated[PlaceService, Depends(get_place_service)],
-    sort: Annotated[
-        Literal["priority"] | None,
-        Query(description="`priority` = theo `priority.rank` (ALGO-04, CR-12); bỏ trống = thứ tự thêm"),
-    ] = None,
 ) -> list[PlaceResponse]:
-    """Lấy danh sách các địa điểm kèm điểm vote, vote của thành viên hiện tại và `priority` (CR-12)."""
+    """Lấy danh sách các địa điểm sắp xếp theo điểm vote (`score DESC, upvotes DESC, created_at ASC`)."""
     _ensure_room_access(current_member, room_id)
     results = await place_service.list_places(
         room_id=room_id,
         current_member_id=current_member.id,
-        sort=sort,
     )
     return [PlaceResponse.model_validate(item) for item in results]
 

@@ -514,7 +514,7 @@ async def test_autoplan_service_replan_preserves_durations_and_uses_member_origi
             id=p1_id,
             name="Bánh xèo",
             category=PlaceCategory.FOOD,
-            status=PlaceStatus.PROPOSED,
+            status=PlaceStatus.ACCEPTED,
             submitted_by_id=SUBMITTER,
             estimated_cost=60000,
             open_minute=600,

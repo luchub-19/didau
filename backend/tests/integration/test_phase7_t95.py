@@ -355,39 +355,41 @@ def test_val24_api_warms_routes_me_schedule_and_ties(client: TestClient, valhall
     assert leg["km"] == km_of(P1, P2) and leg["shape"] == f"shape:{coord_key(P1)}>{coord_key(P2)}"
     _no_other_home(sched, HOST_HOME, BAO_HOME)
 
-    # Hoà phiếu: km khứ hồi đọc từ cache DB → nguồn VALHALLA, không ước lượng
-    _vote(client, room, host, p1)
-    _vote(client, room, host, p2)
-    tie = client.get(f"/api/v1/rooms/{room['id']}/tie-break/suggestion", headers=host["h"]).json()
-    assert tie["available"] is True
-    (food,) = tie["suggestions"]
-    assert food["source"] == "VALHALLA" and food["estimated"] is False
-    round_trip = {m["nickname"]: m["km"] for m in food["members"]}
-    best = food["recommended_place_id"]
+    # OMP đa chặng: km khứ hồi đọc từ cache DB → nguồn VALHALLA, không ước lượng
+    omp_res = client.post(
+        f"/api/v1/rooms/{room['id']}/omp/recommend",
+        headers=host["h"],
+        json={"stages": [{"activity_id": "food", "place_ids": [p1, p2]}]},
+    )
+    assert omp_res.status_code == 200, omp_res.text
+    omp = omp_res.json()
+    assert omp["available"] is True
+    assert omp["source"] == "VALHALLA" and omp["estimated"] is False
+    round_trip = {m["nickname"]: m["km"] for m in omp["member_round_trips"]}
+    (best,) = omp["recommended_place_ids"]
     pt = P1 if best == p1 else P2
-    assert round_trip["Host"] == pytest.approx(km_of(HOST_HOME, pt) + km_of(pt, HOST_HOME), abs=1e-3)
-    _no_other_home(tie, HOST_HOME, BAO_HOME)
+    assert round_trip["Host"] == pytest.approx(round(km_of(HOST_HOME, pt) + km_of(pt, HOST_HOME), 1), abs=1e-3)
+    _no_other_home(omp, HOST_HOME, BAO_HOME)
 
 
-def test_val25_estimated_tie_self_heals_by_warming(client: TestClient, valhalla: DbCachedEstimator, fake: FakeValhalla) -> None:
+def test_val25_estimated_omp_self_heals_by_warming(client: TestClient, valhalla: DbCachedEstimator, fake: FakeValhalla) -> None:
     room = _room(client)
     host = room["host"]
     fake.status = fake.route_status = 403  # Valhalla từ chối khoá: làm ấm thất bại, không ghi gì
     _share(client, room, host, HOST_HOME)
     p1 = _place(client, room, host, "Quán 1", P1)
     p3 = _place(client, room, host, "Quán 3", P3)
-    _vote(client, room, host, p1)
-    _vote(client, room, host, p3)
     _drain(client)
     assert not any(key[0] == coord_key(HOST_HOME) for key in asyncio.run(_rows()))
-    url = f"/api/v1/rooms/{room['id']}/tie-break/suggestion"
-    first = client.get(url, headers=host["h"]).json()["suggestions"][0]
+    url = f"/api/v1/rooms/{room['id']}/omp/recommend"
+    payload = {"stages": [{"activity_id": "food", "place_ids": [p1, p3]}]}
+    first = client.post(url, headers=host["h"], json=payload).json()
     assert first["source"] == "ESTIMATE" and first["estimated"] is True
 
-    fake.status = fake.route_status = 200  # PC bật lại: GET thấy ô ước lượng → hẹn làm ấm nền
-    client.get(url, headers=host["h"])
+    fake.status = fake.route_status = 200  # PC bật lại: POST thấy ô ước lượng → hẹn làm ấm nền
+    client.post(url, headers=host["h"], json=payload)
     _drain(client)
-    healed = client.get(url, headers=host["h"]).json()["suggestions"][0]
+    healed = client.post(url, headers=host["h"], json=payload).json()
     assert healed["source"] == "VALHALLA" and healed["estimated"] is False
 
 

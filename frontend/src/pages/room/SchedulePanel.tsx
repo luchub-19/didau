@@ -13,7 +13,6 @@ export interface SchedulePanelProps {
   members: Member[];
   isHost: boolean;
   onOpenAddModal: () => void;
-  onOpenDecideModal?: () => void;
 }
 
 /**
@@ -28,7 +27,6 @@ export const SchedulePanel: React.FC<SchedulePanelProps> = ({
   members,
   isHost,
   onOpenAddModal,
-  onOpenDecideModal,
 }) => {
   const layout = useWorkspaceLayout();
   const placement = useCalendarPlacement(roomId, room);
@@ -49,7 +47,6 @@ export const SchedulePanel: React.FC<SchedulePanelProps> = ({
       members={members}
       isHost={isHost}
       onOpenAddModal={onOpenAddModal}
-      onOpenDecideModal={onOpenDecideModal}
       tray={
         unscheduled.length > 0 ? (
           <UnscheduledTray places={unscheduled} onDrop={placement.drop} onAddFirstFree={placement.add} />

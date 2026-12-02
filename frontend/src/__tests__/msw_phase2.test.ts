@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll } from 'vitest';
 import { server } from '../mocks/server';
 import {
-  decisionApi,
   poiApi,
   reviewApi,
   scheduleApi,
@@ -123,90 +122,6 @@ describe('T-24: Frontend Types & MSW Handlers cho CR-02', () => {
       expect(updatedSummary.count).toBe(1);
       expect(updatedSummary.avg).toBe(5);
       expect(updatedSummary.tags_top3).toContain('ngon');
-    });
-  });
-
-  describe('Decision API (Chọn hộ & Vòng quay, Swipe, Thang)', () => {
-    it('lấy gợi ý kích hoạt Chọn hộ (hints) và top smart picks', async () => {
-      tokenStorage.setToken(MOCK_HOST_TOKEN);
-
-      const res = await decisionApi.getHints(mockRoom.id);
-      expect(res.hints).toBeDefined();
-      expect(res.smart_picks).toBeDefined();
-      if (res.hints.length > 0) {
-        expect(res.hints[0].type).toBe('TIE_AT_TOP');
-      }
-      if (res.smart_picks.length > 0) {
-        expect(res.smart_picks[0].score).toBeGreaterThan(0);
-        expect(res.smart_picks[0].reasons.length).toBeGreaterThan(0);
-      }
-    });
-
-    it('tạo phiên Chọn hộ WHEEL thành công và chặn tạo 2 phiên OPEN cùng lúc', async () => {
-      tokenStorage.setToken(MOCK_HOST_TOKEN);
-
-      const res = await decisionApi.createDecision(mockRoom.id, {
-        mode: 'WHEEL',
-        category: 'FOOD',
-        weighted: false,
-      });
-
-      expect(res.session.status).toBe('OPEN');
-      expect(res.session.mode).toBe('WHEEL');
-      expect(res.seed).toBe(123456789);
-      expect(res.result_payload).toHaveProperty('stop_angle_deg');
-
-      // Cố tình tạo thêm phiên OPEN thứ hai -> bị 409 CONFLICT
-      await expect(
-        decisionApi.createDecision(mockRoom.id, {
-          mode: 'LADDER',
-        }),
-      ).rejects.toThrow();
-    });
-
-    it('thực hiện quẹt thẻ (swipe) trong phiên SWIPE', async () => {
-      tokenStorage.setToken(MOCK_HOST_TOKEN);
-
-      const createRes = await decisionApi.createDecision(mockRoom.id, {
-        mode: 'SWIPE',
-      });
-      const sessionId = createRes.session.id;
-
-      const swipeRes = await decisionApi.submitSwipe(mockRoom.id, sessionId, {
-        place_id: createRes.session.candidate_place_ids[0],
-        liked: true,
-      });
-
-      expect(swipeRes.success).toBe(true);
-      expect(swipeRes.liked).toBe(true);
-    });
-
-    it('chấp nhận kết quả phiên Chọn hộ và cập nhật trạng thái địa điểm', async () => {
-      tokenStorage.setToken(MOCK_HOST_TOKEN);
-
-      const createRes = await decisionApi.createDecision(mockRoom.id, {
-        mode: 'WHEEL',
-      });
-      const sessionId = createRes.session.id;
-
-      const acceptRes = await decisionApi.acceptDecision(mockRoom.id, sessionId);
-      expect(acceptRes.session.status).toBe('RESOLVED');
-      expect(acceptRes.strategy).toBe('GROUP_DECISION');
-      if (acceptRes.resolved_place) {
-        expect(acceptRes.resolved_place.status).toBe('ACCEPTED');
-      }
-    });
-
-    it('hủy phiên Chọn hộ đang mở', async () => {
-      tokenStorage.setToken(MOCK_HOST_TOKEN);
-
-      const createRes = await decisionApi.createDecision(mockRoom.id, {
-        mode: 'LADDER',
-      });
-      const sessionId = createRes.session.id;
-
-      const cancelRes = await decisionApi.cancelDecision(mockRoom.id, sessionId);
-      expect(cancelRes.session.status).toBe('CANCELLED');
     });
   });
 

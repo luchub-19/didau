@@ -4,11 +4,10 @@ import type {
   ConflictAlert,
   Member,
   Place,
-  PlacePriority,
   Room,
   ScheduleItem,
 } from './models';
-import type { DecisionMode, DecisionStatus, TieBreakStrategyName, VoteValue } from './enums';
+import type { VoteValue } from './enums';
 
 export interface WebSocketEnvelope<T = unknown> {
   type: string;
@@ -78,16 +77,6 @@ export interface GroupCenterUpdatedPayload {
   member_count: number;
 }
 
-/**
- * CR-12 phần 2: thứ tự ưu tiên danh sách bình chọn (ALGO-04) — TOÀN BỘ danh sách, rank 1 trước, quán bị loại
- * không có mặt. Phát ngay sau tin gây ra nó (+1 `state_version`): VOTE_UPDATED, PLACE_ADDED/DELETED, sửa quán
- * (trạng thái/toạ độ/giờ mở cửa), VOTING_RESOLVED, MEMBER_UPDATED, MEMBER_JOINED (khi phòng có điểm hẹn), ROOM_UPDATED
- * (khung giờ/ngày/điểm hẹn). Phòng chưa có quán còn hiệu lực → không phát.
- */
-export interface PriorityUpdatedPayload {
-  items: (PlacePriority & { place_id: string })[];
-}
-
 export interface MemberLeftPayload {
   member_id: string;
   nickname: string;
@@ -124,39 +113,12 @@ export interface PresenceUpdatedPayload {
     | null;
 }
 
-export interface VotingResolvedPayload {
-  strategy: TieBreakStrategyName;
-  accepted_place_ids: string[];
-}
-
 export interface ScheduleUpdatedPayload {
   items: ScheduleItem[];
 }
 
 export interface ConflictsUpdatedPayload {
   conflicts: ConflictAlert[];
-}
-
-export interface DecisionStartedPayload {
-  session_id: string;
-  mode: DecisionMode;
-  candidate_place_ids: string[];
-  seed: number;
-  result_place_id?: string | null;
-  result_payload?: Record<string, unknown> | null;
-  closes_at?: string | null;
-}
-
-export interface DecisionProgressPayload {
-  session_id: string;
-  done_member_ids: string[];
-  total_members: number;
-}
-
-export interface DecisionResolvedPayload {
-  session_id: string;
-  result_place_id: string;
-  status: DecisionStatus;
 }
 
 // Focus Discussion (T2.1) WebSocket Payloads

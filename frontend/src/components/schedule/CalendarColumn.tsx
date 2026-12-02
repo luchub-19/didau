@@ -40,7 +40,7 @@ import {
   toExportPlan,
   type LatLng,
 } from '../../room/travel';
-import { formatMinutes } from '../algo/tieSuggestionLogic';
+import { formatMinutes } from '../../i18n/format';
 import { useWorkspaceLayout } from '../shell/workspace';
 import { useLanguage, type Language } from '../../i18n/useLanguage';
 import { formatTime, formatTimeWindow } from '../../i18n/format';
@@ -94,7 +94,6 @@ export interface CalendarColumnProps {
   /** Mặc định đọc `useConflictStore`. */
   conflicts?: ConflictAlert[];
   onOpenAddModal?: () => void;
-  onOpenDecideModal?: () => void;
   /** Thay popup mặc định (test, nơi gọi riêng). Thiếu → `CalendarItemPopover` (xem/sửa giờ + ghi chú, bỏ khỏi lịch). */
   onOpenItem?: (itemId: string, anchorRect: DOMRect) => void;
   externalDrag?: ExternalCalendarDrag | null;
@@ -157,7 +156,6 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
   isHost = false,
   conflicts: propConflicts,
   onOpenAddModal,
-  onOpenDecideModal,
   onOpenItem,
   externalDrag = null,
   onExternalDrop,
@@ -1009,7 +1007,6 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
             members={members}
             isHost={isHost}
             onOpenPreview={handleOpenAutoPlan}
-            onOpenDecideModal={onOpenDecideModal}
             label={t('calendar.autoPlan')}
             className="w-full"
           />

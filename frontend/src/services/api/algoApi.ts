@@ -1,5 +1,12 @@
 import apiClient from './client';
-import type { GroupCenterResponse, MyRoutes, ScheduleFeasibility, ScheduleRoutes, TieSuggestion } from '../../types';
+import type {
+  GroupCenterResponse,
+  MyRoutes,
+  OmpRecommendRequest,
+  OmpRecommendResponse,
+  ScheduleFeasibility,
+  ScheduleRoutes,
+} from '../../types';
 
 export const algoApi = {
   /** ALGO-01: tâm nhóm + quán trong 2 km. `available:false` khi <2 người chia sẻ vị trí. */
@@ -8,9 +15,9 @@ export const algoApi = {
     return res.data;
   },
 
-  /** OMP (CR-15): đề xuất theo từng loại quán đang hoà (host xác nhận bằng `POST /voting/resolve {TRAVEL_TIME}`). */
-  async getTieSuggestion(roomId: string): Promise<TieSuggestion> {
-    const res = await apiClient.get<TieSuggestion>(`/rooms/${roomId}/tie-break/suggestion`);
+  /** T1.4: gợi ý chuỗi quán đa chặng bằng OMP + Layered DP từ Backend (Valhalla/cache/Haversine). */
+  async recommendOmp(roomId: string, payload: OmpRecommendRequest): Promise<OmpRecommendResponse> {
+    const res = await apiClient.post<OmpRecommendResponse>(`/rooms/${roomId}/omp/recommend`, payload);
     return res.data;
   },
 

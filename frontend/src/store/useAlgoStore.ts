@@ -1,4 +1,4 @@
-// Trạng thái giao diện thuật toán (T-88): tâm nhóm (ALGO-01) + vòng tròn bán kính + nhãn nơi xuất phát của mình.
+// Trạng thái giao diện thuật toán (T-88): tâm nhóm (ALGO-01) + vòng tròn bán kính + nhãn nơi xuất phát của mình + OMP đa chặng (T1.4).
 // Toạ độ của chính mình nằm ở `useRoomStore.currentMember`; store này KHÔNG giữ toạ độ ai.
 // T-96: thêm đường của chính mình (mục 37) và đường giữa các mục lịch (mục 38) — chỉ polyline của MÌNH và giữa quán.
 import { create } from 'zustand';
@@ -7,9 +7,10 @@ import type {
   GroupCenterResponse,
   GroupCenterUpdatedPayload,
   MyRoutes,
+  OmpRecommendRequest,
+  OmpRecommendResponse,
   ScheduleFeasibility,
   ScheduleRoutes,
-  TieSuggestion,
 } from '../types';
 
 interface AlgoState {
@@ -18,10 +19,10 @@ interface AlgoState {
   showRadius: boolean;
   /** Tên nơi mình chọn khi tìm địa điểm (chỉ trong bộ nhớ; tải lại trang thì hiện "Đã chia sẻ"). */
   originLabel: string | null;
-  /** ALGO-02: đề xuất hoà phiếu. Giữ bản cũ tới khi có bản mới (không nhấp nháy khi làm mới). */
-  tieSuggestion: TieSuggestion | null;
-  tieLoading: boolean;
-  tieError: boolean;
+  /** T1.4: gợi ý chuỗi quán đa chặng OMP + Layered DP từ backend. Giữ bản cũ tới khi có bản mới. */
+  ompRecommendation: OmpRecommendResponse | null;
+  ompLoading: boolean;
+  ompError: boolean;
   /** ALGO-03: khả thi lịch do backend tính (nguồn thật, có thể là Google). Lỗi → giữ bản cũ, lịch dùng ước lượng. */
   feasibility: ScheduleFeasibility | null;
   /** Đường của mình tới từng quán đề xuất (theo place_id). Chỉ của người gọi (CR-11). */
@@ -34,7 +35,8 @@ interface AlgoState {
   fetchGroupCenter: (roomId: string) => Promise<void>;
   /** WS `GROUP_CENTER_UPDATED`: áp phần tóm tắt ngay, rồi tải lại để có danh sách quán gần tâm. */
   applyGroupCenterUpdate: (roomId: string, payload: GroupCenterUpdatedPayload) => void;
-  fetchTieSuggestion: (roomId: string) => Promise<void>;
+  fetchOmpRecommendation: (roomId: string, payload: OmpRecommendRequest) => Promise<void>;
+  clearOmpRecommendation: () => void;
   fetchFeasibility: (roomId: string) => Promise<void>;
   /** Tải lại đường của mình cho đúng tập quán này (bỏ quán không còn trong tập). */
   fetchMyRoutes: (roomId: string, placeIds: readonly string[]) => Promise<void>;
@@ -47,7 +49,7 @@ interface AlgoState {
 
 // Chỉ nhận phản hồi của lần gọi mới nhất (gói trễ không đè dữ liệu mới)
 let fetchSeq = 0;
-let tieSeq = 0;
+let ompSeq = 0;
 let feasSeq = 0;
 let mySeq = 0;
 let schedSeq = 0;
@@ -56,9 +58,9 @@ export const useAlgoStore = create<AlgoState>((set, get) => ({
   groupCenter: null,
   showRadius: false,
   originLabel: null,
-  tieSuggestion: null,
-  tieLoading: false,
-  tieError: false,
+  ompRecommendation: null,
+  ompLoading: false,
+  ompError: false,
   feasibility: null,
   myRoutes: {},
   myRoutesNoOrigin: false,
@@ -97,18 +99,22 @@ export const useAlgoStore = create<AlgoState>((set, get) => ({
     void get().fetchGroupCenter(roomId);
   },
 
-  fetchTieSuggestion: async (roomId) => {
-    const seq = ++tieSeq;
-    set({ tieLoading: true });
+  fetchOmpRecommendation: async (roomId, payload) => {
+    const seq = ++ompSeq;
+    set({ ompLoading: true });
     try {
-      const data = await algoApi.getTieSuggestion(roomId);
-      if (seq !== tieSeq) return;
-      set({ tieSuggestion: data, tieLoading: false, tieError: false });
+      const data = await algoApi.recommendOmp(roomId, payload);
+      if (seq !== ompSeq) return;
+      set({ ompRecommendation: data, ompLoading: false, ompError: false });
     } catch {
-      if (seq !== tieSeq) return;
-      // Lỗi: vẫn giữ bản cũ (nếu có); thẻ báo lỗi nhưng "Cách khác" luôn dùng được
-      set({ tieLoading: false, tieError: true });
+      if (seq !== ompSeq) return;
+      set({ ompLoading: false, ompError: true });
     }
+  },
+
+  clearOmpRecommendation: () => {
+    ompSeq++;
+    set({ ompRecommendation: null, ompLoading: false, ompError: false });
   },
 
   fetchFeasibility: async (roomId) => {
@@ -163,7 +169,7 @@ export const useAlgoStore = create<AlgoState>((set, get) => ({
   setOriginLabel: (originLabel) => set({ originLabel }),
   reset: () => {
     fetchSeq++;
-    tieSeq++;
+    ompSeq++;
     feasSeq++;
     mySeq++;
     schedSeq++;
@@ -171,9 +177,9 @@ export const useAlgoStore = create<AlgoState>((set, get) => ({
       groupCenter: null,
       showRadius: false,
       originLabel: null,
-      tieSuggestion: null,
-      tieLoading: false,
-      tieError: false,
+      ompRecommendation: null,
+      ompLoading: false,
+      ompError: false,
       feasibility: null,
       myRoutes: {},
       myRoutesNoOrigin: false,

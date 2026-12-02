@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll } from 'vitest';
 import { server } from '../mocks/server';
-import { roomApi, placeApi, voteApi, scheduleApi, conflictApi } from '../services/api';
+import { roomApi, placeApi, voteApi, scheduleApi, conflictApi, algoApi } from '../services/api';
 import { tokenStorage } from '../services/storage/tokenStorage';
 import { MOCK_HOST_TOKEN, mockRoom } from '../mocks/mockData';
 
@@ -87,18 +87,21 @@ describe('T-15: MSW Contract Handlers & REST Endpoints', () => {
     expect(retractRes.upvotes).toBe(initialUpvotes);
   });
 
-  it('chốt kết quả bình chọn (Resolve Voting with TieBreak)', async () => {
+  it('gọi POST /omp/recommend cho chuỗi hoạt động đa chặng', async () => {
     tokenStorage.setToken(MOCK_HOST_TOKEN);
-
-    const res = await voteApi.resolveVoting(mockRoom.id, {
-      strategy: 'MOST_UPVOTES',
-      max_accepted_places: 2,
+    const places = await placeApi.listPlaces(mockRoom.id);
+    const res = await algoApi.recommendOmp(mockRoom.id, {
+      fairness_mode: 'balanced',
+      stages: [
+        {
+          activity_id: 'a1',
+          place_ids: places.slice(0, 2).map((p) => p.id),
+          locked_place_id: null,
+        },
+      ],
     });
-
-    expect(res.tie_break_applied).toBe(true);
-    expect(res.tie_break_strategy).toBe('MOST_UPVOTES');
-    expect(res.resolved_places.length).toBeLessThanOrEqual(2);
-    expect(res.resolved_places[0].status).toBe('ACCEPTED');
+    expect(res.fairness_mode).toBe('balanced');
+    expect(res.reason).toBe('NO_ORIGINS');
   });
 
   it('lấy và thêm mục lịch trình', async () => {

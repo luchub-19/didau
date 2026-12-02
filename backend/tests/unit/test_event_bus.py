@@ -22,7 +22,6 @@ from app.domain.patterns.event_bus import (
     RecordingEventHandler,
     ScheduleUpdatedEvent,
     VoteCastEvent,
-    VotingResolvedEvent,
 )
 
 
@@ -230,22 +229,6 @@ def test_place_status_changed_from_place_obj(room_id: UUID) -> None:
     event = PlaceStatusChangedEvent(place=place_dict, room_id=room_id)  # type: ignore[arg-type]
     assert event.place_id == place_id
     assert event.new_status == PlaceStatus.ACCEPTED
-
-
-def test_voting_resolved_event(room_id: UUID) -> None:
-    p1 = uuid4()
-    p2 = uuid4()
-    event = VotingResolvedEvent(
-        room_id=room_id,
-        strategy="MOST_UPVOTES",
-        accepted_place_ids=[p1, p2],
-    )
-    assert event.event_type == "VOTING_RESOLVED"
-    envelope = event.to_envelope()
-    assert envelope["payload"] == {
-        "strategy": "MOST_UPVOTES",
-        "accepted_place_ids": [str(p1), str(p2)],
-    }
 
 
 def test_schedule_updated_event(room_id: UUID) -> None:

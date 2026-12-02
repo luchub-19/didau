@@ -1556,6 +1556,10 @@ export const vi = {
       stopBreakdown: 'Các điểm dừng đang tính',
       estimatedNote: 'Đang dùng vị trí mẫu tham chiếu do phòng chưa đủ 2 bạn chia sẻ vị trí thật.',
       noCoordsHint: 'Cần quán có toạ độ để tính khoảng cách.',
+      noOriginsHint: 'Chia sẻ vị trí xuất phát để nhận gợi ý lộ trình công bằng cho cả nhóm.',
+      singleOriginHint: 'Thêm bạn chia sẻ vị trí để tối ưu độ công bằng cả nhóm.',
+      sourceReal: 'Đường thực tế',
+      sourceEstimate: 'Ước lượng',
     },
     notes: {
       title: 'Sổ ghi chú chung',

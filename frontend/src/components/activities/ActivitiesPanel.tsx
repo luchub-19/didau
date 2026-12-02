@@ -172,6 +172,7 @@ export const ActivitiesPanel: React.FC<ActivitiesPanelProps> = ({
 
       {/* Multi-Stage OMP + Layered DP Card */}
       <MultiStageOmpCard
+        roomId={roomId}
         places={places}
         members={members}
         isHost={isHost}

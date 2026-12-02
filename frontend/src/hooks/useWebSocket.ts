@@ -7,7 +7,6 @@ import { useConflictStore } from '../store/useConflictStore';
 import { usePlaceStore } from '../store/usePlaceStore';
 import { useRoomStore } from '../store/useRoomStore';
 import { useScheduleStore } from '../store/useScheduleStore';
-import { useDecisionStore } from '../store/useDecisionStore';
 import { usePresenceStore } from '../store/usePresenceStore';
 import { useAlgoStore } from '../store/useAlgoStore';
 import { useDiscussionStore } from '../store/useDiscussionStore';
@@ -18,9 +17,6 @@ import type {
   ChatNewPayload,
   ChatSendPayload,
   ConflictsUpdatedPayload,
-  DecisionProgressPayload,
-  DecisionResolvedPayload,
-  DecisionStartedPayload,
   GroupCenterUpdatedPayload,
   HistoryAddedPayload,
   MemberUpdatedPayload,
@@ -30,14 +26,12 @@ import type {
   MemberLeftPayload,
   PlaceAddedPayload,
   PresenceUpdatedPayload,
-  PriorityUpdatedPayload,
   PlaceDeletedPayload,
   PlaceUpdatedPayload,
   RoomStateSyncPayload,
   RoomUpdatedPayload,
   ScheduleUpdatedPayload,
   VoteUpdatedPayload,
-  VotingResolvedPayload,
 } from '../types';
 import { WS_BASE } from '../config';
 
@@ -152,14 +146,12 @@ export function useWebSocket(roomId?: string, session = 0) {
     const unsubPlaceAdded = client.on<PlaceAddedPayload>('PLACE_ADDED', (payload) => {
       if (payload.place) {
         upsertPlace(payload.place);
-        useDecisionStore.getState().fetchHints(roomId);
       }
     });
 
     const unsubPlaceUpdated = client.on<PlaceUpdatedPayload>('PLACE_UPDATED', (payload) => {
       if (payload.place) {
         upsertPlace(payload.place);
-        useDecisionStore.getState().fetchHints(roomId);
       }
     });
 
@@ -167,7 +159,6 @@ export function useWebSocket(roomId?: string, session = 0) {
       if (payload.place_id) {
         removePlace(payload.place_id);
         useDiscussionStore.getState().handleVenueRemoved(payload.place_id);
-        useDecisionStore.getState().fetchHints(roomId);
       }
     });
 
@@ -181,32 +172,6 @@ export function useWebSocket(roomId?: string, session = 0) {
           payload.current_user_vote,
         );
         receiveVote(payload.place_id, payload.voter_id);
-        useDecisionStore.getState().fetchHints(roomId);
-      }
-    });
-
-    // ALGO-04 (T-90): thứ tự + nhãn ưu tiên của server; FE không tự sắp lại
-    const unsubPriority = client.on<PriorityUpdatedPayload>('PRIORITY_UPDATED', (payload) => {
-      if (Array.isArray(payload.items)) usePlaceStore.getState().applyPriorities(payload.items);
-    });
-
-    const unsubVotingResolved = client.on<VotingResolvedPayload>('VOTING_RESOLVED', (payload) => {
-      if (payload.accepted_place_ids) {
-        const acceptedSet = new Set(payload.accepted_place_ids);
-        const currentPlaces = usePlaceStore.getState().places;
-        currentPlaces.forEach((p) => {
-          if (acceptedSet.has(p.id)) {
-            upsertPlace({ ...p, status: 'ACCEPTED' });
-          }
-        });
-      }
-      const currentRoom = useRoomStore.getState().room;
-      if (currentRoom) {
-        setRoom({
-          ...currentRoom,
-          status: 'FINALIZED',
-          tie_break_strategy: payload.strategy ?? 'GROUP_DECISION',
-        });
       }
     });
 
@@ -224,29 +189,12 @@ export function useWebSocket(roomId?: string, session = 0) {
       }
     });
 
+    let typingTimer: ReturnType<typeof setTimeout> | null = null;
     const unsubTyping = client.on<{ is_typing: boolean; nickname: string }>('TYPING_PLACE', (payload) => {
       setIsTypingMember({ nickname: payload.nickname, isTyping: payload.is_typing });
+      if (typingTimer) clearTimeout(typingTimer);
       if (payload.is_typing) {
-        setTimeout(() => setIsTypingMember(null), 3000);
-      }
-    });
-
-    const unsubDecisionStarted = client.on<DecisionStartedPayload>('DECISION_STARTED', (payload) => {
-      useDecisionStore.getState().handleDecisionStarted(payload);
-    });
-
-    const unsubDecisionProgress = client.on<DecisionProgressPayload>('DECISION_PROGRESS', (payload) => {
-      useDecisionStore.getState().handleDecisionProgress(payload);
-    });
-
-    const unsubDecisionResolved = client.on<DecisionResolvedPayload>('DECISION_RESOLVED', (payload) => {
-      useDecisionStore.getState().handleDecisionResolved(payload);
-      if (payload.result_place_id && payload.status === 'RESOLVED') {
-        const currentPlaces = usePlaceStore.getState().places;
-        const target = currentPlaces.find((p) => p.id === payload.result_place_id);
-        if (target) {
-          upsertPlace({ ...target, status: 'ACCEPTED' });
-        }
+        typingTimer = setTimeout(() => setIsTypingMember(null), 3000);
       }
     });
 
@@ -284,15 +232,11 @@ export function useWebSocket(roomId?: string, session = 0) {
       unsubPlaceUpdated();
       unsubPlaceDeleted();
       unsubVoteUpdated();
-      unsubVotingResolved();
-      unsubPriority();
       unsubScheduleUpdated();
       unsubConflictsUpdated();
       unsubHistoryAdded();
       unsubTyping();
-      unsubDecisionStarted();
-      unsubDecisionProgress();
-      unsubDecisionResolved();
+      if (typingTimer) clearTimeout(typingTimer);
       unsubChatNew();
       unsubNoteUpdated();
       unsubChatError();

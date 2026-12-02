@@ -1557,6 +1557,10 @@ export const en: Messages = {
       stopBreakdown: 'Stops evaluated',
       estimatedNote: 'Using reference origins while fewer than 2 members have shared a location.',
       noCoordsHint: 'Places need coordinates to calculate routes.',
+      noOriginsHint: 'Share your starting location to get a fair route suggestion.',
+      singleOriginHint: 'Invite another member to share their location to optimize group fairness.',
+      sourceReal: 'Real route',
+      sourceEstimate: 'Estimated',
     },
     notes: {
       title: 'Shared notes',

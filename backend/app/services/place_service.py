@@ -23,20 +23,18 @@ from app.domain.patterns.event_bus import (
     PlaceAddedEvent,
     PlaceDeletedEvent,
     PlaceStatusChangedEvent,
+    ScheduleUpdatedEvent,
 )
-from app.repositories import IPlaceRepository, IRoomRepository, IVoteRepository
-from app.services.algorithm_service import (
-    algorithm_service_for,
-    priority_payload,
-    publish_priority_update,
+from app.repositories import (
+    IPlaceRepository,
+    IRoomRepository,
+    IScheduleRepository,
+    IVoteRepository,
 )
 from app.services.route_service import warm_after_commit
 from app.services.state_version import publish_versioned
 
 logger = logging.getLogger(__name__)
-
-PRIORITY_FIELDS = {"status", "latitude", "longitude", "open_minute", "close_minute"}
-"""Trường của quán mà ALGO-04 dùng — sửa một trong số này thì phát lại PRIORITY_UPDATED (CR-12)."""
 
 DEFAULT_PLACE_SOFT_CAP = 15
 """Trần an toàn ngầm khi phòng không đặt giới hạn tường minh — tránh spam ngập phòng."""
@@ -52,12 +50,14 @@ class PlaceService:
         vote_repo: IVoteRepository,
         event_bus: IEventBus,
         category_detector: IPlaceCategoryDetector | None = None,
+        schedule_repo: IScheduleRepository | None = None,
     ) -> None:
         self.place_repo = place_repo
         self.room_repo = room_repo
         self.vote_repo = vote_repo
         self.event_bus = event_bus
         self.category_detector = category_detector or CompositeCategoryDetector()
+        self.schedule_repo = schedule_repo
 
     def _format_place_dict(
         self,
@@ -241,7 +241,6 @@ class PlaceService:
             place=place,
         )
         await publish_versioned(self.room_repo, self.event_bus, event)
-        await publish_priority_update(self.room_repo, self.event_bus, room_id)
         if place.latitude is not None and place.longitude is not None:
             # gđ7: km Valhalla cho quán mới — chạy nền SAU commit (cờ tắt thì không làm gì)
             warm_after_commit(self.place_repo, room_id)
@@ -260,11 +259,8 @@ class PlaceService:
         current_member_id: UUID,
         sort: str | None = None,
     ) -> list[dict[str, Any]]:
-        """Danh sách địa điểm kèm tổng phiếu, phiếu của thành viên và `priority` (ALGO-04, CR-12).
-
-        `sort="priority"` → theo `priority.rank` (quán bị loại xuống cuối, giữ thứ tự thêm); mặc định giữ thứ tự cũ
-        (thời điểm thêm) để client cũ không vỡ.
-        """
+        """Danh sách địa điểm kèm tổng phiếu và phiếu của thành viên, sắp xếp theo điểm vote."""
+        _ = sort
         # 1. Kiểm tra phòng tồn tại
         room = await self.room_repo.get_by_id(room_id)
         if room is None:
@@ -276,7 +272,6 @@ class PlaceService:
         # 2. Lấy danh sách địa điểm và tóm tắt điểm bình chọn
         places = await self.place_repo.list_by_room(room_id)
         vote_summary = await self.vote_repo.get_vote_summary_by_room(room_id)
-        priorities = await self._priorities(room_id, places, vote_summary)
 
         # 3. Lấy lá phiếu của thành viên hiện tại cho từng địa điểm
         result: list[dict[str, Any]] = []
@@ -292,25 +287,10 @@ class PlaceService:
                 score=summary["score"],
                 current_user_vote=current_user_vote,
             )
-            pri = priorities.get(p.id)
-            item["priority"] = priority_payload(pri) if pri else None
             result.append(item)
 
-        if sort == "priority":
-            # sort ổn định: quán không có hạng (bị loại) xuống cuối theo thứ tự thêm. `last` tính TRƯỚC khi sort
-            # (trong lúc list.sort chạy, len(result) == 0)
-            last = len(result) + 1
-            result.sort(key=lambda x: x["priority"]["rank"] if x["priority"] else last)
+        result.sort(key=lambda x: (-x["score"], -x["upvotes"], x["created_at"]))
         return result
-
-    async def _priorities(
-        self, room_id: UUID, places: list[Place], votes: dict[UUID, dict[str, int]]
-    ) -> dict[UUID, Any]:
-        """ALGO-04 cho mọi quán; repo giả (unit test) → {} và `priority` để null."""
-        service = algorithm_service_for(self.room_repo)
-        if service is None:
-            return {}
-        return await service.place_priorities(room_id, places=places, votes=votes)
 
     async def get_place(
         self,
@@ -331,20 +311,13 @@ class PlaceService:
         vote_obj = await self.vote_repo.get_vote(place.id, current_member_id)
         current_user_vote = vote_obj.vote_value if vote_obj else 0
 
-        item = self._format_place_dict(
+        return self._format_place_dict(
             place,
             upvotes=summary["upvotes"],
             downvotes=summary["downvotes"],
             score=summary["score"],
             current_user_vote=current_user_vote,
         )
-        # Hạng phụ thuộc mọi quán trong phòng nên phải tính cả danh sách
-        priorities = await self._priorities(
-            room_id, await self.place_repo.list_by_room(room_id), vote_summary
-        )
-        pri = priorities.get(place.id)
-        item["priority"] = priority_payload(pri) if pri else None
-        return item
 
     async def update_place(
         self,
@@ -424,9 +397,15 @@ class PlaceService:
             )
             await publish_versioned(self.room_repo, self.event_bus, status_event)
 
-        # ALGO-04 phụ thuộc trạng thái (REJECTED bị loại), toạ độ và giờ mở cửa
-        if PRIORITY_FIELDS & update_dict.keys():
-            await publish_priority_update(self.room_repo, self.event_bus, room_id)
+            old_status_str = old_status.value if isinstance(old_status, PlaceStatus) else str(old_status)
+            new_status_str = (
+                final_place.status.value
+                if isinstance(final_place.status, PlaceStatus)
+                else str(final_place.status)
+            )
+            if old_status_str == PlaceStatus.ACCEPTED.value and new_status_str != PlaceStatus.ACCEPTED.value:
+                await self._remove_place_from_schedule(room_id, place_id)
+
         if {"latitude", "longitude"} & update_dict.keys():
             warm_after_commit(self.place_repo, room_id)
 
@@ -475,7 +454,36 @@ class PlaceService:
         # Phát sự kiện PlaceDeletedEvent qua EventBus
         event = PlaceDeletedEvent(room_id=room_id, place_id=place_id)
         await publish_versioned(self.room_repo, self.event_bus, event)
-        await publish_priority_update(self.room_repo, self.event_bus, room_id)
 
         logger.info("Đã xóa địa điểm %s khỏi phòng %s", place_id, room_id)
         return True
+
+    async def _remove_place_from_schedule(self, room_id: UUID, place_id: UUID) -> None:
+        """Khi mở lại bình chọn (ACCEPTED -> VOTING), tự rút các mục lịch của quán đó và đồng bộ qua WS."""
+        if self.schedule_repo is None:
+            return
+        existing_items = await self.schedule_repo.list_by_room(room_id)
+        matching = [item for item in existing_items if item.place_id == place_id]
+        if not matching:
+            return
+        for item in matching:
+            await self.schedule_repo.delete(item.id)
+        remaining = await self.schedule_repo.list_by_room(room_id)
+        schedule_dicts = [
+            {
+                "id": str(s.id),
+                "place_id": str(s.place_id),
+                "place_name": s.place.name if getattr(s, "place", None) else "",
+                "day_offset": s.day_offset,
+                "start_minute": s.start_minute,
+                "end_minute": s.end_minute,
+                "order_index": s.order_index,
+                "note": s.note,
+            }
+            for s in remaining
+        ]
+        await publish_versioned(
+            self.room_repo,
+            self.event_bus,
+            ScheduleUpdatedEvent(room_id=room_id, items=schedule_dicts),
+        )

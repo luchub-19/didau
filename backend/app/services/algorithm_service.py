@@ -1,34 +1,16 @@
-"""Algorithm Engine: tâm nhóm (ALGO-01), hoà phiếu OMP (ALGO-02, gđ7), khả thi lịch (ALGO-03), ưu tiên quán (ALGO-04).
-
-Service lo phần có I/O (đọc phòng/thành viên/quán/phiếu/lịch, gọi estimator); luật tính nằm ở
-`app/domain/algorithms` (hàm thuần). Google (nếu bật qua `get_travel_estimator`) chỉ được gọi ở: gợi ý hoà phiếu
-(khi chắc có hoà), `GET /schedule/feasibility` và làm ấm cache trước khi đánh giá xung đột. ALGO-04 chạy sau MỖI
-phiếu nên chỉ dùng phần đồng bộ (ước lượng, hoặc số Google đã có trong cache) — không bao giờ gọi mạng.
-"""
+"""Algorithm Engine: tâm nhóm (ALGO-01), OMP + Layered DP đa chặng (T1.4), khả thi lịch (ALGO-03)."""
 
 import logging
 import math
+from dataclasses import dataclass
 from datetime import datetime, time
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.core import algo_config as cfg
 from app.core.exceptions import RoomNotFoundError
 from app.core.time_utils import VIETNAM_TZ
-from app.domain.algorithms import (
-    TieGroup,
-    TieMember,
-    TieOutcome,
-    TiePlace,
-    UnavailableReason,
-    compute_group_center,
-    decide,
-    member_origins,
-    resolve_origins,
-    tied_groups,
-)
+from app.domain.algorithms import compute_group_center
 from app.domain.algorithms.feasibility import (
     PlanItem,
     assess_leg,
@@ -38,13 +20,11 @@ from app.domain.algorithms.feasibility import (
     plan_items_from_dicts,
 )
 from app.domain.algorithms.group_center import within_radius
-from app.domain.algorithms.priority import PlacePriority, PriorityInput, rank_places
-from app.domain.enums import PlaceCategory, PlaceStatus
+from app.domain.algorithms.ordered_median import OmpEval, omp_weights, solve_dp
 from app.domain.models.member import Member
 from app.domain.models.place import Place
 from app.domain.models.room import Room
 from app.domain.patterns.conflict_rule.rule import ConflictContext
-from app.domain.patterns.event_bus import DomainEvent, IEventBus
 from app.domain.patterns.itinerary.travel import (
     CachedEstimator,
     Coord,
@@ -61,24 +41,48 @@ from app.repositories import (
     IVoteRepository,
 )
 from app.schemas.algorithm import (
-    CategoryTieSuggestion,
     FeasibilityLeg,
     GroupCenterResponse,
     LatLng,
+    OmpMemberTrip,
     OmpParams,
+    OmpRecommendRequest,
+    OmpRecommendResponse,
     ScheduleFeasibility,
-    TieCandidate,
-    TieMemberCost,
-    TieRanking,
-    TieSuggestion,
 )
 from app.schemas.poi import PoiResponse
 from app.services.poi_service import PoiService, get_poi_service
-from app.services.state_version import publish_versioned
 
 logger = logging.getLogger(__name__)
 
 KM_PER_DEG = 111.32
+
+
+@dataclass(frozen=True, slots=True)
+class _OriginMember:
+    member_id: UUID
+    nickname: str
+    origin: Coord
+
+
+def _extract_member_origins(members: list[Member]) -> tuple[list[_OriginMember], int]:
+    """Chỉ lấy thành viên đang hoạt động tự chia sẻ toạ độ; người thiếu vị trí được đếm riêng."""
+    active_origins: list[_OriginMember] = []
+    excluded = 0
+    for m in members:
+        if not m.is_active:
+            continue
+        if m.origin_lat is not None and m.origin_lng is not None:
+            active_origins.append(
+                _OriginMember(
+                    member_id=m.id,
+                    nickname=m.nickname,
+                    origin=(float(m.origin_lat), float(m.origin_lng)),
+                )
+            )
+        else:
+            excluded += 1
+    return active_origins, excluded
 
 
 def shared_origins(members: list[Member]) -> list[tuple[float, float]]:
@@ -148,201 +152,239 @@ class AlgorithmService:
             out.append(item.model_copy(update={"distance_km": round(dist, 3)}))
         return out
 
-    # ── ALGO-02 ───────────────────────────────────────────────────────────────────────────────
+    # ── T1.4: OMP + Layered DP đa chặng thống nhất ─────────────────────────────────────────────
+    async def recommend_omp(
+        self, room_id: UUID, req: OmpRecommendRequest
+    ) -> OmpRecommendResponse:
+        """Tính gợi ý chuỗi quán đa chặng bằng OMP + Layered DP với ma trận đường đi thật (Valhalla/cache/Haversine)."""
+        room = await self._room(room_id)
+        lam, k = cfg.OMP_FAIRNESS_MODES[req.fairness_mode]
+        params = OmpParams(lambda_=lam, k=k)
+
+        places = await self.place_repo.list_by_room(room_id)
+        votes = await self.vote_repo.get_vote_summary_by_room(room_id)
+        place_by_id = {p.id: p for p in places}
+
+        stage_activity_ids: list[str] = []
+        stages: list[list[Place]] = []
+        has_competing_unlocked_stage = False
+        saw_stage_place = False
+
+        for st in req.stages:
+            raw_places = [place_by_id[pid] for pid in st.place_ids if pid in place_by_id]
+            if raw_places:
+                saw_stage_place = True
+            with_coords = [
+                p for p in raw_places if p.latitude is not None and p.longitude is not None
+            ]
+            if not with_coords:
+                continue
+
+            if st.locked_place_id is not None:
+                locked = next((p for p in with_coords if p.id == st.locked_place_id), None)
+                if locked is not None:
+                    stage_activity_ids.append(st.activity_id)
+                    stages.append([locked])
+                    continue
+
+            has_votes = any(
+                (votes.get(p.id, {}).get("upvotes", 0) + votes.get(p.id, {}).get("downvotes", 0))
+                > 0
+                for p in with_coords
+            )
+            candidates = with_coords
+            if has_votes:
+                scores = {
+                    p.id: votes.get(p.id, {}).get("upvotes", 0)
+                    - votes.get(p.id, {}).get("downvotes", 0)
+                    for p in with_coords
+                }
+                top_score = max(scores.values())
+                candidates = [p for p in with_coords if scores[p.id] == top_score]
+
+            if len(candidates) >= 2:
+                has_competing_unlocked_stage = True
+            stage_activity_ids.append(st.activity_id)
+            stages.append(candidates)
+
+        if not stages:
+            reason = "NO_PLACE_COORDS" if saw_stage_place else "NO_COMPETING_STAGE"
+            return OmpRecommendResponse(
+                available=False,
+                reason=reason,
+                fairness_mode=req.fairness_mode,
+                params=params,
+            )
+
+        if not has_competing_unlocked_stage:
+            return OmpRecommendResponse(
+                available=False,
+                reason="NO_COMPETING_STAGE",
+                fairness_mode=req.fairness_mode,
+                params=params,
+            )
+
+        members = await self.member_repo.list_by_room(room_id)
+        tie_members, excluded = _extract_member_origins(members)
+        origin_count = len(tie_members)
+        if origin_count == 0:
+            return OmpRecommendResponse(
+                available=False,
+                reason="NO_ORIGINS",
+                origin_count=0,
+                excluded_member_count=excluded,
+                fairness_mode=req.fairness_mode,
+                params=params,
+            )
+
+        estimator = get_travel_estimator()
+        depart = self._depart_at(room)
+        origins: list[Coord] = [m.origin for m in tie_members]
+
+        first_coords: list[Coord] = [
+            (float(p.latitude), float(p.longitude)) for p in stages[0]  # type: ignore[arg-type]
+        ]
+        last_coords: list[Coord] = [
+            (float(p.latitude), float(p.longitude)) for p in stages[-1]  # type: ignore[arg-type]
+        ]
+        go_mat = await estimator.amatrix(origins, first_coords, depart)
+        back_mat = await estimator.amatrix(last_coords, origins, depart)
+
+        legs_map: dict[tuple[Any, Any], Leg] = {}
+        for i in range(origin_count):
+            for j, p in enumerate(stages[0]):
+                legs_map[("m", i), ("p", p.id)] = go_mat[i][j]
+        for j, p in enumerate(stages[-1]):
+            for i in range(origin_count):
+                legs_map[("p", p.id), ("m", i)] = back_mat[j][i]
+
+        for t in range(len(stages) - 1):
+            src_coords: list[Coord] = [
+                (float(p.latitude), float(p.longitude)) for p in stages[t]  # type: ignore[arg-type]
+            ]
+            dst_coords: list[Coord] = [
+                (float(p.latitude), float(p.longitude)) for p in stages[t + 1]  # type: ignore[arg-type]
+            ]
+            mid_mat = await estimator.amatrix(src_coords, dst_coords, depart)
+            for iu, u in enumerate(stages[t]):
+                for iv, v in enumerate(stages[t + 1]):
+                    legs_map[("p", u.id), ("p", v.id)] = mid_mat[iu][iv]
+
+        member_nodes = [("m", i) for i in range(origin_count)]
+        stage_nodes = [[("p", p.id) for p in st] for st in stages]
+
+        def dist_fn(a: Any, b: Any) -> float:
+            return legs_map[a, b].distance_km
+
+        def tie_key_fn(node: Any) -> tuple[Any, str]:
+            p = place_by_id[node[1]]
+            return (p.created_at, str(p.id))
+
+        best = solve_dp(
+            member_nodes,
+            stage_nodes,
+            dist_fn,
+            lam=lam,
+            k=k,
+            tie_key=tie_key_fn,
+        )
+
+        def combo_member_minutes(ev: OmpEval) -> list[int]:
+            first_node, last_node = ev.combo[0], ev.combo[-1]
+            mid_min = sum(
+                legs_map[ev.combo[idx], ev.combo[idx + 1]].minutes
+                for idx in range(len(ev.combo) - 1)
+            )
+            return [
+                legs_map[("m", i), first_node].minutes
+                + mid_min
+                + legs_map[last_node, ("m", i)].minutes
+                for i in range(origin_count)
+            ]
+
+        best_minutes = combo_member_minutes(best)
+        max_minutes = max(best_minutes) if best_minutes else 0
+
+        min_sum_max_minutes: int | None = max_minutes
+        saved_minutes = 0
+        if req.fairness_mode != "minsum" and origin_count >= 2:
+            minsum_best = solve_dp(
+                member_nodes,
+                stage_nodes,
+                dist_fn,
+                lam=0.0,
+                k=1.0,
+                tie_key=tie_key_fn,
+            )
+            minsum_minutes = combo_member_minutes(minsum_best)
+            min_sum_max_minutes = max(minsum_minutes) if minsum_minutes else max_minutes
+            saved_minutes = max(0, min_sum_max_minutes - max_minutes)
+
+        weights = omp_weights(origin_count, lam)
+        cost_order = sorted(
+            range(origin_count),
+            key=lambda i: (best.costs[i], str(tie_members[i].member_id)),
+        )
+        rank_by_member = {idx: (r + 1, weights[r]) for r, idx in enumerate(cost_order)}
+
+        member_round_trips = [
+            OmpMemberTrip(
+                member_id=tie_members[i].member_id,
+                nickname=tie_members[i].nickname,
+                km=round(best.distances[i], 1),
+                minutes=best_minutes[i],
+                rank=rank_by_member[i][0],
+                weight=round(rank_by_member[i][1], 4),
+            )
+            for i in range(origin_count)
+        ]
+        member_round_trips.sort(key=lambda m: (-m.minutes, -m.km, str(m.member_id)))
+
+        total_combinations = math.prod(len(st) for st in stages)
+        endpoint_combos = len(stages[0]) * len(stages[-1])
+        pruned_combinations = (
+            max(0, total_combinations - endpoint_combos) if len(stages) >= 3 else 0
+        )
+
+        sources = {leg.source for leg in legs_map.values()}
+        if not sources or TravelSource.ESTIMATE in sources:
+            source_str = TravelSource.ESTIMATE.value
+        elif len(sources) == 1:
+            source_str = next(iter(sources)).value
+        else:
+            source_str = "MIXED"
+        estimated = source_str == TravelSource.ESTIMATE.value
+        if estimated:
+            from app.services.route_service import request_warm
+
+            request_warm(room_id)
+
+        return OmpRecommendResponse(
+            available=True,
+            reason=None,
+            origin_count=origin_count,
+            excluded_member_count=excluded,
+            fairness_mode=req.fairness_mode,
+            params=params,
+            stage_activity_ids=stage_activity_ids,
+            recommended_place_ids=[node[1] for node in best.combo],
+            psi=round(best.psi, 3),
+            max_minutes=max_minutes,
+            total_km=round(best.total_km, 1),
+            min_sum_max_minutes=min_sum_max_minutes,
+            saved_minutes_vs_minsum=saved_minutes,
+            total_combinations=total_combinations,
+            pruned_combinations=pruned_combinations,
+            estimated=estimated,
+            source=source_str,
+            member_round_trips=member_round_trips,
+        )
+
     @staticmethod
     def _depart_at(room: Room) -> datetime:
         return datetime.combine(
             room.event_date, time(room.start_minute // 60, room.start_minute % 60), tzinfo=VIETNAM_TZ
         )
-
-    @staticmethod
-    def _origins(room: Room, members: list[Member]) -> tuple[list[TieMember], int]:
-        """ALGO-04: `origin = vị trí riêng ?? điểm hẹn host ?? loại` (gđ6 §1) cho các thành viên đang hoạt động.
-        Hoà phiếu (gđ7) KHÔNG dùng hàm này: chỉ người tự chia sẻ vị trí (`member_origins`)."""
-        meeting = (
-            (room.origin_lat, room.origin_lng)
-            if room.origin_lat is not None and room.origin_lng is not None
-            else None
-        )
-        return resolve_origins(
-            [
-                (
-                    m.id,
-                    m.nickname,
-                    (m.origin_lat, m.origin_lng)
-                    if m.origin_lat is not None and m.origin_lng is not None
-                    else None,
-                )
-                for m in members
-                if m.is_active
-            ],
-            meeting,
-        )
-
-    async def compute_ties(
-        self, room_id: UUID, *, ignore_accepted: bool = False
-    ) -> tuple[list[TieOutcome], UnavailableReason | None, int, list[TieGroup]]:
-        """OMP theo từng loại đang hoà (gđ7 §6): (kết quả từng loại, lý do không có, số người bị loại, nhóm hoà).
-
-        Kết quả rỗng khi không tính được (lý do khác None). Một loại không quán nào có toạ độ vẫn có mục trong kết
-        quả (ranking rỗng); lý do `NO_PLACE_COORDS` chỉ khi MỌI loại như vậy.
-        """
-        room = await self._room(room_id)
-        places = await self.place_repo.list_by_room(room_id)
-        votes = await self.vote_repo.get_vote_summary_by_room(room_id)
-        tie_places = [
-            TiePlace(
-                place_id=p.id,
-                name=p.name,
-                status=_status(p),
-                upvotes=votes.get(p.id, {}).get("upvotes", 0),
-                downvotes=votes.get(p.id, {}).get("downvotes", 0),
-                created_at=p.created_at,
-                coord=(float(p.latitude), float(p.longitude))
-                if p.latitude is not None and p.longitude is not None
-                else None,
-                category=_category(p),
-            )
-            for p in places
-        ]
-        groups = tied_groups(tie_places, ignore_accepted=ignore_accepted)
-        if not groups:
-            return [], UnavailableReason.NO_TIE, 0, []
-
-        tie_members, excluded = member_origins(
-            [
-                (
-                    m.id,
-                    m.nickname,
-                    (m.origin_lat, m.origin_lng)
-                    if m.origin_lat is not None and m.origin_lng is not None
-                    else None,
-                )
-                for m in await self.member_repo.list_by_room(room_id)
-                if m.is_active
-            ]
-        )
-        if not tie_members:
-            return [], UnavailableReason.NO_ORIGINS, excluded, groups
-
-        with_coords = list(
-            {p.place_id: p for g in groups for p in g.candidates if p.coord is not None}.values()
-        )
-        if not with_coords:
-            return [], UnavailableReason.NO_PLACE_COORDS, excluded, groups
-
-        # Google (nếu bật) chỉ được gọi ở đây — sau khi đã chắc có hoà và đủ dữ liệu; lỗi → ước lượng.
-        # Valhalla (gđ7 §5): `amatrix` chỉ đọc cache DB, ô thiếu → ước lượng (không chờ mạng; làm ấm chạy nền).
-        # Khứ hồi = hai lần hỏi đúng chiều (đi: nhà → quán, về: quán → nhà); không giả định đối xứng.
-        estimator = get_travel_estimator()
-        depart = self._depart_at(room)
-        origins = [m.origin for m in tie_members]
-        dests: list[Coord] = [p.coord for p in with_coords]  # type: ignore[misc]
-        go = await estimator.amatrix(origins, dests, depart)
-        back = await estimator.amatrix(dests, origins, depart)
-        col = {p.place_id: j for j, p in enumerate(with_coords)}
-
-        outcomes: list[TieOutcome] = []
-        for g in groups:
-            to_place: list[list[Leg | None]] = [
-                [go[i][col[p.place_id]] if p.place_id in col else None for p in g.candidates]
-                for i in range(len(tie_members))
-            ]
-            to_home: list[list[Leg | None]] = [
-                [back[col[p.place_id]][i] if p.place_id in col else None for p in g.candidates]
-                for i in range(len(tie_members))
-            ]
-            outcomes.append(decide(g, tie_members, to_place, to_home))
-        return outcomes, None, excluded, groups
-
-    async def tie_suggestion(self, room_id: UUID) -> TieSuggestion:
-        outcomes, reason, excluded, groups = await self.compute_ties(room_id)
-        by_cat = {o.category: o for o in outcomes}
-        params = OmpParams(lambda_=cfg.OMP_LAMBDA, k=cfg.OMP_K)
-        suggestions: list[CategoryTieSuggestion] = []
-        for g in groups:
-            candidates = [
-                TieCandidate(
-                    place_id=p.place_id,
-                    name=p.name,
-                    upvotes=p.upvotes,
-                    downvotes=p.downvotes,
-                    score=p.score,
-                )
-                for p in g.candidates
-            ]
-            o = by_cat.get(g.category)
-            if o is None:
-                suggestions.append(
-                    CategoryTieSuggestion(
-                        category=g.category.value,
-                        candidates=candidates,
-                        excluded_member_count=excluded,
-                        params=params,
-                    )
-                )
-                continue
-            suggestions.append(
-                CategoryTieSuggestion(
-                    category=g.category.value,
-                    candidates=candidates,
-                    recommended_place_id=o.recommended_place_id,
-                    ranking=[
-                        TieRanking(
-                            place_id=r.place_id,
-                            rank=r.rank,
-                            psi=r.psi,
-                            max_km=r.max_km,
-                            total_km=r.total_km,
-                            max_min=r.max_min,
-                            farthest_member_id=r.farthest_member_id,
-                        )
-                        for r in o.ranking
-                    ],
-                    members=[
-                        TieMemberCost(
-                            member_id=m.member_id,
-                            nickname=m.nickname,
-                            km=m.km,
-                            minutes=m.minutes,
-                            rank=m.rank,
-                            weight=m.weight,
-                        )
-                        for m in o.members
-                    ],
-                    runner_up_psi=o.runner_up_psi,
-                    excluded_member_count=excluded,
-                    estimated=o.estimated,
-                    source=o.source,
-                    params=params,
-                )
-            )
-        if any(s.estimated for s in suggestions):
-            # gđ7: còn ô ước lượng → hẹn làm ấm nền (dữ liệu đã commit); lần xem sau có km Valhalla
-            from app.services.route_service import request_warm
-
-            request_warm(room_id)
-        available = any(s.recommended_place_id is not None for s in suggestions)
-        if not available and reason is None:
-            reason = UnavailableReason.NO_PLACE_COORDS
-        return TieSuggestion(
-            available=available,
-            reason=None if available else reason.value if reason else None,
-            suggestions=suggestions,
-        )
-
-    async def travel_ranking(self, room_id: UUID) -> list[UUID]:
-        """Thứ hạng place_id cho `POST /voting/resolve {TRAVEL_TIME}` (tính lại Ψ ở server, không tin client).
-
-        Nối thứ hạng của từng loại hoà (tốt → kém, quán thiếu toạ độ cuối loại). Chiến lược nhóm theo (điểm, loại)
-        nên chỉ so hạng trong cùng một loại. [] nếu không có hoà / không ai có vị trí.
-        """
-        outcomes, _, _, _ = await self.compute_ties(room_id, ignore_accepted=True)
-        out: list[UUID] = []
-        for o in outcomes:
-            out.extend(r.place_id for r in o.ranking)
-            out.extend(o.unranked)
-        return out
 
     # ── ALGO-03 ───────────────────────────────────────────────────────────────────────────────
     async def schedule_feasibility(self, room_id: UUID) -> ScheduleFeasibility:
@@ -408,158 +450,12 @@ class AlgorithmService:
             unknown_leg_count=result.unknown_leg_count,
         )
 
-    # ── ALGO-04 ───────────────────────────────────────────────────────────────────────────────
-    async def place_priorities(
-        self,
-        room_id: UUID,
-        *,
-        places: list[Place] | None = None,
-        votes: dict[UUID, dict[str, int]] | None = None,
-    ) -> dict[UUID, PlacePriority]:
-        """Ưu tiên của mọi quán chưa bị loại (khác REJECTED); quán bị loại không có mục trong kết quả.
-
-        Đồng bộ với estimator (không gọi mạng — chạy sau mỗi phiếu): O(n·m) chặng + O(m log m) sắp.
-        """
-        room = await self._room(room_id)
-        if places is None:
-            places = await self.place_repo.list_by_room(room_id)
-        active = [p for p in places if _status(p) is not PlaceStatus.REJECTED]
-        if not active:
-            return {}
-        if votes is None:
-            votes = await self.vote_repo.get_vote_summary_by_room(room_id)
-        members = await self.member_repo.list_by_room(room_id)
-        origins = [m.origin for m in self._origins(room, members)[0]]
-
-        coords = _place_coords(active)
-        with_coords = [p for p in active if str(p.id) in coords]
-        etas: dict[UUID, tuple[int, bool]] = {}
-        if origins and with_coords:
-            # Chỉ đọc cache (RAM/DB) — không bao giờ gọi mạng; mặc định = ước lượng đồng bộ như cũ
-            matrix = await get_travel_estimator().acached_matrix(
-                origins, [coords[str(p.id)] for p in with_coords], self._depart_at(room)
-            )
-            for j, p in enumerate(with_coords):
-                col = [row[j] for row in matrix]
-                etas[p.id] = (
-                    max(leg.minutes for leg in col),
-                    any(leg.source is TravelSource.ESTIMATE for leg in col),
-                )
-
-        inputs = [
-            PriorityInput(
-                place_id=p.id,
-                upvotes=votes.get(p.id, {}).get("upvotes", 0),
-                created_at=p.created_at,
-                open_minute=p.open_minute,
-                close_minute=p.close_minute,
-                max_eta_min=etas[p.id][0] if p.id in etas else None,
-                estimated=etas[p.id][1] if p.id in etas else False,
-            )
-            for p in active
-        ]
-        ranked = rank_places(inputs, room.start_minute, room.end_minute, room.event_date)
-        return {r.place_id: r for r in ranked}
-
-
-def _status(p: Place) -> PlaceStatus:
-    return p.status if isinstance(p.status, PlaceStatus) else PlaceStatus(str(p.status))
-
-
-def _category(p: Place) -> PlaceCategory:
-    raw = p.category if isinstance(p.category, PlaceCategory) else str(p.category or "OTHER")
-    try:
-        return PlaceCategory(raw)
-    except ValueError:
-        return PlaceCategory.OTHER
-
-
 def _place_coords(places: list[Place]) -> dict[str, tuple[float, float]]:
     return {
         str(p.id): (float(p.latitude), float(p.longitude))
         for p in places
         if p.latitude is not None and p.longitude is not None
     }
-
-
-def priority_payload(p: PlacePriority) -> dict[str, Any]:
-    """Dạng JSON của `priority` trên place summary (REST) và trong `PRIORITY_UPDATED` (CR-12)."""
-    return {
-        "rank": p.rank,
-        "risk": p.risk.value,
-        "slack_min": p.slack_min,
-        "max_eta_min": p.max_eta_min,
-        "labels": [label.value for label in p.labels],
-        "estimated": p.estimated,
-        "hours_unknown": p.hours_unknown,
-        "eta_unknown": p.eta_unknown,
-    }
-
-
-def algorithm_service_for(repo: Any) -> AlgorithmService | None:
-    """AlgorithmService dùng CHUNG session của một repo có sẵn (thấy cả thay đổi chưa commit của request).
-
-    Repo giả trong unit test (không có `AsyncSession` thật) → None, nơi gọi bỏ qua phần ALGO-04.
-    """
-    session = getattr(repo, "session", None)
-    if not isinstance(session, AsyncSession):
-        return None
-    from app.repositories import (
-        MemberRepository,
-        PlaceRepository,
-        RoomRepository,
-        ScheduleRepository,
-        VoteRepository,
-    )
-
-    return AlgorithmService(
-        room_repo=RoomRepository(session),
-        member_repo=MemberRepository(session),
-        place_repo=PlaceRepository(session),
-        vote_repo=VoteRepository(session),
-        schedule_repo=ScheduleRepository(session),
-    )
-
-
-class PriorityUpdatedEvent(DomainEvent):
-    """Thứ tự ưu tiên danh sách bình chọn đổi (PRIORITY_UPDATED, CR-12 phần 2).
-
-    Mang TOÀN BỘ danh sách (rank 1 trước) vì một phiếu có thể đổi hạng của mọi quán; quán bị loại không có mặt.
-    Không có toạ độ hay thời gian của từng thành viên — chỉ `max_eta_min` của cả nhóm.
-    """
-
-    items: list[dict[str, Any]]
-
-    @property
-    def event_type(self) -> str:
-        return "PRIORITY_UPDATED"
-
-    def to_envelope_payload(self) -> dict[str, Any]:
-        return {"items": self.items}
-
-
-async def publish_priority_update(room_repo: Any, event_bus: IEventBus | None, room_id: UUID) -> None:
-    """Tính lại ALGO-04 TRONG request (cùng session, nên thấy thay đổi vừa làm) rồi phát `PRIORITY_UPDATED` (+1
-    `state_version`, ngay sau tin gây ra nó). Gọi sau: phiếu, thêm/sửa/xoá quán, chốt, đổi vị trí thành viên, thành
-    viên mới, đổi khung giờ/ngày/điểm hẹn. Phòng chưa có quán nào còn hiệu lực → không phát. Lỗi tính toán không làm
-    hỏng thao tác chính (chỉ ghi log)."""
-    if event_bus is None:
-        return
-    service = algorithm_service_for(room_repo)
-    if service is None:
-        return
-    try:
-        priorities = await service.place_priorities(room_id)
-    except Exception:
-        logger.exception("Không tính được ưu tiên quán cho phòng %s", room_id)
-        return
-    if not priorities:
-        return
-    items = [
-        {"place_id": str(p.place_id), **priority_payload(p)}
-        for p in sorted(priorities.values(), key=lambda x: x.rank)
-    ]
-    await publish_versioned(room_repo, event_bus, PriorityUpdatedEvent(room_id=room_id, items=items))
 
 
 async def warm_schedule_legs(context: ConflictContext) -> None:

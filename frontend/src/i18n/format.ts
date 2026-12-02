@@ -200,3 +200,8 @@ export const formatMinuteRange = (
   startMinute: number,
   endMinute: number,
 ): string => formatTimeRange(startMinute, endMinute, 'vi');
+
+export function formatMinutes(minutes: number, lang: Language = 'vi'): string {
+  const locale = lang === 'en' ? 'en-US' : 'vi-VN';
+  return `${new Intl.NumberFormat(locale).format(Math.max(0, Math.round(minutes)))}'`;
+}

@@ -3,7 +3,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Member, Room } from '../../types';
-import { Avatar, Button, Card, CaretDown, LanguageSwitcher, Segmented, Sheet } from '../ui';
+import { Avatar, Card, CaretDown, LanguageSwitcher, Segmented, Sheet } from '../ui';
 import { InviteCard } from '../room/InviteCard';
 import { formatMoney, formatTimeRange } from '../../i18n/format';
 import { useLanguage } from '../../i18n/useLanguage';
@@ -11,11 +11,8 @@ import { useTheme, type Theme } from '../../theme/useTheme';
 import { usePresenceStore } from '../../store/usePresenceStore';
 import { MemberList } from '../room/MemberList';
 import { OriginRow, OriginSetting } from '../algo/OriginSetting';
-import { identityMenuItems, splitViewers, viewerIds } from './identity';
+import { splitViewers, viewerIds } from './identity';
 import { useWorkspaceLayout } from './workspace';
-
-// CR-12 (T-89): nút "Chốt kết quả (TieBreak)" mở 6 quy tắc hoà cũ → ẩn; hoà phiếu đi qua thẻ ALGO-02 + "Cách khác".
-const SHOW_LEGACY_TIEBREAK = false;
 
 /* ---------- Khung chung: popover (desktop) hoặc Sheet (mobile) ---------- */
 
@@ -208,7 +205,6 @@ export interface IdentityMenuProps {
   isConnected: boolean;
   placesCount: number;
   scheduleCount: number;
-  onOpenTieBreakModal?: () => void;
   /** Link cũ `?tab=group`: mở sẵn menu. */
   defaultOpen?: boolean;
 }
@@ -217,11 +213,9 @@ export const IdentityMenu: React.FC<IdentityMenuProps> = ({
   room,
   members,
   currentMember,
-  isHost,
   isConnected,
   placesCount,
   scheduleCount,
-  onOpenTieBreakModal,
   defaultOpen = false,
 }) => {
   const { t } = useTranslation();
@@ -229,7 +223,6 @@ export const IdentityMenu: React.FC<IdentityMenuProps> = ({
   const { theme, setTheme } = useTheme();
   const [open, setOpen] = useState(defaultOpen);
   const [originOpen, setOriginOpen] = useState(false);
-  const items = identityMenuItems(isHost, room.status);
 
   const name = currentMember?.nickname ?? t('place.defaultMember');
   const role = t('member.guest');
@@ -309,20 +302,6 @@ export const IdentityMenu: React.FC<IdentityMenuProps> = ({
               </div>
             ))}
           </dl>
-          {SHOW_LEGACY_TIEBREAK && items.tieBreak && onOpenTieBreakModal && (
-            <div className="pt-3">
-              <Button
-                variant="secondary"
-                fullWidth
-                onClick={() => {
-                  setOpen(false);
-                  onOpenTieBreakModal();
-                }}
-              >
-                {t('room.summary.tieBreakAction')}
-              </Button>
-            </div>
-          )}
         </Card>
 
         <OriginRow

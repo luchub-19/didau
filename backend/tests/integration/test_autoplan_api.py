@@ -241,12 +241,13 @@ async def test_autoplan_preview_uses_accepted_places_without_fallback(client: As
     p1 = await _create_place(client, room_id, token, "Quán Cơm", "FOOD")
     await _create_place(client, room_id, token, "Quán Cafe", "DRINK")
 
-    # Host duyệt quán p1 thành ACCEPTED bằng tie-break
-    await client.post(
-        f"/api/v1/rooms/{room_id}/voting/resolve",
+    # Chốt quán p1 thành ACCEPTED trực tiếp qua PATCH place status
+    patch_res = await client.patch(
+        f"/api/v1/rooms/{room_id}/places/{p1['id']}",
         headers={"X-Member-Token": token},
-        json={"strategy": "EARLIEST_SUBMISSION", "max_accepted_places": 1},
+        json={"status": "ACCEPTED"},
     )
+    assert patch_res.status_code == 200
 
     preview_res = await client.post(
         f"/api/v1/rooms/{room_id}/schedule/auto-plan",
@@ -664,4 +665,85 @@ async def test_autoplan_preview_returns_reason_codes_cr06(client: AsyncClient) -
     drop_item = next(d for d in data["dropped"] if d["place_id"] == p_drop["id"])
     assert drop_item["reason_code"] == "CLOSED_OR_NO_FIT"
     assert "reason_params" in drop_item
+
+
+@pytest.mark.asyncio
+async def test_unlock_place_removes_from_schedule_and_publishes_event(
+    client: AsyncClient,
+    recording_bus: tuple[InMemoryEventBus, RecordingEventHandler, RecordingEventHandler],
+) -> None:
+    """Mở lại bình chọn (ACCEPTED -> VOTING) tự rút quán khỏi lịch và phát ScheduleUpdatedEvent."""
+    _, sched_handler, _ = recording_bus
+
+    room_data = await _create_room(client, "HostUnlock", "Phòng Unlock Sync")
+    room_id = room_data["room"]["id"]
+    token = room_data["member_token"]
+
+    p1 = await _create_place(client, room_id, token, "Hummus And Grill", "FOOD")
+    await client.patch(
+        f"/api/v1/rooms/{room_id}/places/{p1['id']}",
+        headers={"X-Member-Token": token},
+        json={"status": "ACCEPTED"},
+    )
+    add_res = await client.post(
+        f"/api/v1/rooms/{room_id}/schedule",
+        headers={"X-Member-Token": token},
+        json={"place_id": p1["id"], "day_offset": 0, "start_minute": 1050, "end_minute": 1110},
+    )
+    assert add_res.status_code == 201
+
+    before_events = sched_handler.count()
+    unlock_res = await client.patch(
+        f"/api/v1/rooms/{room_id}/places/{p1['id']}",
+        headers={"X-Member-Token": token},
+        json={"status": "VOTING"},
+    )
+    assert unlock_res.status_code == 200
+    assert unlock_res.json()["status"] == "VOTING"
+
+    sched_res = await client.get(f"/api/v1/rooms/{room_id}/schedule", headers={"X-Member-Token": token})
+    assert sched_res.status_code == 200
+    assert all(item["place_id"] != p1["id"] for item in sched_res.json())
+    assert sched_handler.count() == before_events + 1
+
+
+@pytest.mark.asyncio
+async def test_autoplan_preview_ignores_voting_places_in_schedule(client: AsyncClient) -> None:
+    """Nếu còn quán VOTING kẹt trong lịch cạnh quán ACCEPTED, preview AutoPlan vẫn loại bỏ quán VOTING."""
+    room_data = await _create_room(client, "HostReplanFilter", "Phòng Replan Filter")
+    room_id = room_data["room"]["id"]
+    token = room_data["member_token"]
+
+    p_accepted = await _create_place(client, room_id, token, "Phở Hòa", "FOOD")
+    p_voting = await _create_place(client, room_id, token, "Quán Đã Mở Khóa", "DRINK")
+
+    await client.patch(
+        f"/api/v1/rooms/{room_id}/places/{p_accepted['id']}",
+        headers={"X-Member-Token": token},
+        json={"status": "ACCEPTED"},
+    )
+    # Thêm cả 2 quán vào lịch
+    await client.post(
+        f"/api/v1/rooms/{room_id}/schedule",
+        headers={"X-Member-Token": token},
+        json={"place_id": p_accepted["id"], "day_offset": 0, "start_minute": 1050, "end_minute": 1110},
+    )
+    await client.post(
+        f"/api/v1/rooms/{room_id}/schedule",
+        headers={"X-Member-Token": token},
+        json={"place_id": p_voting["id"], "day_offset": 0, "start_minute": 1140, "end_minute": 1200},
+    )
+
+    preview_res = await client.post(
+        f"/api/v1/rooms/{room_id}/schedule/auto-plan",
+        headers={"X-Member-Token": token},
+        json={"day_offset": 0},
+    )
+    assert preview_res.status_code == 200
+    data = preview_res.json()
+    assert data["used_fallback"] is False
+    slot_place_ids = [s["place_id"] for s in data["slots"]]
+    assert p_accepted["id"] in slot_place_ids
+    assert p_voting["id"] not in slot_place_ids
+
 

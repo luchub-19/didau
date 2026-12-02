@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import type { Member, Place } from '../../types';
 import { Button } from '../ui/Button';
 import { Sparkle } from '../ui/Icon';
-import { decisionApi } from '../../services/api/decisionApi';
 
 export interface AutoPlanButtonProps {
   roomId: string;
@@ -12,8 +11,6 @@ export interface AutoPlanButtonProps {
   isHost?: boolean;
   allOnlineVoted?: boolean;
   onOpenPreview: () => void;
-  onOpenDecideModal?: () => void;
-  hasTieHint?: boolean;
   className?: string;
   variant?: 'primary' | 'secondary' | 'outline';
   size?: 'sm' | 'md' | 'lg';
@@ -51,13 +48,10 @@ export function shouldShowAutoPlanButton(
 }
 
 export const AutoPlanButton: React.FC<AutoPlanButtonProps> = ({
-  roomId,
   places,
   members = [],
   allOnlineVoted,
   onOpenPreview,
-  onOpenDecideModal,
-  hasTieHint,
   className,
   variant = 'primary',
   size = 'sm',
@@ -71,32 +65,6 @@ export const AutoPlanButton: React.FC<AutoPlanButtonProps> = ({
   if (!isEligible && hideWhenNotEligible) {
     return null;
   }
-
-  const handleClick = async () => {
-    if (!isEligible) return;
-
-    // Nếu có hint TIE_AT_TOP thì mở Chọn hộ trước
-    let isTie = hasTieHint;
-    if (isTie === undefined && onOpenDecideModal) {
-      try {
-        const res = await decisionApi.getHints(roomId);
-        isTie = res.hints.some((h) => h.type === 'TIE_AT_TOP');
-      } catch {
-        const sorted = [...places].sort((a, b) => b.score - a.score);
-        isTie =
-          sorted.length >= 2 &&
-          sorted[0].score === sorted[1].score &&
-          sorted[0].score > 0;
-      }
-    }
-
-    if (isTie && onOpenDecideModal) {
-      onOpenDecideModal();
-      return;
-    }
-
-    onOpenPreview();
-  };
 
   const buttonSize: 'md' | 'lg' = size === 'lg' ? 'lg' : 'md';
 
@@ -125,7 +93,7 @@ export const AutoPlanButton: React.FC<AutoPlanButtonProps> = ({
       variant={variant === 'primary' ? 'primary' : 'secondary'}
       size={buttonSize}
       className={className}
-      onClick={handleClick}
+      onClick={onOpenPreview}
       data-testid="auto-plan-button"
       leftIcon={<Sparkle size={16} weight="fill" />}
     >

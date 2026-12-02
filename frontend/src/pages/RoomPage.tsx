@@ -5,7 +5,6 @@ import { describeApiError, errorMessageKey } from '../i18n/serverText';
 import { usePlaceStore } from '../store/usePlaceStore';
 import { useRoomStore } from '../store/useRoomStore';
 import { useMapStore } from '../store/useMapStore';
-import { useDecisionStore } from '../store/useDecisionStore';
 import { useActivityStore } from '../store/useActivityStore';
 import { useScheduleStore } from '../store/useScheduleStore';
 import { useDiscussionStore } from '../store/useDiscussionStore';
@@ -39,9 +38,7 @@ import { MapPanel, SchedulePanel } from './room';
 import { PlaceForm } from '../components/places';
 import { ActivitiesPanel } from '../components/activities';
 import { FocusDiscussionModal, FocusDiscussionPanel } from '../components/discussion';
-import { TieBreakSelectorModal } from '../components/voting';
 import { AddScheduleItemModal } from '../components/schedule';
-import { DecideModal, type DecideIntent } from '../components/decide';
 import { JoinRoomModal } from '../components/room';
 import { OriginSetting } from '../components/algo/OriginSetting';
 import { hasMyOrigin } from '../room/origin';
@@ -84,6 +81,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
   const updatePlace = usePlaceStore((s) => s.updatePlace);
   const updateRoom = useRoomStore((s) => s.updateRoom);
   const addScheduleItem = useScheduleStore((s) => s.addItem);
+  const deleteScheduleItem = useScheduleStore((s) => s.deleteItem);
   const fetchHistory = useHistoryStore((s) => s.fetchHistory);
   const recordHistory = useHistoryStore((s) => s.recordAction);
 
@@ -135,19 +133,9 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
     }
   }, [activeChatVenueId, places, handleVenueRemoved]);
 
-  const isDecideModalOpen = useDecisionStore((s) => s.isDecideModalOpen);
-  const setDecideModalOpen = useDecisionStore((s) => s.setDecideModalOpen);
-  // Ý định của lần mở bảng chọn hộ gần nhất (TieBlock); mở từ nơi khác (WS, nút khác) thì không có
-  const [decideIntent, setDecideIntent] = useState<DecideIntent | null>(null);
-  // Bảng đóng bằng đường nào cũng xoá ý định (reveal/WS đóng bảng không qua onClose), tránh ép kiểu cho lần mở sau
-  useEffect(() => {
-    if (!isDecideModalOpen) setDecideIntent(null);
-  }, [isDecideModalOpen]);
-
   const [isAddPlaceOpen, setIsAddPlaceOpen] = useState(false);
   const [addPlaceTargetActivityId, setAddPlaceTargetActivityId] = useState<string | null>(null);
   const [isAddScheduleOpen, setIsAddScheduleOpen] = useState(false);
-  const [isTieBreakOpen, setIsTieBreakOpen] = useState(false);
   const [isJoinOpen, setIsJoinOpen] = useState(true);
   const [rightTab, setRightTab] = useState<DesktopRightTab>('map');
   const [mobileTab, setMobileTab] = useState<MobileActivityTab>('activities');
@@ -262,6 +250,16 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
         await updatePlace(roomId, prevLockedId, { status: 'VOTING' });
       } catch {
         // Bỏ qua lỗi mạng khi mở lại vote
+      }
+      const toRemove = useScheduleStore
+        .getState()
+        .items.filter((item) => item.place_id === prevLockedId);
+      for (const item of toRemove) {
+        try {
+          await deleteScheduleItem(roomId, item.id);
+        } catch {
+          // Bỏ qua nếu backend đã tự xoá và đồng bộ qua WS
+        }
       }
     }
   };
@@ -469,7 +467,6 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
           isConnected={ws.isConnected}
           placesCount={places.length}
           scheduleCount={schedule.length}
-          onOpenTieBreakModal={() => setIsTieBreakOpen(true)}
           defaultOpen={openedFromGroupLink}
         />
       }
@@ -565,32 +562,12 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
         onPlaceCreated={(created, targetId) => assignNewPlace(created, targetId)}
       />
 
-      <TieBreakSelectorModal
-        isOpen={isTieBreakOpen}
-        onClose={() => setIsTieBreakOpen(false)}
-        roomId={roomId}
-        defaultStrategy={room.tie_break_strategy}
-      />
-
       <AddScheduleItemModal
         isOpen={isAddScheduleOpen}
         onClose={() => setIsAddScheduleOpen(false)}
         roomId={roomId}
         places={places}
         room={room}
-      />
-
-      <DecideModal
-        isOpen={isDecideModalOpen}
-        onClose={() => {
-          setDecideModalOpen(false);
-          setDecideIntent(null);
-        }}
-        roomId={roomId}
-        isHost={canEdit}
-        initialMode={decideIntent?.mode}
-        startChoosing={decideIntent?.chooseMode}
-        hideRevealHost
       />
 
       <ConfirmSheet

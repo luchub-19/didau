@@ -9,7 +9,7 @@ import { formatDistance } from '../../i18n/format';
 import { useLanguage } from '../../i18n/useLanguage';
 import { MARGIN_MIN, OFFPEAK_MARGIN_RATIO, PEAK_MARGIN_RATIO, SEAM_PX, stripLayout, stripVisible } from '../../room/travel';
 import { scrollParent } from '../../room/useCalendarDrag';
-import { formatMinutes } from '../algo/tieSuggestionLogic';
+import { formatMinutes } from '../../i18n/format';
 import { WhyPanel } from '../algo/WhyPanel';
 import { Moped, WarningCircle } from '../ui/Icon';
 

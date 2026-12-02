@@ -3,35 +3,28 @@ import type {
   AutoPlanApplyRequest,
   AutoPlanPreviewRequest,
   BulkUpdateScheduleRequest,
-  CreateDecisionRequest,
   CreatePlaceRequest,
   CreateReviewRequest,
   CreateRoomRequest,
   CreateScheduleItemRequest,
-  DecisionSession,
-  DecisionSwipe,
   GoogleMatchRequest,
   JoinRoomRequest,
   Member,
   FeasibilityLeg,
-  FeasibilityRisk,
+  OmpMemberTrip,
+  OmpRecommendRequest,
+  OmpRecommendResponse,
   Place,
   PlaceCategory,
-  PlacePriority,
   PlaceReview,
   Poi,
-  ResolveVotingRequest,
   Room,
   ScheduleFeasibility,
   ScheduleItem,
   SelfMember,
-  SubmitSwipeRequest,
-  CategoryTieSuggestion,
   MyRoutes,
   RouteLeg,
   ScheduleRoutes,
-  TieSuggestion,
-  TriggerHint,
   UpdateMyOriginRequest,
   VoteRequest,
 } from '../types';
@@ -56,8 +49,6 @@ let scheduleList: ScheduleItem[] = mockScheduleItems.map((s) => ({ ...s }));
 let conflictsList: typeof mockConflicts = [...mockConflicts];
 let reviewsList: PlaceReview[] = mockReviews.map((r) => ({ ...r }));
 const googleLinks: Map<string, string | null> = new Map();
-const decisionSessions: Map<string, DecisionSession> = new Map();
-const decisionSwipes: Map<string, DecisionSwipe[]> = new Map();
 
 // CR-13: số phiên bản trạng thái phòng — tăng 1 ở mỗi thay đổi (như backend), trả qua header
 // `X-State-Version` và trường `state_version` của phòng.
@@ -142,12 +133,8 @@ function mockGroupCenter(points: LatLngPoint[]): LatLngPoint {
   };
 }
 
-/* ---------- CR-15 (T-96): hoà phiếu OMP theo loại + đường đi — cùng luật với backend, ước lượng 25 km/h ---------- */
+/* ---------- T1.4: OMP + Layered DP đa chặng (ước lượng 25 km/h) ---------- */
 
-const CATEGORY_ORDER: PlaceCategory[] = ['FOOD', 'DRINK', 'ENTERTAINMENT', 'SIGHTSEEING', 'ACCOMMODATION', 'SHOPPING', 'OTHER'];
-// T-99 (CR-16): mặc định (λ = 1; k = 2) như backend `algo_config.py`
-const OMP_LAMBDA = 1;
-const OMP_K = 2;
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 const mockKmEst = (a: LatLngPoint, b: LatLngPoint) => mockKm(a, b) * 1.3;
 const mockMin = (km: number) => Math.ceil(Math.round((km / 25) * 60 * 1e6) / 1e6);
@@ -168,174 +155,190 @@ function mockShape(a: LatLngPoint, b: LatLngPoint, latFirst: boolean): string {
   return encodePolyline(pts);
 }
 
-function mockTieSuggestion(): TieSuggestion {
-  const alive = placesList.filter((p) => p.status !== 'REJECTED' && p.status !== 'VISITED');
+const MOCK_OMP_PARAMS: Record<OmpRecommendRequest['fairness_mode'], { lambda: number; k: number }> = {
+  minsum: { lambda: 0, k: 1 },
+  balanced: { lambda: 1, k: 2 },
+  minmax: { lambda: 2, k: 3 },
+};
+
+function mockRecommendOmp(body: OmpRecommendRequest): OmpRecommendResponse {
+  const mode = body.fairness_mode ?? 'balanced';
+  const params = MOCK_OMP_PARAMS[mode];
+  const byId = new Map(placesList.map((p) => [p.id, p]));
+  const stageActivityIds: string[] = [];
+  const stages: Place[][] = [];
+  let hasCompeting = false;
+  let sawPlace = false;
+
+  for (const st of body.stages ?? []) {
+    const raw = st.place_ids.map((id) => byId.get(id)).filter((p): p is Place => Boolean(p));
+    if (raw.length > 0) sawPlace = true;
+    const withCoords = raw.filter((p) => p.latitude != null && p.longitude != null);
+    if (withCoords.length === 0) continue;
+    if (st.locked_place_id) {
+      const locked = withCoords.find((p) => p.id === st.locked_place_id);
+      if (locked) {
+        stageActivityIds.push(st.activity_id);
+        stages.push([locked]);
+        continue;
+      }
+    }
+    const hasVotes = withCoords.some((p) => (p.upvotes ?? 0) + (p.downvotes ?? 0) > 0);
+    let cands = withCoords;
+    if (hasVotes) {
+      const top = Math.max(...withCoords.map(placeScore));
+      cands = withCoords.filter((p) => placeScore(p) === top);
+    }
+    if (cands.length >= 2) hasCompeting = true;
+    stageActivityIds.push(st.activity_id);
+    stages.push(cands);
+  }
+
+  if (stages.length === 0) {
+    return {
+      available: false,
+      reason: sawPlace ? 'NO_PLACE_COORDS' : 'NO_COMPETING_STAGE',
+      origin_count: 0,
+      excluded_member_count: 0,
+      fairness_mode: mode,
+      params,
+      stage_activity_ids: [],
+      recommended_place_ids: [],
+      saved_minutes_vs_minsum: 0,
+      total_combinations: 0,
+      pruned_combinations: 0,
+      estimated: true,
+      source: 'ESTIMATE',
+      member_round_trips: [],
+    };
+  }
+  if (!hasCompeting) {
+    return {
+      available: false,
+      reason: 'NO_COMPETING_STAGE',
+      origin_count: 0,
+      excluded_member_count: 0,
+      fairness_mode: mode,
+      params,
+      stage_activity_ids: [],
+      recommended_place_ids: [],
+      saved_minutes_vs_minsum: 0,
+      total_combinations: 0,
+      pruned_combinations: 0,
+      estimated: true,
+      source: 'ESTIMATE',
+      member_round_trips: [],
+    };
+  }
+
   const origins = membersList.flatMap((m) => {
     const o = memberOrigins.get(m.id);
     return o ? [{ m, o }] : [];
   });
-  const excluded = membersList.length - origins.length;
-  const suggestions: CategoryTieSuggestion[] = [];
-  for (const category of CATEGORY_ORDER) {
-    const inCat = alive.filter((p) => (p.category ?? 'OTHER') === category);
-    if (inCat.length < 2 || inCat.some((p) => p.status === 'ACCEPTED')) continue;
-    const top = Math.max(...inCat.map(placeScore));
-    const tied = inCat.filter((p) => placeScore(p) === top).sort((x, y) => x.created_at.localeCompare(y.created_at));
-    const activity = inCat.some((p) => (p.upvotes ?? 0) + (p.downvotes ?? 0) > 0 || placeScore(p) !== 0);
-    if (tied.length < 2 || !activity) continue;
-    const candidates = tied.map((p) => ({
-      place_id: p.id,
-      name: p.name,
-      upvotes: p.upvotes ?? 0,
-      downvotes: p.downvotes ?? 0,
-      score: placeScore(p),
-    }));
-    const n = origins.length;
-    const w = (r: number) => (n > 1 ? 1 + (OMP_LAMBDA * (r - 1)) / (n - 1) : 1);
-    const evals = n === 0 ? [] : tied.flatMap((p) => {
-      const c = coordOfPlace(p);
-      if (!c) return [];
-      const people = origins
-        .map(({ m, o }) => {
-          const go = mockKmEst(o, c);
-          const back = mockKmEst(c, o);
-          return { m, km: go + back, minutes: mockMin(go) + mockMin(back) };
-        })
-        .sort((x, y) => x.km - y.km);
-      const psi = people.reduce((acc, x, i) => acc + w(i + 1) * x.km ** OMP_K, 0);
-      return [{ p, people, psi, max_km: people[people.length - 1].km, total_km: people.reduce((a2, x) => a2 + x.km, 0) }];
-    });
-    evals.sort(
-      (x, y) =>
-        (Math.abs(x.psi - y.psi) > 1e-9 ? x.psi - y.psi : 0) ||
-        x.max_km - y.max_km ||
-        x.total_km - y.total_km ||
-        x.p.created_at.localeCompare(y.p.created_at) ||
-        x.p.id.localeCompare(y.p.id),
-    );
-    const best = evals[0];
-    suggestions.push({
-      category,
-      candidates,
-      recommended_place_id: best?.p.id ?? null,
-      ranking: evals.map((e, i) => ({
-        place_id: e.p.id,
-        rank: i + 1,
-        psi: round3(e.psi),
-        max_km: round3(e.max_km),
-        total_km: round3(e.total_km),
-        max_min: Math.max(...e.people.map((x) => x.minutes)),
-        farthest_member_id: e.people.filter((x) => x.km === e.max_km).map((x) => x.m.id).sort()[0],
-      })),
-      members: best
-        ? best.people.map((x, i) => ({ member_id: x.m.id, nickname: x.m.nickname, km: round3(x.km), minutes: x.minutes, rank: i + 1, weight: round3(w(i + 1)) }))
-        : [],
-      runner_up_psi: evals[1] ? round3(evals[1].psi) : null,
-      excluded_member_count: excluded,
+  const excluded = membersList.filter((m) => m.is_active).length - origins.length;
+  if (origins.length === 0) {
+    return {
+      available: false,
+      reason: 'NO_ORIGINS',
+      origin_count: 0,
+      excluded_member_count: Math.max(0, excluded),
+      fairness_mode: mode,
+      params,
+      stage_activity_ids: [],
+      recommended_place_ids: [],
+      saved_minutes_vs_minsum: 0,
+      total_combinations: 0,
+      pruned_combinations: 0,
       estimated: true,
       source: 'ESTIMATE',
-      params: { lambda: OMP_LAMBDA, k: OMP_K },
-    });
+      member_round_trips: [],
+    };
   }
-  if (suggestions.length === 0) return { available: false, reason: 'NO_TIE', suggestions: [] };
-  if (origins.length === 0) return { available: false, reason: 'NO_ORIGINS', suggestions };
-  if (suggestions.every((x) => x.ranking.length === 0)) return { available: false, reason: 'NO_PLACE_COORDS', suggestions };
-  return { available: true, reason: null, suggestions };
-}
 
-/* ---------- T-108: ca demo buổi trình bày (T-106, km Valhalla) cho dev ---------- */
+  const solve = (lam: number, k: number) => {
+    const n = origins.length;
+    const weights = Array.from({ length: n }, (_, r) => (n <= 1 ? 1 : 1 + (lam * r) / (n - 1)));
+    let best: { combo: Place[]; psi: number; maxKm: number; totalKm: number; dists: number[]; mins: number[] } | null = null;
+    for (let i1 = 0; i1 < stages[0].length; i1++) {
+      let chain = new Map<number, { midKm: number; midMin: number; path: number[] }>([[i1, { midKm: 0, midMin: 0, path: [i1] }]]);
+      for (let t = 1; t < stages.length; t++) {
+        const nxt = new Map<number, { midKm: number; midMin: number; path: number[] }>();
+        for (let iv = 0; iv < stages[t].length; iv++) {
+          const vc = coordOfPlace(stages[t][iv])!;
+          let pick: { midKm: number; midMin: number; path: number[] } | null = null;
+          for (const [iu, prev] of chain) {
+            const uc = coordOfPlace(stages[t - 1][iu])!;
+            const km = mockKmEst(uc, vc);
+            const cand = { midKm: prev.midKm + km, midMin: prev.midMin + mockMin(km), path: [...prev.path, iv] };
+            if (!pick || cand.midKm < pick.midKm - 1e-9) pick = cand;
+          }
+          if (pick) nxt.set(iv, pick);
+        }
+        chain = nxt;
+      }
+      for (const entry of chain.values()) {
+        const combo = entry.path.map((idx, stIdx) => stages[stIdx][idx]);
+        const c0 = coordOfPlace(combo[0])!;
+        const cK = coordOfPlace(combo[combo.length - 1])!;
+        const dists = origins.map(({ o }) => mockKmEst(o, c0) + entry.midKm + mockKmEst(cK, o));
+        const mins = origins.map(({ o }) => mockMin(mockKmEst(o, c0)) + entry.midMin + mockMin(mockKmEst(cK, o)));
+        const sortedCosts = dists.map((d) => (d <= 0 ? 0 : d ** k)).sort((a, b) => a - b);
+        const psi = sortedCosts.reduce((s, c, idx) => s + weights[idx] * c, 0);
+        const maxKm = Math.max(...dists);
+        const totalKm = dists.reduce((s, d) => s + d, 0);
+        if (!best || psi < best.psi - 1e-9 || (Math.abs(psi - best.psi) <= 1e-9 && maxKm < best.maxKm - 1e-9)) {
+          best = { combo, psi, maxKm, totalKm, dists, mins };
+        }
+      }
+    }
+    return best!;
+  };
 
-/** Bật bằng `localStorage.setItem('didau.mock.tieDemo', '1')` khi chạy `VITE_ENABLE_MOCK=true npm run dev`. */
-export const MOCK_TIE_DEMO_KEY = 'didau.mock.tieDemo';
+  const best = solve(params.lambda, params.k);
+  const maxMinutes = Math.max(...best.mins);
+  const minSumMax = mode !== 'minsum' && origins.length >= 2 ? Math.max(...solve(0, 1).mins) : maxMinutes;
+  const savedMinutes = Math.max(0, minSumMax - maxMinutes);
+  const n = origins.length;
+  const weights = Array.from({ length: n }, (_, r) => (n <= 1 ? 1 : 1 + (params.lambda * r) / (n - 1)));
+  const costOrder = origins.map((_, i) => i).sort((a, b) => best.dists[a] - best.dists[b]);
+  const rankMap = new Map(costOrder.map((idx, r) => [idx, { rank: r + 1, weight: weights[r] }]));
+  const memberTrips: OmpMemberTrip[] = origins
+    .map(({ m }, i) => ({
+      member_id: m.id,
+      nickname: m.nickname,
+      km: Math.round(best.dists[i] * 10) / 10,
+      minutes: best.mins[i],
+      rank: rankMap.get(i)!.rank,
+      weight: round3(rankMap.get(i)!.weight),
+    }))
+    .sort((a, b) => b.minutes - a.minutes || b.km - a.km);
 
-function tieDemoEnabled(): boolean {
-  try {
-    return typeof localStorage !== 'undefined' && localStorage.getItem(MOCK_TIE_DEMO_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
+  const totalCombos = stages.reduce((acc, s) => acc * s.length, 1);
+  const pruned = stages.length >= 3 ? Math.max(0, totalCombos - stages[0].length * stages[stages.length - 1].length) : 0;
 
-const TIE_DEMO_PLACES: [id: string, name: string, address: string, lat: number, lng: number][] = [
-  ['demo-pizza', "Pizza 4P's Thiso Mall Sala", 'Thiso Mall Sala, An Lợi Đông, TP. Thủ Đức', 10.7713, 106.7224],
-  ['demo-haidilao', 'Haidilao Giga Mall', 'Giga Mall, Hiệp Bình Chánh, TP. Thủ Đức', 10.8277, 106.7213],
-  ['demo-dookki', 'Dookki SC VivoCity', 'SC VivoCity, Tân Phong, Quận 7', 10.7302, 106.7044],
-];
-let tieDemoSeeded = false;
-
-/** Cờ demo bật: phòng mẫu về giai đoạn hoà — 3 quán Ăn của T-106 cùng 3 điểm, chưa có lịch, chưa chốt. */
-function seedTieDemoOnce(): void {
-  if (tieDemoSeeded || !tieDemoEnabled()) return;
-  tieDemoSeeded = true;
-  const base = mockPlaces.find((p) => p.category === 'FOOD') ?? mockPlaces[0];
-  placesList = TIE_DEMO_PLACES.map(([id, name, address, latitude, longitude], i) => ({
-    ...base,
-    id,
-    name,
-    address,
-    latitude,
-    longitude,
-    category: 'FOOD',
-    status: 'VOTING',
-    upvotes: 3,
-    downvotes: 0,
-    score: 3,
-    current_user_vote: i === 1 ? 0 : 1,
-    created_at: `2026-11-19T10:0${i}:00Z`,
-  }));
-  scheduleList = [];
-  conflictsList = [];
-}
-
-/**
- * Ca ĂN của T-106 (λ = 1, k = 2): OMP chọn Pizza 4P's Thiso, cộng tổng km chọn Haidilao (Xeko 74', thêm 14').
- * Số quán (Ψ, tổng, xa nhất) lấy từ PROGRESS gđ8; km/phút từng người tới Pizza 4P's chỉ là số minh hoạ khớp tổng
- * 68,2 km và Xuka 24,7 km/60'. "Nobita" mang id của người đang xem để thấy nhãn "(bạn)".
- */
-export function mockTieDemo(myMemberId: string): TieSuggestion {
-  const ids = { nobita: myMemberId, doraemon: 'demo-doraemon', xuka: 'demo-xuka', xeko: 'demo-xeko' };
   return {
     available: true,
     reason: null,
-    suggestions: [
-      {
-        category: 'FOOD',
-        candidates: [
-          { place_id: 'demo-pizza', name: "Pizza 4P's Thiso Mall Sala", upvotes: 3, downvotes: 0, score: 3 },
-          { place_id: 'demo-haidilao', name: 'Haidilao Giga Mall', upvotes: 3, downvotes: 0, score: 3 },
-          { place_id: 'demo-dookki', name: 'Dookki SC VivoCity', upvotes: 3, downvotes: 0, score: 3 },
-        ],
-        recommended_place_id: 'demo-pizza',
-        ranking: [
-          { place_id: 'demo-pizza', rank: 1, psi: 2291.6, max_km: 24.7, total_km: 68.2, max_min: 60, farthest_member_id: ids.xuka },
-          { place_id: 'demo-haidilao', rank: 2, psi: 2485.5, max_km: 30.4, total_km: 63.5, max_min: 74, farthest_member_id: ids.xeko },
-          { place_id: 'demo-dookki', rank: 3, psi: 4285.9, max_km: 38.7, total_km: 81.5, max_min: 94, farthest_member_id: ids.xuka },
-        ],
-        members: [
-          { member_id: ids.nobita, nickname: 'Nobita', km: 9.8, minutes: 26, rank: 1, weight: 1 },
-          { member_id: ids.doraemon, nickname: 'Doraemon', km: 13.9, minutes: 34, rank: 2, weight: 1.333 },
-          { member_id: ids.xeko, nickname: 'Xeko', km: 19.8, minutes: 50, rank: 3, weight: 1.667 },
-          { member_id: ids.xuka, nickname: 'Xuka', km: 24.7, minutes: 60, rank: 4, weight: 2 },
-        ],
-        runner_up_psi: 2485.5,
-        excluded_member_count: 0,
-        estimated: false,
-        source: 'VALHALLA',
-        params: { lambda: OMP_LAMBDA, k: OMP_K },
-      },
-    ],
+    origin_count: origins.length,
+    excluded_member_count: Math.max(0, excluded),
+    fairness_mode: mode,
+    params,
+    stage_activity_ids: stageActivityIds,
+    recommended_place_ids: best.combo.map((p) => p.id),
+    psi: round3(best.psi),
+    max_minutes: maxMinutes,
+    total_km: Math.round(best.totalKm * 10) / 10,
+    min_sum_max_minutes: minSumMax,
+    saved_minutes_vs_minsum: savedMinutes,
+    total_combinations: totalCombos,
+    pruned_combinations: pruned,
+    estimated: true,
+    source: 'ESTIMATE',
+    member_round_trips: memberTrips,
   };
 }
 
-/** Thứ hạng cho resolve TRAVEL_TIME: nối thứ hạng từng loại (như `travel_ranking` của backend). */
-function mockTravelRanking(): string[] {
-  return mockTieSuggestion().suggestions.flatMap((x) => [
-    ...x.ranking.map((r) => r.place_id),
-    ...x.candidates.filter((c) => !x.ranking.some((r) => r.place_id === c.place_id)).map((c) => c.place_id),
-  ]);
-}
-
-// ── CR-12 phần 2 (T-87): ALGO-03 khả thi lịch + ALGO-04 ưu tiên — cùng luật với backend (ước lượng 25 km/h) ──
+// ── CR-12 phần 2 (T-87): ALGO-03 khả thi lịch — cùng luật với backend (ước lượng 25 km/h) ──
 function mockLeg(a: LatLngPoint, b: LatLngPoint): { minutes: number; distance_km: number } {
   const km = mockKm(a, b) * 1.3;
   return { minutes: Math.ceil(Math.round((km / 25) * 60 * 1e6) / 1e6), distance_km: km };
@@ -347,81 +350,6 @@ function mockMargin(eta: number, departMinute: number, eventDate: string, dayOff
   const wd = new Date(y, m - 1, d + dayOffset).getDay();
   const peak = wd >= 1 && wd <= 5 && departMinute % 1440 >= 990 && departMinute % 1440 < 1170;
   return Math.max(5, Math.ceil(Math.round(eta * (peak ? 0.5 : 0.25) * 1e6) / 1e6));
-}
-
-function mockAvailable(open: number | null | undefined, close: number | null | undefined, start: number, end: number): number | null {
-  if (open == null || close == null) return null;
-  const e = end > start ? end : end + 1440;
-  if (open === close) return e - start;
-  const c = close > open ? close : close + 1440;
-  return [-1440, 0, 1440].reduce((acc, sh) => acc + Math.max(0, Math.min(c + sh, e) - Math.max(open + sh, start)), 0);
-}
-
-function mockOrigins(): LatLngPoint[] {
-  const meeting =
-    currentRoom.origin_lat != null && currentRoom.origin_lng != null
-      ? { lat: currentRoom.origin_lat, lng: currentRoom.origin_lng }
-      : null;
-  return membersList.flatMap((m) => {
-    const o = memberOrigins.get(m.id) ?? meeting;
-    return o ? [o] : [];
-  });
-}
-
-/** ALGO-04: khoá (rủi ro, −phiếu, −dư, người đi xa nhất, thời điểm thêm); nhãn tối đa 1/quán. */
-function mockPriorities(): Map<string, PlacePriority> {
-  const start = currentRoom.start_minute ?? 1020;
-  const end = currentRoom.end_minute ?? 1380;
-  const origins = mockOrigins();
-  const rows = placesList
-    .filter((p) => p.status !== 'REJECTED')
-    .map((p) => {
-      const coord = p.latitude != null && p.longitude != null ? { lat: p.latitude, lng: p.longitude } : null;
-      const etaUnknown = !coord || origins.length === 0;
-      const maxEta = etaUnknown ? 0 : Math.max(...origins.map((o) => mockLeg(o, coord!).minutes));
-      const avail0 = mockAvailable(p.open_minute, p.close_minute, start, end);
-      const avail = avail0 ?? (end > start ? end - start : end + 1440 - start);
-      const slack = avail - (60 + maxEta + mockMargin(maxEta, start, currentRoom.event_date) + 5);
-      const risk: FeasibilityRisk = avail === 0 || slack < -30 ? 'HIGH_RISK' : slack < 0 ? 'SOFT_CONFLICT' : 'SAFE';
-      return { p, risk, slack, maxEta, etaUnknown, hoursUnknown: avail0 === null };
-    });
-  const rr = { SAFE: 0, SOFT_CONFLICT: 1, HIGH_RISK: 2 } as const;
-  rows.sort(
-    (a, b) =>
-      rr[a.risk] - rr[b.risk] ||
-      b.p.upvotes - a.p.upvotes ||
-      b.slack - a.slack ||
-      a.maxEta - b.maxEta ||
-      a.p.created_at.localeCompare(b.p.created_at),
-  );
-  const top = Math.max(0, ...rows.map((r) => r.p.upvotes));
-  return new Map(
-    rows.map((r, i) => {
-      const label =
-        i === 0 && r.risk === 'SAFE'
-          ? 'RECOMMENDED'
-          : top > 0 && r.p.upvotes === top
-            ? r.risk === 'SAFE'
-              ? 'MOST_VOTED'
-              : 'MOST_VOTED_RISKY'
-            : r.risk === 'SAFE' && r.slack >= 30
-              ? 'SCHEDULE_SAFE'
-              : null;
-      return [
-        r.p.id,
-        {
-          rank: i + 1,
-          risk: r.risk,
-          slack_min: r.slack,
-          max_eta_min: r.maxEta,
-          labels: label ? [label] : [],
-          estimated: !r.etaUnknown,
-          hours_unknown: r.hoursUnknown,
-          eta_unknown: r.etaUnknown,
-        } satisfies PlacePriority,
-      ];
-    }),
-  );
 }
 
 /** ALGO-03: tổng kế hoạch của ngày phòng (`day_offset = 0`). */
@@ -493,9 +421,6 @@ export function resetMockDb(): void {
   conflictsList = [...mockConflicts];
   reviewsList = mockReviews.map((r) => ({ ...r }));
   googleLinks.clear();
-  decisionSessions.clear();
-  decisionSwipes.clear();
-  tieDemoSeeded = false;
 }
 
 
@@ -688,7 +613,6 @@ export const handlers = [
 
   // 3. Lấy thông tin phòng
   http.get('*/api/v1/rooms/:roomId', ({ params }) => {
-    seedTieDemoOnce();
     const { roomId } = params;
     if (roomId !== currentRoom.id && roomId !== mockRoom.id) {
       return HttpResponse.json(
@@ -802,15 +726,14 @@ export const handlers = [
     return HttpResponse.json(toSelfMember(member), { headers: versionHeaders() });
   }),
 
-  // 5. Lấy danh sách địa điểm (CR-12: kèm `priority`; `?sort=priority` theo rank, quán bị loại xuống cuối)
-  http.get('*/api/v1/rooms/:roomId/places', ({ request }) => {
-    seedTieDemoOnce();
-    const pri = mockPriorities();
-    const list = placesList.map((p) => ({ ...p, priority: pri.get(p.id) ?? null }));
-    if (new URL(request.url).searchParams.get('sort') === 'priority') {
-      const last = list.length + 1;
-      list.sort((a, b) => (a.priority?.rank ?? last) - (b.priority?.rank ?? last));
-    }
+  // 5. Lấy danh sách địa điểm (sắp xếp theo điểm vote)
+  http.get('*/api/v1/rooms/:roomId/places', () => {
+    const list = [...placesList].sort(
+      (a, b) =>
+        placeScore(b) - placeScore(a) ||
+        (b.upvotes ?? 0) - (a.upvotes ?? 0) ||
+        a.created_at.localeCompare(b.created_at),
+    );
     return HttpResponse.json(list);
   }),
 
@@ -1041,47 +964,12 @@ export const handlers = [
     },
   ),
 
-  // 11. Chốt kết quả bình chọn (Resolve Voting)
-  http.post(
-    '*/api/v1/rooms/:roomId/voting/resolve',
-    async ({ request }) => {
-      const body = (await request.json()) as ResolveVotingRequest;
-      const count = body.max_accepted_places ?? 3;
-
-      // CR-15: TRAVEL_TIME → như backend: nhóm (điểm, loại) giảm dần, trong nhóm theo thứ hạng OMP của server
-      const rank = new Map(
-        (body.strategy === 'TRAVEL_TIME' ? mockTravelRanking() : []).map((id, i) => [id, i] as const),
-      );
-      const sorted = placesList
-        .filter((p) => p.status !== 'REJECTED' && p.status !== 'VISITED')
-        .map((p, i) => ({ p, i }))
-        .sort(
-          (x, y) =>
-            placeScore(y.p) - placeScore(x.p) ||
-            String(y.p.category ?? 'OTHER').localeCompare(String(x.p.category ?? 'OTHER')) ||
-            (rank.get(x.p.id) ?? 1e9) - (rank.get(y.p.id) ?? 1e9) ||
-            x.i - y.i,
-        )
-        .map((x) => x.p);
-      const accepted = sorted.slice(0, count);
-
-      accepted.forEach((p) => {
-        p.status = 'ACCEPTED';
-      });
-
-      return HttpResponse.json({
-        resolved_places: accepted.map((p) => ({
-          id: p.id,
-          name: p.name,
-          status: p.status,
-          score: p.score,
-          upvotes: p.upvotes,
-        })),
-        tie_break_applied: true,
-        tie_break_strategy: body.strategy,
-      });
-    },
-  ),
+  // 11. Gợi ý chuỗi quán đa chặng OMP + Layered DP (T1.4)
+  http.post('*/api/v1/rooms/:roomId/omp/recommend', async ({ request }) => {
+    if (!request.headers.get('X-Member-Token')) return unauthorized();
+    const body = (await request.json()) as OmpRecommendRequest;
+    return HttpResponse.json(mockRecommendOmp(body), { headers: versionHeaders() });
+  }),
 
   // 11b. Tâm nhóm (ALGO-01, CR-11): chỉ tính người đã chia sẻ vị trí, làm tròn 3 chữ số, không lộ toạ độ ai
   http.get('*/api/v1/rooms/:roomId/group-center', ({ request }) => {
@@ -1103,14 +991,6 @@ export const handlers = [
       { available: true, center, area_label: 'Q1', member_count: points.length, nearby_pois: nearby },
       { headers: versionHeaders() },
     );
-  }),
-
-  // 11c. Gợi ý hoà phiếu OMP theo loại (CR-15): cùng luật với backend, km khứ hồi ước lượng 25 km/h
-  http.get('*/api/v1/rooms/:roomId/tie-break/suggestion', ({ request }) => {
-    const token = request.headers.get('X-Member-Token');
-    if (!token) return unauthorized();
-    const body = tieDemoEnabled() ? mockTieDemo(memberForToken(token).id) : mockTieSuggestion();
-    return HttpResponse.json(body, { headers: versionHeaders() });
   }),
 
   // 11d. Tổng khả thi của lịch (ALGO-03, CR-12 phần 2)
@@ -1177,7 +1057,6 @@ export const handlers = [
 
   // 12. Lấy danh sách lịch trình
   http.get('*/api/v1/rooms/:roomId/schedule', () => {
-    seedTieDemoOnce();
     return HttpResponse.json(scheduleList);
   }),
 
@@ -1474,207 +1353,6 @@ export const handlers = [
     }
 
     return HttpResponse.json(updatedReview);
-  }),
-
-  // 25. Lấy gợi ý Chọn hộ
-  http.get('*/api/v1/rooms/:roomId/decisions/hints', ({ params }) => {
-    const { roomId } = params;
-    const roomPlaces = placesList.filter((p) => p.room_id === roomId);
-    const candidateIds = roomPlaces.map((p) => p.id);
-
-    // CR-15: TIE_AT_TOP theo từng loại như backend (hoà điểm cao nhất trong loại); không có thì giữ gợi ý mẫu cũ
-    const perCategory = CATEGORY_ORDER.flatMap((category) => {
-      const inCat = roomPlaces.filter((p) => (p.category ?? 'OTHER') === category && p.status !== 'REJECTED' && p.status !== 'VISITED');
-      if (inCat.length < 2) return [];
-      const top = Math.max(...inCat.map(placeScore));
-      const tied = inCat.filter((p) => placeScore(p) === top);
-      return tied.length >= 2 ? [{ type: 'TIE_AT_TOP' as TriggerHint, category, candidate_place_ids: tied.map((p) => p.id) }] : [];
-    });
-    const hints =
-      perCategory.length > 0
-        ? perCategory
-        : candidateIds.length >= 2
-        ? [
-            {
-              type: 'TIE_AT_TOP' as TriggerHint,
-              category: 'FOOD',
-              candidate_place_ids: candidateIds.slice(0, 3),
-            },
-          ]
-        : [];
-
-    const smart_picks = candidateIds.slice(0, 3).map((id, idx) => ({
-      place_id: id,
-      score: Number((0.95 - idx * 0.1).toFixed(2)),
-      reasons: ['Gần điểm hẹn nhất (~1,2 km)', 'Đang mở cửa lúc 18:00', 'Vừa ngân sách'],
-      reason_codes: [
-        { code: 'NEAREST', params: { distance_km: 1.2 } },
-        { code: 'OPEN_AT', params: { minute: 1080 } },
-        { code: 'WITHIN_BUDGET', params: { cost: 45000, budget_limit: 100000 } },
-      ],
-    }));
-
-    return HttpResponse.json({ hints, smart_picks });
-  }),
-
-  // 26. Tạo phiên Chọn hộ
-  http.post('*/api/v1/rooms/:roomId/decisions', async ({ request, params }) => {
-    const { roomId } = params;
-    const body = (await request.json()) as CreateDecisionRequest;
-
-    for (const session of decisionSessions.values()) {
-      if (session.room_id === roomId && session.status === 'OPEN') {
-        return HttpResponse.json(
-          {
-            error: {
-              code: 'CONFLICT',
-              message: 'Phòng đã có phiên chọn hộ đang mở',
-              details: { session_id: session.id },
-            },
-          },
-          { status: 409 },
-        );
-      }
-    }
-
-    const sessionId = crypto.randomUUID();
-    const seed = 123456789;
-    const candidates =
-      body.candidate_place_ids && body.candidate_place_ids.length > 0
-        ? body.candidate_place_ids
-        : placesList.filter((p) => p.room_id === roomId).map((p) => p.id);
-
-    // SWIPE chưa có quán thắng lúc tạo (giống backend): kết quả chỉ có khi chốt từ các lượt quẹt
-    const resultPlaceId = body.mode === 'SWIPE' ? null : (candidates[0] ?? null);
-    let resultPayload: Record<string, unknown> | null = null;
-    if (body.mode === 'WHEEL') {
-      resultPayload = { stop_angle_deg: 1532.5 };
-    } else if (body.mode === 'LADDER') {
-      resultPayload = { n_columns: candidates.length, winning_column: 0, rungs: [] };
-    }
-
-    const newSession: DecisionSession = {
-      id: sessionId,
-      room_id: roomId as string,
-      mode: body.mode,
-      status: 'OPEN',
-      category: body.category ?? null,
-      candidate_place_ids: candidates,
-      seed,
-      result_place_id: resultPlaceId,
-      result_payload: resultPayload,
-      created_by_id: mockHostMember.id,
-      created_at: new Date().toISOString(),
-      closes_at: body.mode === 'SWIPE' ? new Date(Date.now() + 90000).toISOString() : null,
-    };
-
-    decisionSessions.set(sessionId, newSession);
-    decisionSwipes.set(sessionId, []);
-
-    return HttpResponse.json(
-      {
-        session: newSession,
-        seed,
-        result_place_id: resultPlaceId,
-        result_payload: resultPayload,
-      },
-      { status: 201 },
-    );
-  }),
-
-  // 27. Quẹt thẻ bình chọn Swipe
-  http.post('*/api/v1/rooms/:roomId/decisions/:sessionId/swipes', async ({ request, params }) => {
-    const { sessionId } = params;
-    const body = (await request.json()) as SubmitSwipeRequest;
-    const session = decisionSessions.get(sessionId as string);
-    if (!session || session.status !== 'OPEN') {
-      return HttpResponse.json(
-        { error: { code: 'BAD_REQUEST', message: 'Phiên không tồn tại hoặc đã đóng' } },
-        { status: 400 },
-      );
-    }
-
-    const token = request.headers.get('X-Member-Token');
-    const member = token ? memberForToken(token) : mockHostMember;
-
-    const swipes = decisionSwipes.get(sessionId as string) || [];
-    const existingIndex = swipes.findIndex(
-      (s) => s.member_id === member.id && s.place_id === body.place_id,
-    );
-    const newSwipe: DecisionSwipe = {
-      session_id: sessionId as string,
-      member_id: member.id,
-      place_id: body.place_id,
-      liked: body.liked,
-    };
-    if (existingIndex >= 0) {
-      swipes[existingIndex] = newSwipe;
-    } else {
-      swipes.push(newSwipe);
-    }
-    decisionSwipes.set(sessionId as string, swipes);
-
-    return HttpResponse.json({
-      success: true,
-      session_id: sessionId,
-      place_id: body.place_id,
-      liked: body.liked,
-    });
-  }),
-
-  // 28. Chấp nhận kết quả phiên Chọn hộ
-  http.post('*/api/v1/rooms/:roomId/decisions/:sessionId/accept', ({ params }) => {
-    const { sessionId } = params;
-    const session = decisionSessions.get(sessionId as string);
-    if (!session) {
-      return HttpResponse.json(
-        { error: { code: 'NOT_FOUND', message: 'Không tìm thấy phiên chọn hộ' } },
-        { status: 404 },
-      );
-    }
-
-    session.status = 'RESOLVED';
-    if (!session.result_place_id) {
-      // SWIPE chốt sớm: quán nhiều lượt Thích nhất (hoà thì lấy quán đứng trước), chưa ai quẹt thì quán đầu
-      const likes = new Map<string, number>(session.candidate_place_ids.map((id) => [id, 0]));
-      for (const s of decisionSwipes.get(sessionId as string) || []) {
-        if (s.liked && likes.has(s.place_id)) likes.set(s.place_id, (likes.get(s.place_id) ?? 0) + 1);
-      }
-      let winner: string | null = session.candidate_place_ids[0] ?? null;
-      for (const [id, count] of likes) {
-        if (winner === null || count > (likes.get(winner) ?? 0)) winner = id;
-      }
-      session.result_place_id = winner;
-    }
-    let resolvedPlace: Place | undefined;
-    if (session.result_place_id) {
-      const pIdx = placesList.findIndex((p) => p.id === session.result_place_id);
-      if (pIdx >= 0) {
-        placesList[pIdx] = { ...placesList[pIdx], status: 'ACCEPTED' };
-        resolvedPlace = placesList[pIdx];
-      }
-    }
-
-    return HttpResponse.json({
-      session,
-      resolved_place: resolvedPlace,
-      strategy: 'GROUP_DECISION',
-    });
-  }),
-
-  // 29. Hủy phiên Chọn hộ
-  http.post('*/api/v1/rooms/:roomId/decisions/:sessionId/cancel', ({ params }) => {
-    const { sessionId } = params;
-    const session = decisionSessions.get(sessionId as string);
-    if (!session) {
-      return HttpResponse.json(
-        { error: { code: 'NOT_FOUND', message: 'Không tìm thấy phiên chọn hộ' } },
-        { status: 404 },
-      );
-    }
-
-    session.status = 'CANCELLED';
-    return HttpResponse.json({ session });
   }),
 
   // 30. Xem trước lịch trình tự động (Auto-plan Preview)

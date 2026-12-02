@@ -3,6 +3,7 @@
 Không schema nào ở đây có toạ độ của thành viên (CR-11): `center` là tâm đã làm tròn 3 chữ số.
 """
 
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -25,30 +26,34 @@ class GroupCenterResponse(BaseModel):
     nearby_pois: list[PoiResponse] = Field(default_factory=list)
 
 
-class TieCandidate(BaseModel):
-    place_id: UUID
-    name: str
-    upvotes: int
-    downvotes: int = 0
-    score: int = Field(description="upvotes − downvotes (hoà theo điểm, CR-15)")
+class OmpParams(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    lambda_: float = Field(alias="lambda", description="λ — hệ số công bằng")
+    k: float = Field(description="k — luỹ thừa phạt cá nhân")
 
 
-class TieRanking(BaseModel):
-    """Một dòng xếp hạng OMP. Km là KHỨ HỒI (`Nhà → quán → Nhà`); `max_min` = phút khứ hồi của người đi lâu nhất."""
-
-    place_id: UUID
-    rank: int
-    psi: float = Field(description="Ψ = Σ w_r · c₍r₎ (nhỏ hơn = tốt hơn), làm tròn 3 số")
-    max_km: float
-    total_km: float
-    max_min: int
-    farthest_member_id: UUID = Field(
-        description="Người có km khứ hồi lớn nhất ở quán này (CR-19); chỉ id, nickname lấy từ danh sách thành viên phòng"
-    )
+# ── T1.4: OMP + Layered DP đa chặng thống nhất ────────────────────────────────────────────────────
+FairnessModeLiteral = Literal["minsum", "balanced", "minmax"]
 
 
-class TieMemberCost(BaseModel):
-    """Một thành viên ở quán đề xuất. KHÔNG có toạ độ (CR-11); km/phút là khứ hồi của chính người đó."""
+class OmpStageInput(BaseModel):
+    """Một chặng (hoạt động) gửi từ Frontend lên để chạy OMP + Layered DP."""
+
+    activity_id: str = Field(..., min_length=1, max_length=120)
+    place_ids: list[UUID] = Field(default_factory=list)
+    locked_place_id: UUID | None = None
+
+
+class OmpRecommendRequest(BaseModel):
+    """`POST /rooms/{id}/omp/recommend` — đầu vào đa chặng & chế độ công bằng."""
+
+    stages: list[OmpStageInput] = Field(default_factory=list)
+    fairness_mode: FairnessModeLiteral = "balanced"
+
+
+class OmpMemberTrip(BaseModel):
+    """Lộ trình khứ hồi của từng thành viên cho chuỗi quán đề xuất. KHÔNG có toạ độ (CR-11)."""
 
     member_id: UUID
     nickname: str
@@ -58,34 +63,27 @@ class TieMemberCost(BaseModel):
     weight: float = Field(description="Trọng số w_r của hạng đó")
 
 
-class OmpParams(BaseModel):
-    model_config = ConfigDict(populate_by_name=True)
-
-    lambda_: float = Field(alias="lambda", description="λ — hệ số công bằng")
-    k: float = Field(description="k — luỹ thừa phạt cá nhân")
-
-
-class CategoryTieSuggestion(BaseModel):
-    """Một loại quán đang hoà (bài K = 1). `ranking` chỉ gồm quán so được; quán thiếu toạ độ không có dòng."""
-
-    category: str
-    candidates: list[TieCandidate]
-    recommended_place_id: UUID | None = None
-    ranking: list[TieRanking] = Field(default_factory=list)
-    members: list[TieMemberCost] = Field(default_factory=list)
-    runner_up_psi: float | None = None
-    excluded_member_count: int = 0
-    estimated: bool = True
-    source: str = Field(default="ESTIMATE", description="ESTIMATE | GOOGLE | VALHALLA | MIXED")
-    params: OmpParams
-
-
-class TieSuggestion(BaseModel):
-    """`GET /rooms/{id}/tie-break/suggestion` (docs/phase7/ALGORITHMS.md §6, CR-15): mỗi loại hoà một mục."""
+class OmpRecommendResponse(BaseModel):
+    """Phản hồi gợi ý đa chặng OMP + Layered DP (T1.4)."""
 
     available: bool
-    reason: str | None = Field(default=None, description="NO_TIE | NO_ORIGINS | NO_PLACE_COORDS")
-    suggestions: list[CategoryTieSuggestion] = Field(default_factory=list)
+    reason: Literal["NO_COMPETING_STAGE", "NO_ORIGINS", "NO_PLACE_COORDS"] | None = None
+    origin_count: int = 0
+    excluded_member_count: int = 0
+    fairness_mode: FairnessModeLiteral = "balanced"
+    params: OmpParams
+    stage_activity_ids: list[str] = Field(default_factory=list)
+    recommended_place_ids: list[UUID] = Field(default_factory=list)
+    psi: float | None = None
+    max_minutes: int | None = None
+    total_km: float | None = None
+    min_sum_max_minutes: int | None = None
+    saved_minutes_vs_minsum: int = 0
+    total_combinations: int = 0
+    pruned_combinations: int = 0
+    estimated: bool = True
+    source: str = Field(default="ESTIMATE", description="ESTIMATE | GOOGLE | VALHALLA | MIXED")
+    member_round_trips: list[OmpMemberTrip] = Field(default_factory=list)
 
 
 # ── CR-12 phần 2 (T-87) ──────────────────────────────────────────────────────────────────────────

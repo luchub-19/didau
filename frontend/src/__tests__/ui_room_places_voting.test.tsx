@@ -20,7 +20,7 @@ import { CreateRoomModal, JoinRoomModal, MemberList, InviteCard } from '../compo
 import { CategoryFilter, PlaceRow, PlaceForm, PlaceList } from '../components/places';
 
 // Voting components
-import { VoteButtons, VoteScoreBadge, TieBreakSelectorModal } from '../components/voting';
+import { VoteButtons, VoteScoreBadge } from '../components/voting';
 
 // Pages
 import { HomePage } from '../pages/HomePage';
@@ -338,42 +338,6 @@ describe('T-20: Frontend UI - Realtime Voting & Host TieBreak Modal', () => {
     const retracted = usePlaceStore.getState().places.find((p) => p.id === targetPlace.id);
     expect(retracted?.current_user_vote).toBe(0);
     expect(retracted?.upvotes).toBe(initialUpvotes);
-  });
-
-  it('TieBreakSelectorModal hiển thị 5 chiến lược phân định và chốt vote thành công', async () => {
-    tokenStorage.setToken(MOCK_HOST_TOKEN);
-    await usePlaceStore.getState().fetchPlaces(mockRoom.id);
-
-    const modalHtml = renderToStaticMarkup(
-      <TieBreakSelectorModal
-        isOpen={true}
-        onClose={() => {}}
-        roomId={mockRoom.id}
-        defaultStrategy="MOST_UPVOTES"
-      />,
-    );
-
-    expect(modalHtml).toContain('Chốt kết quả bình chọn');
-    expect(modalHtml).toContain('Xử lý hòa phiếu');
-    expect(modalHtml).toContain('Nhiều Upvote nhất (Most Upvotes)');
-    expect(modalHtml).toContain('Đề xuất sớm nhất (Earliest Submission)');
-    expect(modalHtml).toContain('Ưu tiên Host (Creator Priority)');
-    expect(modalHtml).toContain('Đa dạng danh mục (Category Diversity)');
-    expect(modalHtml).toContain('Ngẫu nhiên công bằng (Random)');
-
-    // Resolve voting
-    const res = await usePlaceStore.getState().resolveVoting(mockRoom.id, {
-      strategy: 'MOST_UPVOTES',
-      max_accepted_places: 2,
-    });
-
-    expect(res.tie_break_applied).toBe(true);
-    expect(res.resolved_places.length).toBeLessThanOrEqual(2);
-    expect(res.resolved_places[0].status).toBe('ACCEPTED');
-
-    // Check store updated
-    const acceptedPlaces = usePlaceStore.getState().places.filter((p) => p.status === 'ACCEPTED');
-    expect(acceptedPlaces.length).toBeGreaterThanOrEqual(1);
   });
 });
 

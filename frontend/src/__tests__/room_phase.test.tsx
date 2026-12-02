@@ -9,28 +9,23 @@ import '../i18n';
 const room = (status = 'PLANNING') => ({ status }) as never;
 const pl = (...s: string[]) => s.map((status) => ({ status })) as never[];
 const sch = (n: number) => Array.from({ length: n }, (_, i) => ({ id: String(i) })) as never[];
-const hint = (type: string) => [{ type }] as never[];
 
 describe('T-66: roomPhase', () => {
   it('gather: 0 quán; 1 quán; 1 quán + 1 REJECTED', () => {
-    expect(roomPhase({ room: room(), places: [], schedule: [], hints: [] })).toBe('gather');
-    expect(roomPhase({ room: room(), places: pl('PROPOSED'), schedule: [], hints: [] })).toBe('gather');
-    expect(roomPhase({ room: room(), places: pl('PROPOSED', 'REJECTED'), schedule: [], hints: [] })).toBe('gather');
+    expect(roomPhase({ room: room(), places: [], schedule: [] })).toBe('gather');
+    expect(roomPhase({ room: room(), places: pl('PROPOSED'), schedule: [] })).toBe('gather');
+    expect(roomPhase({ room: room(), places: pl('PROPOSED', 'REJECTED'), schedule: [] })).toBe('gather');
   });
-  it('vote / tie', () => {
+  it('vote', () => {
     const places = pl('PROPOSED', 'VOTING');
-    expect(roomPhase({ room: room(), places, schedule: [], hints: [] })).toBe('vote');
-    expect(roomPhase({ room: room(), places, schedule: [], hints: hint('STALLED') })).toBe('vote');
-    expect(roomPhase({ room: room(), places, schedule: [], hints: hint('FOO') })).toBe('vote');
-    expect(roomPhase({ room: room(), places, schedule: [], hints: hint('TIE_AT_TOP') })).toBe('tie');
-    expect(roomPhase({ room: room(), places, schedule: [], hints: hint('NEAR_TIE') })).toBe('tie');
+    expect(roomPhase({ room: room(), places, schedule: [] })).toBe('vote');
   });
-  it('lock: có ACCEPTED, thắng tie', () => {
-    expect(roomPhase({ room: room(), places: pl('ACCEPTED', 'VOTING'), schedule: [], hints: hint('TIE_AT_TOP') })).toBe('lock');
+  it('lock: có ACCEPTED', () => {
+    expect(roomPhase({ room: room(), places: pl('ACCEPTED', 'VOTING'), schedule: [] })).toBe('lock');
   });
   it('send: ACCEPTED nhưng có lịch; FINALIZED không lịch', () => {
-    expect(roomPhase({ room: room(), places: pl('ACCEPTED'), schedule: sch(1), hints: [] })).toBe('send');
-    expect(roomPhase({ room: room('FINALIZED'), places: [], schedule: [], hints: [] })).toBe('send');
+    expect(roomPhase({ room: room(), places: pl('ACCEPTED'), schedule: sch(1) })).toBe('send');
+    expect(roomPhase({ room: room('FINALIZED'), places: [], schedule: [] })).toBe('send');
   });
   it('phaseStep: tie = 2', () => {
     expect(['gather', 'vote', 'tie', 'lock', 'send'].map((p) => phaseStep(p as never))).toEqual([1, 2, 2, 3, 4]);

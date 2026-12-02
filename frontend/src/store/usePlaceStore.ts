@@ -5,10 +5,7 @@ import type {
   CreatePlaceRequest,
   Place,
   PlaceCategory,
-  PlacePriority,
   Poi,
-  ResolveVotingRequest,
-  ResolveVotingResponse,
   VoteValue,
 } from '../types';
 import { errorKey } from '../i18n/serverText';
@@ -35,15 +32,9 @@ interface PlaceState {
     voteValue: VoteValue,
   ) => Promise<void>;
   retractVote: (roomId: string, placeId: string) => Promise<void>;
-  resolveVoting: (
-    roomId: string,
-    data: ResolveVotingRequest,
-  ) => Promise<ResolveVotingResponse>;
 
   // Realtime updates & local state
   setPlaces: (places: Place[]) => void;
-  /** WS `PRIORITY_UPDATED` (ALGO-04): toàn danh sách; quán không có trong tin (bị loại) → `priority = null`. */
-  applyPriorities: (items: readonly (PlacePriority & { place_id: string })[]) => void;
   upsertPlace: (place: Partial<Place> & { id: string }) => void;
   removePlace: (placeId: string) => void;
   updatePlaceVote: (
@@ -66,8 +57,7 @@ export const usePlaceStore = create<PlaceState>((set, get) => ({
   fetchPlaces: async (roomId: string) => {
     set({ isLoading: true, error: null });
     try {
-      // CR-12: thứ tự ưu tiên của server (ALGO-04) kèm `priority` trên từng quán
-      const places = await placeApi.listPlaces(roomId, 'priority');
+      const places = await placeApi.listPlaces(roomId);
       set({ places, isLoading: false });
     } catch (err: unknown) {
       const errorMsg =
@@ -265,32 +255,7 @@ export const usePlaceStore = create<PlaceState>((set, get) => ({
     }
   },
 
-  resolveVoting: async (roomId: string, data: ResolveVotingRequest) => {
-    set({ isLoading: true, error: null });
-    try {
-      const res = await voteApi.resolveVoting(roomId, data);
-      const acceptedIds = new Set(res.resolved_places.map((r) => r.id));
-      set((state) => ({
-        places: state.places.map((p) =>
-          acceptedIds.has(p.id) ? { ...p, status: 'ACCEPTED' } : p,
-        ),
-        isLoading: false,
-      }));
-      return res;
-    } catch (err: unknown) {
-      const errorMsg =
-        errorKey(err, 'RESOLVE_VOTING_FAILED');
-      set({ error: errorMsg, isLoading: false });
-      throw err;
-    }
-  },
-
   setPlaces: (places) => set({ places }),
-  applyPriorities: (items) =>
-    set((state) => {
-      const byId = new Map(items.map(({ place_id, ...priority }) => [place_id, priority as PlacePriority]));
-      return { places: state.places.map((p) => ({ ...p, priority: byId.get(p.id) ?? null })) };
-    }),
   upsertPlace: (place) =>
     set((state) => {
       const exists = state.places.some((p) => p.id === place.id);

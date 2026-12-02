@@ -149,11 +149,16 @@ class AutoPlanService:
             if isinstance(raw_existing, list):
                 existing_schedule = raw_existing
 
+        # Chỉ giữ lại các quán đang ở trạng thái ACCEPTED để tránh kéo quán đã mở khóa về VOTING vào lịch
+        accepted_place_ids: set[UUID] = {
+            p.place_id for p in places_summaries if p.status == PlaceStatus.ACCEPTED
+        }
+
         scheduled_place_ids: set[UUID] = set()
         merged_durations: dict[UUID, int] = {}
         for item in existing_schedule:
             pid = getattr(item, "place_id", None)
-            if pid is None:
+            if pid is None or pid not in accepted_place_ids:
                 continue
             item_day = getattr(item, "day_offset", 0)
             if item_day == day_offset:

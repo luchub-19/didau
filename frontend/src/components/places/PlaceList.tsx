@@ -11,11 +11,8 @@ import { useRoomStore } from '../../store/useRoomStore';
 import { usePresenceStore } from '../../store/usePresenceStore';
 import {
   hasListTools,
-  hasPriority,
   leadingPlaceIds,
   pickProgress,
-  sortByPriority,
-  type PlaceSortMode,
   type PulseMap,
 } from '../../room/placeView';
 import type { RoomPhase } from '../../room/phase';
@@ -51,8 +48,7 @@ export interface PlaceListProps {
   className?: string;
 }
 
-/** Mặc định "Ưu tiên" (thứ tự ALGO-04 của server, T-90); server cũ không có `priority` → "Theo phiếu". */
-type SortOption = PlaceSortMode;
+type SortOption = 'SCORE' | 'NEWEST';
 
 const useIsomorphicLayoutEffect =
   typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -79,18 +75,16 @@ export const PlaceList: React.FC<PlaceListProps> = ({
 }) => {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
-  const [sortBy, setSortBy] = useState<SortOption>('PRIORITY');
+  const [sortBy, setSortBy] = useState<SortOption>('SCORE');
   const [toolsOpen, setToolsOpen] = useState(false);
 
   // Lọc/tìm chỉ có khi >8 quán (G1 câu e); ít hơn thì bỏ mọi bộ lọc đang đặt để không kẹt vô hình.
-  // Sắp xếp (T-90): có từ 2 quán khi server trả `priority` — menu ⋯ "Ưu tiên · Theo phiếu · Mới thêm".
   const toolsAvailable = hasListTools(places.length);
-  const priorityOn = hasPriority(places);
-  const defaultSort: SortOption = priorityOn ? 'PRIORITY' : 'SCORE';
-  const sortAvailable = toolsAvailable || (priorityOn && places.length >= 2);
+  const defaultSort: SortOption = 'SCORE';
+  const sortAvailable = toolsAvailable;
   const activeCategory = toolsAvailable ? selectedCategory : 'ALL';
   const activeSearch = toolsAvailable ? search : '';
-  const activeSort: SortOption = !sortAvailable || (sortBy === 'PRIORITY' && !priorityOn) ? defaultSort : sortBy;
+  const activeSort: SortOption = !sortAvailable ? defaultSort : sortBy;
 
   const storeMembers = useRoomStore((s) => s.members);
   const storeMeId = useRoomStore((s) => s.currentMember?.id);
@@ -178,7 +172,6 @@ export const PlaceList: React.FC<PlaceListProps> = ({
 
   // Sắp xếp
   const sorted = useMemo(() => {
-    if (activeSort === 'PRIORITY') return sortByPriority(searchFiltered);
     return [...searchFiltered].sort((a, b) => {
       if (activeSort === 'SCORE') {
         const scoreB = b.score ?? 0;
@@ -197,7 +190,6 @@ export const PlaceList: React.FC<PlaceListProps> = ({
   const leading = useMemo(() => leadingPlaceIds(places), [places]);
 
   const sortOptions: SegmentedOption<SortOption>[] = [
-    ...(priorityOn ? [{ value: 'PRIORITY' as const, label: t('place.sortPriority') }] : []),
     { value: 'SCORE', label: t('place.sortScore') },
     { value: 'NEWEST', label: t('place.sortNewest') },
   ];

@@ -6,7 +6,6 @@ from app.api.v1.admin import router as admin_router
 from app.api.v1.algorithms import router as algorithms_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.conflicts import router as conflicts_router
-from app.api.v1.decisions import router as decisions_router
 from app.api.v1.discussions import router as discussions_router
 from app.api.v1.history import router as history_router
 from app.api.v1.locate import router as locate_router
@@ -31,7 +30,6 @@ api_router.include_router(votes_router)
 api_router.include_router(schedule_router)
 api_router.include_router(conflicts_router)
 api_router.include_router(pois_router)
-api_router.include_router(decisions_router)
 api_router.include_router(reviews_router)
 api_router.include_router(algorithms_router)
 api_router.include_router(routes_router)

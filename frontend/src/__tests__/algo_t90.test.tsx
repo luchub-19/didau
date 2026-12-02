@@ -1,7 +1,6 @@
 // T-90: ALGO-04 (nhãn + thứ tự ưu tiên) và ALGO-03 (dải di chuyển + cảnh báo pastel trên lịch).
 // `room/travel.ts` chạy chung `docs/phase6/algo-fixtures.json` với pytest: phải ra cùng từng số.
 import { describe, it, expect, beforeAll, afterEach, afterAll, beforeEach } from 'vitest';
-import { renderToStaticMarkup as renderRaw } from 'react-dom/server';
 import type React from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -32,9 +31,6 @@ import {
   toExportPlan,
   type LatLng,
 } from '../room/travel';
-import { hasPriority, maxEtaOf, primaryLabel, sortByPriority } from '../room/placeView';
-import { PlaceRow } from '../components/places';
-import { PlaceList } from '../components/places/PlaceList';
 import { TravelStrip, TravelWhy } from '../components/schedule/TravelStrip';
 import { CalendarColumn } from '../components/schedule';
 import { ItemView } from '../components/schedule/CalendarItemPopover';
@@ -42,7 +38,8 @@ import { buildPlanText } from '../stage/card/planText';
 import { PX_PER_MIN } from '../room/calendar';
 import { vi } from '../i18n/locales/vi';
 import { en } from '../i18n/locales/en';
-import type { FeasibilityLeg, Place, PlacePriority, ScheduleItem } from '../types';
+import type { FeasibilityLeg, Place, ScheduleItem } from '../types';
+import { renderToStaticMarkup as renderRaw } from 'react-dom/server';
 
 const renderToStaticMarkup = (node: React.ReactElement) => renderRaw(node).split('&#x27;').join("'");
 
@@ -423,132 +420,9 @@ describe('T-90: planText nhận legs/feasibility từ lịch', () => {
   });
 });
 
-/* ---------- ALGO-04: nhãn + thứ tự ---------- */
-
-const prio = (over: Partial<PlacePriority> = {}): PlacePriority => ({
-  rank: 1,
-  risk: 'SAFE',
-  slack_min: 85,
-  max_eta_min: 25,
-  labels: [],
-  estimated: true,
-  hours_unknown: false,
-  eta_unknown: false,
-  ...over,
-});
-
-describe('T-90: nhãn ưu tiên', () => {
-  it('4 nhãn của server; "Đã chốt" thắng; quán loại không nhãn; không nhãn ưu tiên → nhãn gđ5', () => {
-    for (const label of ['RECOMMENDED', 'MOST_VOTED', 'SCHEDULE_SAFE', 'MOST_VOTED_RISKY'] as const) {
-      expect(primaryLabel({ status: 'PROPOSED', priority: prio({ labels: [label] }) }, 'leading')).toEqual({ kind: 'priority', label });
-    }
-    expect(primaryLabel({ status: 'ACCEPTED', priority: prio({ labels: ['RECOMMENDED'] }) }, null)).toEqual({ kind: 'badge', badge: 'accepted' });
-    expect(primaryLabel({ status: 'REJECTED', priority: null }, 'leading')).toBeNull();
-    expect(primaryLabel({ status: 'PROPOSED', priority: prio() }, 'overBudget')).toEqual({ kind: 'badge', badge: 'overBudget' });
-    expect(primaryLabel({ status: 'PROPOSED', priority: undefined }, null)).toBeNull();
-  });
-
-  it('meta "người xa nhất" chỉ khi biết thời gian đi', () => {
-    expect(maxEtaOf({ priority: prio() })).toBe(25);
-    expect(maxEtaOf({ priority: prio({ eta_unknown: true, max_eta_min: 0 }) })).toBeNull();
-    expect(maxEtaOf({ priority: null })).toBeNull();
-  });
-
-  it('thứ tự = rank của server (TC-08), quán chưa có priority sau, bị loại cuối; ổn định', () => {
-    const p = (id: string, rank: number | null, created: string, status: Place['status'] = 'PROPOSED') => ({
-      id,
-      status,
-      created_at: created,
-      priority: rank == null ? null : prio({ rank }),
-    });
-    const list = [
-      p('dinh_doc_lap', 3, '2026-11-01T03:00:00Z'),
-      p('rejected', null, '2026-11-01T00:00:00Z', 'REJECTED'),
-      p('new', null, '2026-11-01T09:00:00Z'),
-      p('van_hanh_mall', 1, '2026-11-01T01:00:00Z'),
-      p('saigon_centre', 2, '2026-11-01T02:00:00Z'),
-    ];
-    expect(sortByPriority(list).map((x) => x.id)).toEqual(['van_hanh_mall', 'saigon_centre', 'dinh_doc_lap', 'new', 'rejected']);
-    // Phiếu đổi mà server không đổi rank → thứ tự giữ nguyên (FE không tự sắp theo phiếu)
-    const votesChanged = list.map((x) => (x.id === 'dinh_doc_lap' ? { ...x, upvotes: 99 } : x));
-    expect(sortByPriority(votesChanged).map((x) => x.id)).toEqual(sortByPriority(list).map((x) => x.id));
-    expect(hasPriority(list)).toBe(true);
-    expect(hasPriority([{ priority: null }])).toBe(false);
-  });
-
-  it('PlaceRow: chip "Nhiều phiếu nhưng khó kịp" pastel + icon, bấm được ("Vì sao?"), meta "người xa nhất ~32′"', () => {
-    const place: Place = { ...mockPlaces[0], status: 'PROPOSED', priority: prio({ labels: ['MOST_VOTED_RISKY'], risk: 'SOFT_CONFLICT', slack_min: -30, max_eta_min: 32 }) };
-    const html = renderToStaticMarkup(<PlaceRow place={place} roomId={mockRoom.id} />);
-    expect(html).toContain('Nhiều phiếu nhưng khó kịp');
-    expect(html).toContain('data-testid="priority-MOST_VOTED_RISKY-link"');
-    expect(html).toContain('bg-warning-soft');
-    expect(html).toContain("người xa nhất ~32'");
-    expect(html).not.toContain('data-testid="badge-leading"');
-    // Không lồng nút trong nút: nút mở thẻ là lớp phủ rỗng
-    expect(html).toMatch(/data-testid="place-row-open"[^>]*><\/button>/);
-  });
-
-  it('PlaceRow: "Đề xuất" nền accent; quán đã chốt chỉ "Đã chốt"', () => {
-    const rec: Place = { ...mockPlaces[0], status: 'PROPOSED', priority: prio({ labels: ['RECOMMENDED'] }) };
-    const html = renderToStaticMarkup(<PlaceRow place={rec} roomId={mockRoom.id} />);
-    expect(html).toContain('Đề xuất');
-    expect(html).toContain('bg-accent text-ink');
-    const acc = renderToStaticMarkup(<PlaceRow place={{ ...rec, status: 'ACCEPTED' }} roomId={mockRoom.id} />);
-    expect(acc).toContain('data-testid="badge-accepted"');
-    expect(acc).not.toContain('priority-RECOMMENDED');
-  });
-
-  it('PlaceList: mặc định thứ tự server, có nút ⋯ sắp xếp khi có priority (dù ≤8 quán)', () => {
-    const mk = (id: string, name: string, rank: number, upvotes: number): Place => ({
-      ...mockPlaces[0],
-      id,
-      name,
-      upvotes,
-      score: upvotes,
-      status: 'PROPOSED',
-      priority: prio({ rank }),
-    });
-    const places = [mk('p1', 'Nhiều phiếu mà xa', 3, 9), mk('p2', 'Hạng nhất', 1, 2), mk('p3', 'Hạng nhì', 2, 5)];
-    const html = renderToStaticMarkup(
-      <PlaceList places={places} roomId={mockRoom.id} selectedCategory="ALL" onOpenAddModal={() => {}} onDeletePlace={() => {}} />,
-    );
-    const order = ['Hạng nhất', 'Hạng nhì', 'Nhiều phiếu mà xa'].map((n) => html.indexOf(n));
-    expect(order[0]).toBeGreaterThan(-1);
-    expect(order).toEqual([...order].sort((a, b) => a - b));
-    expect(html).toContain('data-testid="list-tools-trigger"');
-    // server cũ (không priority) + ít quán → không có nút ⋯, sắp theo phiếu như trước
-    const legacy = places.map((p) => ({ ...p, priority: undefined }));
-    const old = renderToStaticMarkup(
-      <PlaceList places={legacy} roomId={mockRoom.id} selectedCategory="ALL" onOpenAddModal={() => {}} onDeletePlace={() => {}} />,
-    );
-    expect(old).not.toContain('data-testid="list-tools-trigger"');
-    expect(old.indexOf('Nhiều phiếu mà xa')).toBeLessThan(old.indexOf('Hạng nhì'));
-  });
-});
-
 /* ---------- store + API qua MSW ---------- */
 
 describe('T-90: store (MSW)', () => {
-  it('fetchPlaces gọi ?sort=priority → quán có priority theo rank', async () => {
-    await usePlaceStore.getState().fetchPlaces(mockRoom.id);
-    const places = usePlaceStore.getState().places;
-    const ranked = places.filter((p) => p.priority);
-    expect(ranked.length).toBeGreaterThan(0);
-    expect(ranked.map((p) => p.priority!.rank)).toEqual([...ranked.map((p) => p.priority!.rank)].sort((a, b) => a - b));
-  });
-
-  it('applyPriorities (PRIORITY_UPDATED): gắn priority theo place_id, quán vắng mặt → null', () => {
-    usePlaceStore.getState().setPlaces([
-      { ...mockPlaces[0], id: 'a', priority: prio({ rank: 2 }) },
-      { ...mockPlaces[0], id: 'b', priority: prio({ rank: 1 }) },
-    ]);
-    usePlaceStore.getState().applyPriorities([{ place_id: 'a', ...prio({ rank: 1, labels: ['RECOMMENDED'] }) }]);
-    const [a, b] = usePlaceStore.getState().places;
-    expect(a.priority?.rank).toBe(1);
-    expect(a.priority?.labels).toEqual(['RECOMMENDED']);
-    expect(b.priority).toBeNull();
-  });
-
   it('fetchFeasibility lấy số backend (mock)', async () => {
     await useAlgoStore.getState().fetchFeasibility(mockRoom.id);
     const f = useAlgoStore.getState().feasibility;
@@ -563,11 +437,7 @@ describe('T-90: store (MSW)', () => {
 describe('T-90: i18n', () => {
   const keys = (o: any, pre = ''): string[] =>
     Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' ? keys(v, `${pre}${k}.`) : [`${pre}${k}`]));
-  it('algo.priority / algo.travel đủ VI + EN', () => {
-    for (const ns of ['priority', 'travel'] as const) {
-      expect(keys((vi as any).algo[ns]).sort()).toEqual(keys((en as any).algo[ns]).sort());
-    }
-    expect((vi as any).place.sortPriority).toBeTruthy();
-    expect((en as any).place.sortPriority).toBeTruthy();
+  it('algo.travel đủ VI + EN', () => {
+    expect(keys((vi as any).algo.travel).sort()).toEqual(keys((en as any).algo.travel).sort());
   });
 });

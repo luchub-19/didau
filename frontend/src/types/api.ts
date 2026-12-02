@@ -1,15 +1,12 @@
 import type {
   CityCode,
-  DecisionMode,
   PlaceCategory,
   PlaceSource,
-  PlaceStatus,
   TieBreakStrategyName,
   VoteValue,
 } from './enums';
 import type {
   ConflictAlert,
-  DecisionSession,
   FeasibilityRisk,
   Member,
   Place,
@@ -136,25 +133,6 @@ export interface VoteResponse {
   current_user_vote: VoteValue;
 }
 
-export interface ResolveVotingRequest {
-  strategy: TieBreakStrategyName;
-  max_accepted_places: number;
-}
-
-export interface ResolvedPlaceItem {
-  id: string;
-  name: string;
-  status: PlaceStatus;
-  score: number;
-  upvotes: number;
-}
-
-export interface ResolveVotingResponse {
-  resolved_places: ResolvedPlaceItem[];
-  tie_break_applied: boolean;
-  tie_break_strategy: TieBreakStrategyName;
-}
-
 export interface CreateScheduleItemRequest {
   place_id: string;
   day_offset: number;
@@ -224,41 +202,6 @@ export interface CreateReviewRequest {
   tags?: string[];
 }
 
-// Decision API types
-export interface CreateDecisionRequest {
-  mode: DecisionMode;
-  category?: PlaceCategory | null;
-  candidate_place_ids?: string[];
-  weighted?: boolean;
-}
-
-export interface CreateDecisionResponse {
-  session: DecisionSession;
-  seed: number;
-  result_place_id?: string | null;
-  result_payload?: Record<string, unknown> | null;
-}
-
-export interface SubmitSwipeRequest {
-  place_id: string;
-  liked: boolean;
-}
-
-export interface SubmitSwipeResponse {
-  success: boolean;
-  session_id?: string;
-  place_id?: string;
-  liked?: boolean;
-}
-
-export interface DecisionActionResponse {
-  session: DecisionSession;
-  resolved_place?: Place;
-  strategy?: TieBreakStrategyName;
-  message?: string;
-}
-
-
 // Auto-Plan API types
 export interface AutoPlanPreviewRequest {
   day_offset?: number;
@@ -295,30 +238,20 @@ export interface GroupCenterResponse {
 /** VALHALLA: km của Valhalla tự host (CR-15 phần B, T-95). */
 export type TravelSource = 'ESTIMATE' | 'GOOGLE' | 'VALHALLA';
 
-export type TieUnavailableReason = 'NO_TIE' | 'NO_ORIGINS' | 'NO_PLACE_COORDS';
+export type FairnessMode = 'minsum' | 'balanced' | 'minmax';
 
-export interface TieCandidate {
-  place_id: string;
-  name: string;
-  upvotes: number;
-  downvotes: number;
-  score: number;
+export interface OmpStageInput {
+  activity_id: string;
+  place_ids: string[];
+  locked_place_id?: string | null;
 }
 
-/** Một quán đã xếp hạng (CR-15): `psi` chỉ để so, UI không hiện chữ Ψ (PLAN gđ7 §5.3). km là khứ hồi. */
-export interface TieRanking {
-  place_id: string;
-  rank: number;
-  psi: number;
-  max_km: number;
-  total_km: number;
-  max_min: number;
-  /** CR-19: người đi xa nhất ở quán này; nickname tra từ danh sách thành viên phòng. Tuỳ chọn ở type: backend Render chưa deploy thì thiếu → câu không tên. */
-  farthest_member_id?: string;
+export interface OmpRecommendRequest {
+  stages: OmpStageInput[];
+  fairness_mode: FairnessMode;
 }
 
-/** Một người với quán đề xuất: km/phút đi + về, `rank` 1 = gần nhất, `weight` = trọng số của hạng đó. */
-export interface TieMemberCost {
+export interface OmpMemberTrip {
   member_id: string;
   nickname: string;
   km: number;
@@ -327,30 +260,27 @@ export interface TieMemberCost {
   weight: number;
 }
 
-/** Hoà trong một loại quán (CR-15). Quán thiếu toạ độ có trong `candidates` nhưng không có dòng `ranking`. */
-export interface CategoryTieSuggestion {
-  category: PlaceCategory;
-  candidates: TieCandidate[];
-  recommended_place_id: string | null;
-  /** Ψ tăng dần. */
-  ranking: TieRanking[];
-  /** Của quán đề xuất, theo `rank`. */
-  members: TieMemberCost[];
-  runner_up_psi: number | null;
+export type OmpUnavailableReason = 'NO_COMPETING_STAGE' | 'NO_ORIGINS' | 'NO_PLACE_COORDS';
+
+export interface OmpRecommendResponse {
+  available: boolean;
+  reason?: OmpUnavailableReason | null;
+  origin_count: number;
   excluded_member_count: number;
+  fairness_mode: FairnessMode;
+  params: { lambda: number; k: number };
+  stage_activity_ids: string[];
+  recommended_place_ids: string[];
+  psi?: number | null;
+  max_minutes?: number | null;
+  total_km?: number | null;
+  min_sum_max_minutes?: number | null;
+  saved_minutes_vs_minsum: number;
+  total_combinations: number;
+  pruned_combinations: number;
   estimated: boolean;
   source: TravelSource | 'MIXED';
-  params: { lambda: number; k: number };
-}
-
-/**
- * `GET /rooms/{room_id}/tie-break/suggestion` (CR-15): mỗi loại hoà một mục, thứ tự khai báo `PlaceCategory`.
- * Không toạ độ, không hình học đường đi (CR-11).
- */
-export interface TieSuggestion {
-  available: boolean;
-  reason: TieUnavailableReason | null;
-  suggestions: CategoryTieSuggestion[];
+  member_round_trips: OmpMemberTrip[];
 }
 
 /** Một chiều đường đi (mục 37, 38). `shape`: polyline độ chính xác 6; null = chưa có đường thật (không vẽ đường cong). */
@@ -412,6 +342,3 @@ export interface ScheduleFeasibility {
   item_count: number;
   unknown_leg_count: number;
 }
-
-/** Query của `GET /rooms/{room_id}/places` (CR-12): `priority` = theo `priority.rank`, bỏ trống = thứ tự thêm. */
-export type PlaceSort = 'priority';

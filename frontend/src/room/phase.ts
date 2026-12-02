@@ -1,6 +1,6 @@
-import type { DeciderHint, Place, Room, ScheduleItem } from '../types';
+import type { Place, Room, ScheduleItem } from '../types';
 
-/** Giai đoạn của phòng (DESIGN gđ5 §3). `tie` thuộc bước ② nhưng có bố cục riêng. */
+/** Giai đoạn của phòng (DESIGN gđ5 §3). */
 export type RoomPhase = 'gather' | 'vote' | 'tie' | 'lock' | 'send';
 
 export type PhaseStep = 1 | 2 | 3 | 4;
@@ -11,18 +11,14 @@ export interface RoomPhaseInput {
   room: Pick<Room, 'status'> | null | undefined;
   places: readonly Pick<Place, 'status'>[];
   schedule: readonly Pick<ScheduleItem, 'id'>[];
-  hints: readonly Pick<DeciderHint, 'type'>[];
 }
 
-/** Thứ tự ưu tiên: send > lock > tie > vote > gather. Quán REJECTED không được đếm. */
-export function roomPhase({ room, places, schedule, hints }: RoomPhaseInput): RoomPhase {
+/** Thứ tự ưu tiên: send > lock > vote > gather. Quán REJECTED không được đếm. */
+export function roomPhase({ room, places, schedule }: RoomPhaseInput): RoomPhase {
   if (room?.status === 'FINALIZED' || schedule.length > 0) return 'send';
   if (places.some((p) => p.status === 'ACCEPTED')) return 'lock';
   const alive = places.filter((p) => p.status !== 'REJECTED').length;
-  if (alive >= 2) {
-    const top = hints[0]?.type;
-    return top === 'TIE_AT_TOP' || top === 'NEAR_TIE' ? 'tie' : 'vote';
-  }
+  if (alive >= 2) return 'vote';
   return 'gather';
 }
 

@@ -9,13 +9,7 @@ import { useRoomStore } from '../store/useRoomStore';
 import { usePresenceStore } from '../store/usePresenceStore';
 import { PlaceRow, PlaceList } from '../components/places';
 import { VoteButtons } from '../components/voting';
-import { TieBlock } from '../components/decide';
-import { vi as viLocale } from '../i18n/locales/vi';
-import { en as enLocale } from '../i18n/locales/en';
 import {
-  DEFAULT_TIE_MODE,
-  TIE_CHOOSE_INTENT,
-  TIE_RUN_INTENT,
   badgeFor,
   distanceToOrigin,
   formatDistance,
@@ -27,7 +21,6 @@ import {
   pickBadge,
   pickProgress,
   placeThumb,
-  tieInfo,
 } from '../room/placeView';
 import type { Place } from '../types';
 
@@ -134,27 +127,9 @@ describe('T-69: placeView (logic thuần)', () => {
     expect(pickProgress([{ current_user_vote: -1 }], members, { gone: { placeId: 'p' } }, 'me')).toEqual({ done: 1, total: 3 });
   });
 
-  it('tieInfo: lấy ứng viên từ hint, thiếu thì quán chung điểm cao nhất, <2 thì null', () => {
-    const ps = [
-      place({ id: 'a', name: 'A', upvotes: 3, score: 3 }),
-      place({ id: 'b', name: 'B', upvotes: 3, score: 3 }),
-      place({ id: 'c', name: 'C', upvotes: 1, score: 1 }),
-    ];
-    expect(tieInfo([{ type: 'TIE_AT_TOP', category: null, candidate_place_ids: ['a', 'b'] }], ps)).toEqual({
-      count: 2,
-      votes: 3,
-      names: ['A', 'B'],
-    });
-    expect(tieInfo([{ type: 'NEAR_TIE', category: null, candidate_place_ids: [] }], ps)?.count).toBe(2);
-    expect(tieInfo([], [ps[0], ps[2]])).toBeNull();
-  });
-
-  it('lọc/sắp xếp/tìm chỉ khi >8 quán; trọng tài mặc định SMART; hai ý định của TieBlock', () => {
+  it('lọc/sắp xếp/tìm chỉ khi >8 quán', () => {
     expect(hasListTools(8)).toBe(false);
     expect(hasListTools(9)).toBe(true);
-    expect(DEFAULT_TIE_MODE).toBe('SMART');
-    expect(TIE_RUN_INTENT).toEqual({ mode: 'SMART' });
-    expect(TIE_CHOOSE_INTENT).toEqual({ chooseMode: true });
   });
 });
 
@@ -293,37 +268,5 @@ describe('T-69: PlaceRow / PlaceList', () => {
     );
     expect(html).toContain('Quán nước');
     expect(html).not.toContain('Cơm 0');
-  });
-});
-
-describe('T-69: TieBlock', () => {
-  const tied = [place({ id: 'a', name: 'Quán A', upvotes: 2, score: 2 }), place({ id: 'b', name: 'Quán B', upvotes: 2, score: 2 })];
-  const hints = [{ type: 'TIE_AT_TOP' as const, category: null, candidate_place_ids: ['a', 'b'] }];
-
-  it('chỉ ở phase tie', () => {
-    for (const phase of ['gather', 'vote', 'lock', 'send'] as const) {
-      expect(renderToStaticMarkup(<TieBlock phase={phase} hints={hints} places={tied} onDecide={() => {}} />)).toBe('');
-    }
-    // T-89: chưa có đề xuất thì hiện skeleton, không tự có nút chốt
-    expect(renderToStaticMarkup(<TieBlock phase="tie" hints={hints} places={tied} onDecide={() => {}} />)).toContain('tie-loading');
-  });
-
-  it('đủ chữ VI và EN', () => {
-    const vi = renderToStaticMarkup(<TieBlock phase="tie" hints={hints} places={tied} onDecide={() => {}} />);
-    expect(vi).toContain('Hoà rồi: 2 quán cùng 2 phiếu');
-    expect(vi).toContain('Đang tính quán thuận đường');
-    expect(viLocale.decide.tie.cta).toBe('Để trọng tài chọn');
-    expect(enLocale.decide.tie.cta).toBe('Let the referee pick');
-    expect(enLocale.decide.tie.change).toBe('Pick another way');
-  });
-
-  it('nhiều quán hoà: liệt kê 3 tên rồi "+N quán nữa"', () => {
-    const five = ['a', 'b', 'c', 'd', 'e'].map((id) => place({ id, name: `Q-${id}`, upvotes: 2, score: 2 }));
-    const html = renderToStaticMarkup(
-      <TieBlock phase="tie" hints={[{ type: 'TIE_AT_TOP', category: null, candidate_place_ids: ['a', 'b', 'c', 'd', 'e'] }]} places={five} onDecide={() => {}} />,
-    );
-    expect(html).toContain('Q-a · Q-b · Q-c');
-    expect(html).toContain('+2 quán nữa');
-    expect(html).not.toContain('Q-d');
   });
 });

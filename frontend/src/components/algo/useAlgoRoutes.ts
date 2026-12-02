@@ -1,13 +1,10 @@
 // Nối store ↔ API cho lớp đường (T-96): đường của mình tới quán đề xuất đang hiệu lực + đường giữa các mục lịch.
-// Gọi lại khi đề xuất / vị trí của mình / lịch / toạ độ quán đổi (thay cho sự kiện WS SCHEDULE_UPDATED, PLACE_UPDATED:
-// các sự kiện đó đã cập nhật store nên chữ ký đổi theo).
 import { useEffect, useMemo } from 'react';
 import { useAlgoStore } from '../../store/useAlgoStore';
 import { usePlaceStore } from '../../store/usePlaceStore';
 import { useRoomStore } from '../../store/useRoomStore';
 import { useScheduleStore } from '../../store/useScheduleStore';
 import type { LatLng, MyRoutes, Place, ScheduleItem } from '../../types';
-import { activeRecommendedIds } from './tieSuggestionLogic';
 import type { MyRouteInput, ScheduleRouteInput } from './RouteLayer';
 
 /** Lịch cần ≥ 2 mục ở ngày phòng mới có đường giữa quán (§5.5, cùng phạm vi mục 38). */
@@ -27,7 +24,7 @@ export function scheduleRoutesKey(items: readonly ScheduleItem[], places: readon
 }
 
 export interface AlgoRoutesView {
-  /** Quán đề xuất còn hiệu lực (có thể > 1 khi nhiều loại cùng hoà). */
+  /** Quán đề xuất còn hiệu lực từ OMP + Layered DP đa chặng. */
   recommendedIds: string[];
   mine: (MyRouteInput & { name: string })[];
   schedule: ScheduleRouteInput | null;
@@ -36,7 +33,7 @@ export interface AlgoRoutesView {
 }
 
 export function useAlgoRoutes(roomId: string | undefined): AlgoRoutesView {
-  const tie = useAlgoStore((s) => s.tieSuggestion);
+  const omp = useAlgoStore((s) => s.ompRecommendation);
   const myRoutes = useAlgoStore((s) => s.myRoutes);
   const noOrigin = useAlgoStore((s) => s.myRoutesNoOrigin);
   const scheduleRoutes = useAlgoStore((s) => s.scheduleRoutes);
@@ -44,7 +41,14 @@ export function useAlgoRoutes(roomId: string | undefined): AlgoRoutesView {
   const items = useScheduleStore((s) => s.items);
   const me = useRoomStore((s) => s.currentMember);
 
-  const recommendedIds = useMemo(() => activeRecommendedIds(tie, places), [tie, places]);
+  const recommendedIds = useMemo(() => {
+    if (!omp?.available) return [];
+    const byId = new Map(places.map((p) => [p.id, p]));
+    return omp.recommended_place_ids.filter((id) => {
+      const p = byId.get(id);
+      return Boolean(p && p.status !== 'REJECTED' && coordOf(p));
+    });
+  }, [omp, places]);
   const recKey = recommendedIds.join(',');
   const myOrigin = useMemo<LatLng | null>(
     () => (me?.has_origin && me.origin_lat != null && me.origin_lng != null ? { lat: me.origin_lat, lng: me.origin_lng } : null),

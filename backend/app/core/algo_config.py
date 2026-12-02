@@ -91,6 +91,13 @@ OMP_PSI_EPS = 1e-9
 OMP_BRUTE_LIMIT = 60_000
 """Trần số tổ hợp cho bộ giải thử hết (chỉ dùng đối chiếu trong test)."""
 
+OMP_FAIRNESS_MODES: dict[str, tuple[float, float]] = {
+    "minsum": (0.0, 1.0),
+    "balanced": (OMP_LAMBDA, OMP_K),
+    "minmax": (2.0, 3.0),
+}
+"""Ba chế độ công bằng (λ, k) cho OMP đa chặng (T1.4): tiết kiệm tổng km / cân bằng / cứu người xa nhất."""
+
 # ── §5 ALGO-03 Sai số thời gian trên lịch ─────────────────────────────────────────────────────────
 PEAK_START_MIN = 16 * 60 + 30
 """Đầu giờ cao điểm (16:30), tính theo phút trong ngày."""

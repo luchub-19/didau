@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useRoomStore } from '../store/useRoomStore';
 import { usePlaceStore } from '../store/usePlaceStore';
 import { useScheduleStore } from '../store/useScheduleStore';
-import { useDecisionStore } from '../store/useDecisionStore';
 import { nextReview, phaseStep, resolveViewStep, roomPhase, type PhaseReview, type PhaseStep, type RoomPhase } from './phase';
 
 export interface UseRoomPhaseResult {
@@ -19,9 +18,8 @@ export function useRoomPhase(): UseRoomPhaseResult {
   const room = useRoomStore((s) => s.room);
   const places = usePlaceStore((s) => s.places);
   const schedule = useScheduleStore((s) => s.items);
-  const hints = useDecisionStore((s) => s.hints);
 
-  const phase = roomPhase({ room, places, schedule, hints });
+  const phase = roomPhase({ room, places, schedule });
   const step = phaseStep(phase);
 
   const [review, setReview] = useState<PhaseReview | null>(null);

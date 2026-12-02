@@ -38,7 +38,7 @@ import { Button } from '../ui/Button';
 import { IconButton } from '../ui/IconButton';
 import { Sheet } from '../ui/Sheet';
 import { TextField } from '../ui/TextField';
-import { formatMinutes } from '../algo/tieSuggestionLogic';
+import { formatMinutes } from '../../i18n/format';
 import { TravelWhy, type TravelNote } from './TravelStrip';
 import { toast } from '../ui/toastStore';
 import { ArrowLeft, Heart, MapPin, PencilSimple, Trash, WarningCircle, X } from '../ui/Icon';

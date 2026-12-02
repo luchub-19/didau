@@ -36,7 +36,7 @@ import { useAlgoRoutes } from '../algo/useAlgoRoutes';
 import { OriginSetting } from '../algo/OriginSetting';
 import { searchCenter } from '../../room/origin';
 import { useRoomStore } from '../../store/useRoomStore';
-import { formatMinutes } from '../algo/tieSuggestionLogic';
+import { formatMinutes } from '../../i18n/format';
 import { useAlgoStore } from '../../store/useAlgoStore';
 import { CENTER_RADIUS_KM, centerVisible } from '../../room/groupCenter';
 import { formatDistance } from '../../i18n/format';

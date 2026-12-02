@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import React from 'react';
+import '../i18n';
 import {
   assignPlaceToActivity,
   autoAssignPlaceToActivities,
+  buildOmpStageInputs,
   defaultPresetForCategory,
   hasAnyLockedActivity,
   lockActivityPlace,
@@ -9,11 +13,12 @@ import {
   removeActivity,
   removePlaceFromActivity,
   reorderActivities,
-  solveActivitiesDp,
   unlockActivity,
   type ActivityItem,
 } from '../room/activities';
+import { MultiStageOmpCard } from '../components/activities/MultiStageOmpCard';
 import { useActivityStore } from '../store/useActivityStore';
+import { useAlgoStore } from '../store/useAlgoStore';
 import type { Place, SelfMember } from '../types';
 
 function makePlace(id: string, name: string, lat: number, lng: number, score = 0, upvotes = 0): Place {
@@ -52,6 +57,7 @@ function makeMember(id: string, nickname: string, lat: number, lng: number): Sel
 describe('Kho Quan -> Chuoi Hoat Dong -> OMP + Layered DP', () => {
   beforeEach(() => {
     useActivityStore.getState().reset();
+    useAlgoStore.getState().reset();
   });
 
   const places: Place[] = [
@@ -118,28 +124,139 @@ describe('Kho Quan -> Chuoi Hoat Dong -> OMP + Layered DP', () => {
     expect(acts.map((a) => a.order)).toEqual([0, 1]);
   });
 
-  it('solveActivitiesDp giu hoat dong da chot lam moc va cat tia nhanh toi uu da chang', () => {
+  it('buildOmpStageInputs giu hoat dong da chot lam moc va xac dinh chang canh tranh', () => {
     const acts: ActivityItem[] = [
       { id: 'a1', presetKey: 'dinner', order: 0, placeIds: ['p1', 'p2'], lockedPlaceId: null, optionalTime: null },
       { id: 'a2', presetKey: 'cafe', order: 1, placeIds: ['p3', 'p4'], lockedPlaceId: null, optionalTime: null },
       { id: 'a3', presetKey: 'hangout', order: 2, placeIds: ['p5'], lockedPlaceId: 'p5', optionalTime: null },
     ];
 
-    const resBalanced = solveActivitiesDp(acts, places, members, 'balanced');
-    expect(resBalanced).not.toBeNull();
-    expect(resBalanced!.stageActivityIds).toEqual(['a1', 'a2', 'a3']);
-    // a3 locked at p5 must always be chosen
-    expect(resBalanced!.recommendedPlaceIds[2]).toBe('p5');
-    // 2 x 2 x 1 = 4 combinations total, endpoints = 2 x 1 = 2 => pruned 2
-    expect(resBalanced!.totalCombinations).toBe(4);
-    expect(resBalanced!.prunedCombinations).toBe(2);
-    expect(resBalanced!.usedFallbackOrigins).toBe(false);
+    const built = buildOmpStageInputs(acts, places);
+    expect(built.hasCompetingStage).toBe(true);
+    expect(built.stages).toEqual([
+      { activity_id: 'a1', place_ids: ['p1', 'p2'], locked_place_id: null },
+      { activity_id: 'a2', place_ids: ['p3', 'p4'], locked_place_id: null },
+      { activity_id: 'a3', place_ids: ['p5'], locked_place_id: 'p5' },
+    ]);
 
-    const resMinSum = solveActivitiesDp(acts, places, members, 'minsum');
-    const resMinMax = solveActivitiesDp(acts, places, members, 'minmax');
-    expect(resMinSum).not.toBeNull();
-    expect(resMinMax).not.toBeNull();
-    expect(resMinMax!.maxMinutes).toBeLessThanOrEqual(resMinSum!.maxMinutes);
+    const allLocked: ActivityItem[] = [
+      { id: 'a1', presetKey: 'dinner', order: 0, placeIds: ['p1', 'p2'], lockedPlaceId: 'p1', optionalTime: null },
+      { id: 'a3', presetKey: 'hangout', order: 1, placeIds: ['p5'], lockedPlaceId: 'p5', optionalTime: null },
+    ];
+    expect(buildOmpStageInputs(allLocked, places).hasCompetingStage).toBe(false);
+  });
+
+  it('MultiStageOmpCard hien thi dung 3 trang thai Phuong an 1 (0 nguoi, 1 nguoi, >=2 nguoi)', () => {
+    const acts: ActivityItem[] = [
+      { id: 'a1', presetKey: 'dinner', order: 0, placeIds: ['p1', 'p2'], lockedPlaceId: null, optionalTime: null },
+      { id: 'a2', presetKey: 'cafe', order: 1, placeIds: ['p3', 'p4'], lockedPlaceId: null, optionalTime: null },
+    ];
+
+    // 1) 0 nguoi chia se vi tri -> NO_ORIGINS
+    const htmlNoOrigins = renderToStaticMarkup(
+      React.createElement(MultiStageOmpCard, {
+        roomId: 'room-1',
+        places,
+        members: [],
+        isHost: true,
+        onLockChain: () => {},
+        activities: acts,
+        recommendation: {
+          available: false,
+          reason: 'NO_ORIGINS',
+          origin_count: 0,
+          excluded_member_count: 2,
+          fairness_mode: 'balanced',
+          params: { lambda: 1, k: 2 },
+          stage_activity_ids: [],
+          recommended_place_ids: [],
+          saved_minutes_vs_minsum: 0,
+          total_combinations: 0,
+          pruned_combinations: 0,
+          estimated: true,
+          source: 'ESTIMATE',
+          member_round_trips: [],
+        },
+      }),
+    );
+    expect(htmlNoOrigins).toContain('omp-no-origins-hint');
+
+    // 2) 1 nguoi chia se vi tri -> hien lo trinh + goi y them ban
+    const htmlSingle = renderToStaticMarkup(
+      React.createElement(MultiStageOmpCard, {
+        roomId: 'room-1',
+        places,
+        members: [members[0]],
+        isHost: true,
+        onLockChain: () => {},
+        activities: acts,
+        recommendation: {
+          available: true,
+          reason: null,
+          origin_count: 1,
+          excluded_member_count: 1,
+          fairness_mode: 'balanced',
+          params: { lambda: 1, k: 2 },
+          stage_activity_ids: ['a1', 'a2'],
+          recommended_place_ids: ['p1', 'p3'],
+          psi: 12.5,
+          max_minutes: 25,
+          total_km: 8.2,
+          min_sum_max_minutes: 25,
+          saved_minutes_vs_minsum: 0,
+          total_combinations: 4,
+          pruned_combinations: 0,
+          estimated: true,
+          source: 'ESTIMATE',
+          member_round_trips: [{ member_id: 'm1', nickname: 'An', km: 8.2, minutes: 25, rank: 1, weight: 1 }],
+        },
+      }),
+    );
+    expect(htmlSingle).toContain('omp-single-origin-hint');
+    expect(htmlSingle).not.toContain('omp-mode-minsum');
+
+    // 3) >=2 nguoi chia se vi tri -> hien du 3 che do cong bang
+    const htmlMulti = renderToStaticMarkup(
+      React.createElement(MultiStageOmpCard, {
+        roomId: 'room-1',
+        places,
+        members,
+        isHost: true,
+        onLockChain: () => {},
+        activities: acts,
+        recommendation: {
+          available: true,
+          reason: null,
+          origin_count: 4,
+          excluded_member_count: 0,
+          fairness_mode: 'balanced',
+          params: { lambda: 1, k: 2 },
+          stage_activity_ids: ['a1', 'a2'],
+          recommended_place_ids: ['p1', 'p3'],
+          psi: 420.5,
+          max_minutes: 32,
+          total_km: 40.5,
+          min_sum_max_minutes: 40,
+          saved_minutes_vs_minsum: 8,
+          total_combinations: 4,
+          pruned_combinations: 0,
+          estimated: false,
+          source: 'VALHALLA',
+          member_round_trips: members.map((m, idx) => ({
+            member_id: m.id,
+            nickname: m.nickname,
+            km: 10 + idx,
+            minutes: 20 + idx * 4,
+            rank: idx + 1,
+            weight: 1,
+          })),
+        },
+      }),
+    );
+    expect(htmlMulti).toContain('omp-mode-minsum');
+    expect(htmlMulti).toContain('omp-mode-balanced');
+    expect(htmlMulti).toContain('omp-mode-minmax');
+    expect(htmlMulti).toContain('Quan Q1');
   });
 
   it('useActivityStore quan ly so ghi chu theo tung quan va luu tru sach', () => {

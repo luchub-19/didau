@@ -1,15 +1,12 @@
 import type {
   CityCode,
   ConflictLevel,
-  DecisionMode,
-  DecisionStatus,
   MemberRole,
   PlaceCategory,
   PlaceSource,
   PlaceStatus,
   RoomStatus,
   TieBreakStrategyName,
-  TriggerHint,
   VoteValue,
 } from './enums';
 
@@ -58,29 +55,8 @@ export interface SelfMember extends Member {
   origin_lng?: number | null;
 }
 
-/** ALGO-03/04 (CR-12): mức khả thi dùng chung cho cảnh báo lịch và ưu tiên quán. */
+/** ALGO-03 (CR-12): mức khả thi cho cảnh báo lịch. */
 export type FeasibilityRisk = 'SAFE' | 'SOFT_CONFLICT' | 'HIGH_RISK';
-
-/** Nhãn ưu tiên (tối đa 1/quán, theo thứ tự ưu tiên này). */
-export type PriorityLabel = 'RECOMMENDED' | 'MOST_VOTED_RISKY' | 'MOST_VOTED' | 'SCHEDULE_SAFE';
-
-/**
- * ALGO-04 (CR-12 phần 2): vị trí quán trong danh sách bình chọn, do server tính (cần vị trí thành viên).
- * FE chỉ hiển thị thứ tự server trả (`GET /places?sort=priority` hoặc `PRIORITY_UPDATED`), không tự sắp lại.
- * `max_eta_min` là của người đi xa nhất cả nhóm (không có số của từng người).
- */
-export interface PlacePriority {
-  rank: number;
-  risk: FeasibilityRisk;
-  slack_min: number;
-  max_eta_min: number;
-  labels: PriorityLabel[];
-  estimated: boolean;
-  /** Quán không có giờ mở cửa → coi như mở cả khung phòng. */
-  hours_unknown: boolean;
-  /** Không ai có xuất phát (kể cả điểm hẹn) hoặc quán thiếu toạ độ → `max_eta_min` = 0. */
-  eta_unknown: boolean;
-}
 
 export interface Place {
   id: string;
@@ -113,8 +89,6 @@ export interface Place {
   current_user_vote: VoteValue;
   created_at: string;
   updated_at?: string;
-  /** CR-12: null với quán bị loại (REJECTED); thiếu ở server cũ / phản hồi tạo-sửa (đợi `PRIORITY_UPDATED`). */
-  priority?: PlacePriority | null;
 }
 
 export interface ScheduleItem {
@@ -229,50 +203,10 @@ export interface ReviewSummary {
   items: PlaceReview[];
 }
 
-export interface DecisionSession {
-  id: string;
-  room_id: string;
-  mode: DecisionMode;
-  status: DecisionStatus;
-  category?: string | null;
-  candidate_place_ids: string[];
-  seed: number;
-  result_place_id?: string | null;
-  result_payload?: Record<string, unknown> | null;
-  created_by_id: string;
-  created_at: string;
-  closes_at?: string | null;
-}
-
-export interface DecisionSwipe {
-  session_id: string;
-  member_id: string;
-  place_id: string;
-  liked: boolean;
-}
-
-export interface DeciderHint {
-  type: TriggerHint;
-  category?: string | null;
-  candidate_place_ids: string[];
-}
-
 /** Mã lý do + tham số (CR-06). */
 export interface ReasonCode {
   code: string;
   params?: Record<string, unknown>;
-}
-
-export interface ScoredPick {
-  place_id: string;
-  score: number;
-  reasons: string[];
-  reason_codes?: ReasonCode[];
-}
-
-export interface DecisionHintsResponse {
-  hints: DeciderHint[];
-  smart_picks: ScoredPick[];
 }
 
 export interface PlannedSlot {

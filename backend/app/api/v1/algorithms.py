@@ -20,7 +20,12 @@ from app.repositories import (
     IScheduleRepository,
     IVoteRepository,
 )
-from app.schemas.algorithm import GroupCenterResponse, ScheduleFeasibility, TieSuggestion
+from app.schemas.algorithm import (
+    GroupCenterResponse,
+    OmpRecommendRequest,
+    OmpRecommendResponse,
+    ScheduleFeasibility,
+)
 from app.services.algorithm_service import AlgorithmService
 
 router = APIRouter(prefix="/rooms/{room_id}", tags=["Algorithms"])
@@ -59,21 +64,21 @@ async def get_group_center(
     return await service.group_center(room_id)
 
 
-@router.get(
-    "/tie-break/suggestion",
-    response_model=TieSuggestion,
+@router.post(
+    "/omp/recommend",
+    response_model=OmpRecommendResponse,
     status_code=status.HTTP_200_OK,
-    summary="Gợi ý hoà phiếu bằng Ordered Median theo từng loại quán (ALGO-02, CR-15)",
+    summary="Gợi ý chuỗi quán đa chặng bằng OMP + Layered DP (T1.4)",
 )
-async def get_tie_suggestion(
+async def recommend_omp(
     room_id: UUID,
+    payload: OmpRecommendRequest,
     current_member: Annotated[Member, Depends(get_current_member)],
     service: Annotated[AlgorithmService, Depends(get_algorithm_service)],
-) -> TieSuggestion:
-    """Mỗi loại đang hoà một mục `suggestions`; `available:false` kèm `reason` (NO_TIE | NO_ORIGINS |
-    NO_PLACE_COORDS) khi chưa có gợi ý. Không có toạ độ thành viên (CR-11)."""
+) -> OmpRecommendResponse:
+    """Tính chuỗi quán tối ưu cho các chặng đang mở bằng OMP + Layered DP. Không trả toạ độ thành viên (CR-11)."""
     ensure_room_access(current_member, room_id)
-    return await service.tie_suggestion(room_id)
+    return await service.recommend_omp(room_id, payload)
 
 
 @router.get(
