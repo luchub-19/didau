@@ -10,6 +10,31 @@ import type {
 } from '../types';
 import { errorKey } from '../i18n/serverText';
 import { reorderByStart, toBulkPayload, type ScheduleChange } from '../room/calendar';
+import i18n from '../i18n';
+import { minuteToTimeString } from '../i18n/format';
+import { useHistoryStore } from './useHistoryStore';
+import { usePlaceStore } from './usePlaceStore';
+import { useRoomStore } from './useRoomStore';
+
+function placeNameForSchedule(placeId: string): string {
+  return (
+    usePlaceStore.getState().places.find((p) => p.id === placeId)?.name ??
+    i18n.t('map.place.defaultName')
+  );
+}
+
+function recordScheduleHistory(roomId: string, summary: string, details: Record<string, unknown>): void {
+  const me = useRoomStore.getState().currentMember;
+  if (!me) return;
+  void useHistoryStore.getState().recordAction(roomId, {
+    actionType: 'schedule_changed',
+    summary,
+    details,
+    actorNickname: me.nickname,
+    actorAvatarUrl: me.avatar_url,
+    memberId: me.id,
+  });
+}
 
 const byOrder = (a: ScheduleItem, b: ScheduleItem) => a.order_index - b.order_index;
 /** Số thứ tự của lần `moveItems` mới nhất: kết quả server của lần cũ không được đè bản vẽ lạc quan của lần sau. */
@@ -97,6 +122,14 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
         ),
         isLoading: false,
       }));
+      recordScheduleHistory(
+        roomId,
+        i18n.t('history.entries.scheduleAdded', {
+          name: placeNameForSchedule(item.place_id),
+          range: `${minuteToTimeString(item.start_minute)}–${minuteToTimeString(item.end_minute)}`,
+        }),
+        { kind: 'add', itemId: item.id, placeId: item.place_id },
+      );
       return item;
     } catch (err: unknown) {
       const errorMsg =
@@ -142,6 +175,15 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
       const updated = await scheduleApi.bulkUpdateSchedule(roomId, { items: payload });
       updated.sort(byOrder);
       if (seq === moveSeq) set({ items: updated });
+      const firstChanged = updates[0] ? prev.get(updates[0].id) : undefined;
+      const detail = firstChanged
+        ? `${placeNameForSchedule(firstChanged.place_id)} (${updates.length})`
+        : `${updates.length}`;
+      recordScheduleHistory(
+        roomId,
+        i18n.t('history.entries.scheduleMoved', { detail }),
+        { kind: 'move', count: updates.length },
+      );
       return updated;
     } catch (err: unknown) {
       const errorMsg = errorKey(err, 'UPDATE_SCHEDULE_FAILED');
@@ -154,11 +196,21 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
   },
 
   deleteItem: async (roomId: string, itemId: string) => {
+    const existing = get().items.find((i) => i.id === itemId);
     try {
       await scheduleApi.deleteScheduleItem(roomId, itemId);
       set((state) => ({
         items: state.items.filter((i) => i.id !== itemId),
       }));
+      if (existing) {
+        recordScheduleHistory(
+          roomId,
+          i18n.t('history.entries.scheduleDeleted', {
+            name: placeNameForSchedule(existing.place_id),
+          }),
+          { kind: 'delete', itemId, placeId: existing.place_id },
+        );
+      }
     } catch (err: unknown) {
       const errorMsg =
         errorKey(err, 'DELETE_SCHEDULE_FAILED');
@@ -187,6 +239,11 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
       const items = await scheduleApi.applyAutoPlan(roomId, data);
       const sorted = [...items].sort((a, b) => a.order_index - b.order_index);
       set({ items: sorted, autoPlanPreview: null, isAutoPlanLoading: false });
+      recordScheduleHistory(
+        roomId,
+        i18n.t('history.entries.scheduleAutoPlan', { count: sorted.length }),
+        { kind: 'auto_plan', count: sorted.length },
+      );
       return sorted;
     } catch (err: unknown) {
       const errorMsg =

@@ -4,6 +4,9 @@ import { Button } from '../ui/Button';
 import { TextField } from '../ui/TextField';
 import { Crosshair, MagnifyingGlass, MapPin, CircleNotch } from '../ui/Icon';
 import { locateApi, type LocateCandidate } from '../../services/api/locateApi';
+import { useRoomStore } from '../../store/useRoomStore';
+import { cityFromCoords } from '../../room/city';
+import type { SelfMember } from '../../types';
 import { describeApiError, errorMessageKey } from '../../i18n/serverText';
 import {
   formatCoords,
@@ -45,13 +48,24 @@ export const LocationField: React.FC<LocationFieldProps> = ({
   const [results, setResults] = useState<LocateCandidate[] | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
 
+  const currentMember = useRoomStore((s) => s.currentMember) as SelfMember | null;
+
   const runSearch = async () => {
     const q = query.trim();
     if (q.length < 3 || searching) return;
     setSearching(true);
     setSearchError(null);
     try {
-      setResults(await locateApi.searchAddress(roomId, q, city));
+      const myLat = currentMember?.origin_lat ?? undefined;
+      const myLng = currentMember?.origin_lng ?? undefined;
+      const myCity = myLat != null && myLng != null ? (cityFromCoords(myLat, myLng) ?? undefined) : city;
+      setResults(
+        await locateApi.searchAddress(roomId, q, {
+          city: myCity,
+          lat: myLat,
+          lng: myLng,
+        }),
+      );
     } catch (err) {
       setResults(null);
       // Mã server đã biết (GEOCODER_UNAVAILABLE, mạng…) → câu của mã đó; còn lại → câu riêng của ô tìm
