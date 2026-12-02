@@ -62,7 +62,7 @@ export const FocusDiscussionModal: React.FC<FocusDiscussionModalProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--scrim)] p-3 sheet-backdrop-enter"
       onClick={(e) => {
         if (e.target === e.currentTarget) setZoomed(false);
       }}
@@ -75,7 +75,7 @@ export const FocusDiscussionModal: React.FC<FocusDiscussionModalProps> = ({
         aria-label={t('workspace.discussion.modalAria', { name: activeVenue.name })}
         tabIndex={-1}
         style={{ width: 'min(1100px, 94vw)', height: 'min(90vh, 900px)' }}
-        className="overflow-hidden rounded-card border border-line bg-bg shadow-2xl focus:outline-none"
+        className="overflow-hidden rounded-card border border-line bg-bg shadow-float dialog-pop-enter focus:outline-none"
       >
         <FocusDiscussionPanel
           roomId={roomId}

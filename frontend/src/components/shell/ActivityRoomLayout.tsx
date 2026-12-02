@@ -219,7 +219,7 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
                 aria-selected={activeRightTab === 'map'}
                 onClick={() => setRightTab('map')}
                 data-testid="desktop-tab-map"
-                className={`inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-caption font-semibold pressable ${
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-caption font-semibold pressable ${
                   activeRightTab === 'map' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink'
                 }`}
               >
@@ -232,14 +232,14 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
                 aria-selected={activeRightTab === 'calendar'}
                 onClick={() => setRightTab('calendar')}
                 data-testid="desktop-tab-calendar"
-                className={`relative inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-caption font-semibold pressable ${
+                className={`relative inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-caption font-semibold pressable ${
                   activeRightTab === 'calendar' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink'
                 }`}
               >
                 <CalendarBlank size={15} aria-hidden="true" />
                 <span>{t('workspace.tabs.calendar')}</span>
                 {scheduleCount > 0 && (
-                  <span className="rounded-full bg-accent-soft px-1.5 py-0.2 text-[11px] text-accent-text tabular-nums">
+                  <span className="rounded-full bg-accent-soft px-1.5 py-0.5 text-xs text-accent-text tabular-nums">
                     {scheduleCount}
                   </span>
                 )}
@@ -272,7 +272,7 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
         {showInlineFocus && !canRenderThreeColumns && (
           <div
             data-testid="focus-panel-overlay"
-            className="absolute inset-y-0 left-[400px] right-0 z-30 flex flex-col border-l border-line bg-surface shadow-2xl"
+            className="absolute inset-y-0 left-[400px] right-0 z-30 flex flex-col border-l border-line bg-surface shadow-float"
           >
             {focusPanel}
           </div>

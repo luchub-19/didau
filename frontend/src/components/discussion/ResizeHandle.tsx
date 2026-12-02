@@ -94,14 +94,14 @@ export const ResizeHandle: React.FC<ResizeHandleProps> = ({
       onPointerCancel={endDrag}
       onKeyDown={handleKeyDown}
       className={`group relative z-20 flex h-full w-2.5 shrink-0 cursor-col-resize select-none items-center justify-center touch-none focus:outline-none ${
-        dragging ? 'bg-[#FF6B4A]/20' : 'hover:bg-surface-2/80'
+        dragging ? 'bg-accent/20' : 'hover:bg-surface-2/80'
       }`}
     >
       <span
         className={`h-10 w-0.5 rounded-full transition-colors ${
           dragging
-            ? 'bg-[#FF6B4A]'
-            : 'bg-line group-hover:bg-[#FF6B4A]/70 group-focus-visible:bg-[#FF6B4A]'
+            ? 'bg-accent'
+            : 'bg-line group-hover:bg-accent/70 group-focus-visible:bg-accent'
         }`}
         aria-hidden="true"
       />

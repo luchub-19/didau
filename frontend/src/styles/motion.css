@@ -1,78 +1,52 @@
 /* Motion tokens and animation rules (DESIGN.md §8, T-52) */
 
-/* Phản hồi rê chuột & nhấn nút / điều khiển — nảy nhẹ mượt mà */
+/* Phản hồi rê chuột & nhấn nút / điều khiển — đổi màu sắc nét khi hover, nhấn lún nhẹ 0.98 */
 .pressable {
-  transition-property: transform, background-color, border-color, color, opacity, box-shadow;
-  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  transition-duration: 180ms;
-  will-change: transform;
-}
-
-@media (hover: hover) {
-  .pressable:hover:not(:disabled) {
-    transform: translateY(-1.5px) scale(1.015);
-    box-shadow: 0 6px 16px -6px rgb(15 23 42 / 0.25);
-    transition-duration: 180ms;
-  }
+  transition-property: transform, background-color, border-color, color, opacity;
+  transition-timing-function: var(--ease-out);
+  transition-duration: var(--t-hover);
 }
 
 .pressable:active:not(:disabled) {
-  transform: translateY(0) scale(0.96);
-  transition-duration: 90ms;
+  transform: scale(0.98);
+  transition-duration: var(--t-press);
 }
 
-/* Thẻ & mục danh sách tương tác — nổi nhẹ & sáng viền mượt khi rê chuột */
+/* Thẻ & mục danh sách tương tác — tăng tương phản viền tinh tế, không nhấc nhảy */
 .card-interactive {
   transition-property: transform, background-color, border-color, box-shadow;
-  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  transition-duration: 210ms;
+  transition-timing-function: var(--ease-out);
+  transition-duration: var(--t-hover);
 }
 
 @media (hover: hover) {
   .card-interactive:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 10px 24px -10px rgb(15 23 42 / 0.28);
-    border-color: rgb(var(--color-accent) / 0.45);
+    border-color: rgb(var(--color-ink-3) / 0.45);
+    box-shadow: 0 2px 8px rgb(28 25 23 / 0.06);
   }
 }
 
 .card-interactive:active {
-  transform: translateY(0) scale(0.99);
+  transform: scale(0.99);
 }
 
-/* Hiệu ứng spotlight nổi bật ngắn khi người dùng bấm "Jump to conflict" */
+/* Hiệu ứng spotlight ngắn khi người dùng bấm "Jump to conflict" — viền rõ, không phát sáng neon hay rung lắc */
 @keyframes conflict-spotlight-pulse {
   0% {
-    transform: scale(1);
-    box-shadow: 0 0 0 0 rgb(var(--color-danger) / 0.78), 0 0 0 2px rgb(var(--color-danger));
-    background-color: rgb(var(--color-danger) / 0.28);
+    box-shadow: 0 0 0 2px rgb(var(--color-danger));
+    background-color: rgb(var(--color-danger-soft));
   }
-  18% {
-    transform: scale(1.025) translateX(-3px);
-    box-shadow: 0 0 0 8px rgb(var(--color-danger) / 0.35), 0 0 22px 2px rgb(var(--color-danger) / 0.55);
-    background-color: rgb(var(--color-danger) / 0.34);
-  }
-  36% {
-    transform: scale(1.02) translateX(3px);
-    box-shadow: 0 0 0 12px rgb(var(--color-danger) / 0.14), 0 0 24px 3px rgb(var(--color-danger) / 0.45);
-  }
-  54% {
-    transform: scale(1.015) translateX(-2px);
-    box-shadow: 0 0 0 5px rgb(var(--color-danger) / 0.45), 0 0 18px 2px rgb(var(--color-danger) / 0.48);
-    background-color: rgb(var(--color-danger) / 0.3);
-  }
-  74% {
-    transform: scale(1.01) translateX(1px);
-    box-shadow: 0 0 0 10px rgb(var(--color-danger) / 0.1), 0 0 14px 1px rgb(var(--color-danger) / 0.3);
+  45% {
+    box-shadow: 0 0 0 3px rgb(var(--color-danger) / 0.55);
+    background-color: rgb(var(--color-danger-soft));
   }
   100% {
-    transform: scale(1);
     box-shadow: 0 0 0 0 rgb(var(--color-danger) / 0);
   }
 }
 
 .conflict-spotlight {
-  animation: conflict-spotlight-pulse 1.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: conflict-spotlight-pulse 1.4s var(--ease-out) forwards;
 }
 
 /* Bottom Sheet mobile & Dialog desktop */
@@ -119,7 +93,7 @@
 @keyframes dialog-scale-in {
   0% {
     opacity: 0;
-    transform: translateY(14px) scale(0.94);
+    transform: translateY(8px) scale(0.98);
   }
   100% {
     opacity: 1;
@@ -134,7 +108,7 @@
   }
   to {
     opacity: 0;
-    transform: translateY(10px) scale(0.95);
+    transform: translateY(6px) scale(0.98);
   }
 }
 
@@ -147,7 +121,7 @@
 }
 
 .sheet-content-enter {
-  animation: sheet-slide-up var(--t-sheet) cubic-bezier(0.22, 1, 0.36, 1);
+  animation: sheet-slide-up var(--t-sheet) var(--ease-out);
 }
 
 .sheet-content-exit {
@@ -155,20 +129,20 @@
 }
 
 .dialog-pop-enter {
-  animation: dialog-scale-in 260ms cubic-bezier(0.22, 1.12, 0.36, 1);
+  animation: dialog-scale-in var(--t-ui) var(--ease-out);
 }
 
 .dialog-pop-exit {
-  animation: dialog-scale-out 170ms var(--ease-out) forwards;
+  animation: dialog-scale-out 160ms var(--ease-out) forwards;
 }
 
 @media (min-width: 768px) {
   .sheet-content-enter {
-    animation: dialog-scale-in 260ms cubic-bezier(0.22, 1.12, 0.36, 1);
+    animation: dialog-scale-in var(--t-ui) var(--ease-out);
   }
 
   .sheet-content-exit {
-    animation: dialog-scale-out 170ms var(--ease-out) forwards;
+    animation: dialog-scale-out 160ms var(--ease-out) forwards;
   }
 }
 
@@ -220,20 +194,20 @@
 
 /* Tab indicator */
 .tab-indicator {
-  transition-property: transform, width;
+  transition-property: transform;
   transition-timing-function: var(--ease-out);
   transition-duration: var(--t-ui);
 }
 
-/* Vote interaction (T-53): pop nút và chuyển số mượt mà */
+/* Vote interaction (T-53): phản hồi nhấn gọn, không nảy quá đà */
 @keyframes vote-pop {
   0% { transform: scale(1); }
-  50% { transform: scale(1.14); }
+  50% { transform: scale(1.06); }
   100% { transform: scale(1); }
 }
 
 .vote-pop {
-  animation: vote-pop 160ms var(--ease-out);
+  animation: vote-pop 150ms var(--ease-out);
 }
 
 @keyframes num-slide-up {

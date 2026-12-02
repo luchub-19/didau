@@ -48,7 +48,7 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({ tone = 'app', clas
   const triggerTone =
     tone === 'landing'
       ? 'h-10 rounded-full border border-night-line bg-night-2/90 px-3 text-night-moon hover:bg-night-3 hover:border-night-moon-3/50'
-      : 'h-9 rounded-full border border-line bg-surface-2 px-2.5 sm:px-3 text-ink hover:bg-line/70 hover:border-accent/40';
+      : 'h-9 rounded-full border border-line bg-surface-2 px-2.5 sm:px-3 text-ink hover:bg-line/70 hover:border-ink-3/40';
 
   const menuTone =
     tone === 'landing'

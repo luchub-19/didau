@@ -193,12 +193,12 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
           assignPlace(placeId, activity.id);
         }
       }}
-      className={`rounded-card border p-3.5 space-y-3 card-interactive ${
+      className={`rounded-card border p-3.5 space-y-3 transition-colors ${
         isDragOver
-          ? 'border-accent bg-accent-soft/40 scale-[1.01]'
+          ? 'border-accent bg-accent-soft/40'
           : lockedPlace
-            ? 'border-success/35 bg-surface shadow-sm'
-            : 'border-line bg-surface shadow-sm'
+            ? 'border-success/35 bg-surface'
+            : 'border-line bg-surface'
       }`}
     >
       {/* Header Row */}
@@ -230,7 +230,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
             )}
 
             {lockedPlace && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-success/30 bg-success-soft px-2 py-0.5 text-[11px] font-semibold text-success">
+              <span className="inline-flex items-center gap-1 rounded-full border border-success/30 bg-success-soft px-2 py-0.5 text-xs font-semibold text-success">
                 <Check size={11} weight="bold" aria-hidden="true" />
                 <span>{t('workspace.activities.lockedBadge')}</span>
               </span>
@@ -304,8 +304,9 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
             type="button"
             disabled={index === 0}
             aria-label={t('workspace.activities.moveUp')}
+            title={t('workspace.activities.moveUp')}
             onClick={() => handleReorder(index - 1)}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-field text-ink-3 hover:bg-surface-2 hover:text-ink disabled:opacity-30"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-field text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink disabled:opacity-35"
           >
             <ArrowUp size={14} aria-hidden="true" />
           </button>
@@ -313,16 +314,18 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
             type="button"
             disabled={index === totalCount - 1}
             aria-label={t('workspace.activities.moveDown')}
+            title={t('workspace.activities.moveDown')}
             onClick={() => handleReorder(index + 1)}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-field text-ink-3 hover:bg-surface-2 hover:text-ink disabled:opacity-30"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-field text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink disabled:opacity-35"
           >
             <ArrowDown size={14} aria-hidden="true" />
           </button>
           <button
             type="button"
             aria-label={t('workspace.activities.deleteActivity')}
+            title={t('workspace.activities.deleteActivity')}
             onClick={() => deleteActivity(activity.id)}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-field text-ink-3 hover:bg-danger-soft hover:text-danger"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-field text-ink-2 transition-colors hover:bg-danger-soft hover:text-danger"
           >
             <Trash size={14} aria-hidden="true" />
           </button>
@@ -335,7 +338,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
           <div
             className={`rounded-field border p-2.5 space-y-2 transition-colors ${
               activeChatVenueId === lockedPlace.id
-                ? 'border-[#FF6B4A] bg-[#FF6B4A]/10 shadow-[0_0_0_1px_rgba(255,107,74,0.25)]'
+                ? 'border-accent bg-accent-soft/50'
                 : 'border-success/30 bg-success-soft/50'
             }`}
           >
@@ -358,7 +361,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                   type="button"
                   onClick={() => onUnlockActivity(activity.id)}
                   data-testid="activity-unlock-btn"
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-caption font-semibold text-ink hover:bg-surface-2"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-caption font-semibold text-ink transition-colors hover:bg-surface-2"
                 >
                   <LockSimpleOpen size={13} aria-hidden="true" />
                   <span>{t('workspace.activities.unlockActivity')}</span>
@@ -379,8 +382,8 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                   data-active={isActive ? 'true' : 'false'}
                   className={`flex w-full items-center justify-center gap-1.5 rounded-field px-2.5 py-1.5 text-caption font-semibold transition-colors ${
                     isActive
-                      ? 'bg-[#FF6B4A] text-white shadow-sm'
-                      : 'border border-line bg-surface/80 text-ink-2 hover:border-[#FF6B4A]/60 hover:text-ink'
+                      ? 'bg-accent text-ink'
+                      : 'border border-line bg-surface/80 text-ink-2 hover:border-ink-3/60 hover:text-ink'
                   }`}
                 >
                   <ChatCircleText size={14} weight={isActive ? 'fill' : 'regular'} aria-hidden="true" />
@@ -430,11 +433,24 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
         </div>
       ) : assignedPlaces.length === 0 ? (
         <div
-          className={`rounded-field border border-dashed px-3 py-4 text-center text-caption ${
-            isDragOver ? 'border-accent text-accent-text font-medium' : 'border-line text-ink-3'
+          className={`rounded-field border border-dashed px-3 py-4 text-center space-y-2.5 ${
+            isDragOver ? 'border-accent bg-accent-soft/30 text-accent-text font-medium' : 'border-line text-ink-2'
           }`}
         >
-          {isDragOver ? t('workspace.activities.dropHere') : t('workspace.activities.emptyActivityHint')}
+          <p className="text-caption">
+            {isDragOver ? t('workspace.activities.dropHere') : t('workspace.activities.emptyActivityHint')}
+          </p>
+          {onAddPlaceForActivity && (
+            <button
+              type="button"
+              onClick={() => onAddPlaceForActivity(activity.id)}
+              data-testid="activity-add-place-btn"
+              className="inline-flex items-center justify-center gap-1 rounded-full border border-line bg-surface-2 px-3 py-1.5 text-caption font-semibold text-ink transition-colors hover:border-ink-3/60 hover:bg-line/60"
+            >
+              <Plus size={13} weight="bold" aria-hidden="true" />
+              <span>{t('workspace.activities.addPlaceToActivity')}</span>
+            </button>
+          )}
         </div>
       ) : (
         <ul className="space-y-2">
@@ -457,13 +473,14 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                 }}
                 data-testid="activity-place-row"
                 data-place-id={place.id}
-                className={`rounded-field border p-2.5 space-y-2 transition-colors ${
+                className={`rounded-field border p-2.5 space-y-2.5 transition-colors ${
                   isDiscussActive
-                    ? 'border-[#FF6B4A] bg-[#FF6B4A]/10 shadow-[0_0_0_1px_rgba(255,107,74,0.25)]'
+                    ? 'border-accent bg-accent-soft/50'
                     : 'border-line bg-surface-2/60 hover:border-ink-3/50'
                 }`}
               >
-                <div className="flex items-center gap-2.5">
+                {/* Row 1: Full-width venue identity so names stay readable even in 3-column mode */}
+                <div className="flex items-start gap-2.5">
                   <button
                     type="button"
                     onClick={() => onViewOnMap(place)}
@@ -477,11 +494,12 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                     <button
                       type="button"
                       onClick={() => onViewOnMap(place)}
-                      className="block w-full truncate text-left text-label font-bold text-ink hover:text-accent-text"
+                      className="block w-full truncate text-left text-label font-semibold text-ink transition-colors hover:text-accent-text"
+                      title={place.name}
                     >
                       {place.name}
                     </button>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-ink-2">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-ink-2">
                       <span className="truncate">{priceText || t(meta.labelKey)}</span>
                       {nCount > 0 && (
                         <button
@@ -496,17 +514,8 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                     </div>
                   </div>
 
-                  {/* Vote + Actions */}
-                  <div className="flex shrink-0 items-center gap-1">
-                    <VoteButtons
-                      variant="heart"
-                      roomId={roomId}
-                      placeId={place.id}
-                      upvotes={place.upvotes ?? 0}
-                      downvotes={place.downvotes ?? 0}
-                      score={place.score ?? 0}
-                      currentUserVote={place.current_user_vote ?? 0}
-                    />
+                  {/* Subtle utility icons on top-right */}
+                  <div className="flex shrink-0 items-center gap-0.5">
                     {otherActivities.length > 0 && (
                       <button
                         type="button"
@@ -516,22 +525,9 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                           setMoveMenuPlaceId((cur) => (cur === place.id ? null : place.id))
                         }
                         data-testid="activity-move-place"
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-field text-ink-3 hover:bg-surface hover:text-ink"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-field text-ink-2 transition-colors hover:bg-surface hover:text-ink"
                       >
                         <ArrowRight size={14} aria-hidden="true" />
-                      </button>
-                    )}
-                    {isHost && (
-                      <button
-                        type="button"
-                        title={t('workspace.activities.lockPlace')}
-                        aria-label={t('workspace.activities.lockPlace')}
-                        onClick={() => onLockPlace(activity.id, place.id)}
-                        data-testid="activity-lock-place"
-                        className="inline-flex h-8 items-center gap-1 rounded-field border border-line bg-surface px-2 text-caption font-semibold text-ink hover:border-success hover:bg-success-soft hover:text-success transition-colors"
-                      >
-                        <LockSimple size={13} aria-hidden="true" />
-                        <span>{t('workspace.activities.lockShort')}</span>
                       </button>
                     )}
                     {onDeletePlace && (isHost || place.submitted_by_id === currentMemberId) && (
@@ -540,7 +536,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                         title={t('place.deletePlace')}
                         aria-label={t('place.deletePlace')}
                         onClick={() => onDeletePlace(place.id)}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-field text-ink-3 hover:bg-danger-soft hover:text-danger"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-field text-ink-2 transition-colors hover:bg-danger-soft hover:text-danger"
                       >
                         <Trash size={14} aria-hidden="true" />
                       </button>
@@ -548,29 +544,56 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                   </div>
                 </div>
 
-                {/* CTA Focus Discussion cho tung quan (T2.1) */}
-                <button
-                  type="button"
-                  onClick={() => openVenueDiscussion(place.id)}
-                  aria-label={t('workspace.discussion.ctaAria', { name: place.name })}
-                  aria-pressed={isDiscussActive}
-                  data-testid={`venue-discuss-btn-${place.id}`}
-                  data-active={isDiscussActive ? 'true' : 'false'}
-                  className={`flex w-full items-center justify-center gap-1.5 rounded-field px-2.5 py-1.5 text-caption font-semibold transition-colors ${
-                    isDiscussActive
-                      ? 'bg-[#FF6B4A] text-white shadow-sm'
-                      : 'border border-line bg-surface/80 text-ink-2 hover:border-[#FF6B4A]/60 hover:text-ink'
-                  }`}
-                >
-                  <ChatCircleText
-                    size={14}
-                    weight={isDiscussActive ? 'fill' : 'regular'}
-                    aria-hidden="true"
+                {/* Row 2: Clean aligned action bar (Vote · Discuss · Lock) */}
+                <div className="flex items-center gap-1.5 pt-0.5">
+                  <VoteButtons
+                    variant="heart"
+                    roomId={roomId}
+                    placeId={place.id}
+                    upvotes={place.upvotes ?? 0}
+                    downvotes={place.downvotes ?? 0}
+                    score={place.score ?? 0}
+                    currentUserVote={place.current_user_vote ?? 0}
                   />
-                  <span className="truncate">
-                    {t('workspace.discussion.ctaWithCount', { count: unreadCount })}
-                  </span>
-                </button>
+
+                  <button
+                    type="button"
+                    onClick={() => openVenueDiscussion(place.id)}
+                    aria-label={t('workspace.discussion.ctaAria', { name: place.name })}
+                    aria-pressed={isDiscussActive}
+                    data-testid={`venue-discuss-btn-${place.id}`}
+                    data-active={isDiscussActive ? 'true' : 'false'}
+                    className={`flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-field px-2.5 text-xs font-semibold transition-colors ${
+                      isDiscussActive
+                        ? 'bg-accent text-ink'
+                        : 'border border-line bg-surface text-ink-2 hover:border-ink-3/60 hover:text-ink'
+                    }`}
+                  >
+                    <ChatCircleText
+                      size={14}
+                      weight={isDiscussActive ? 'fill' : 'regular'}
+                      aria-hidden="true"
+                      className="shrink-0"
+                    />
+                    <span className="truncate">
+                      {t('workspace.discussion.ctaWithCount', { count: unreadCount })}
+                    </span>
+                  </button>
+
+                  {isHost && (
+                    <button
+                      type="button"
+                      title={t('workspace.activities.lockPlace')}
+                      aria-label={t('workspace.activities.lockPlace')}
+                      onClick={() => onLockPlace(activity.id, place.id)}
+                      data-testid="activity-lock-place"
+                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-field border border-line bg-surface px-2.5 text-xs font-semibold text-ink transition-colors hover:border-success hover:bg-success-soft hover:text-success"
+                    >
+                      <LockSimple size={13} aria-hidden="true" />
+                      <span>{t('workspace.activities.lockShort')}</span>
+                    </button>
+                  )}
+                </div>
 
                 {moveMenuPlaceId === place.id && otherActivities.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1.5 border-t border-line/60 pt-2">
@@ -582,7 +605,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                           assignPlace(place.id, target.id);
                           setMoveMenuPlaceId(null);
                         }}
-                        className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-[11px] font-medium text-ink hover:border-accent-text hover:bg-accent-soft hover:text-accent-text"
+                        className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-medium text-ink transition-colors hover:border-accent-text hover:bg-accent-soft hover:text-accent-text"
                       >
                         →{' '}
                         {target.customTitle?.trim() ||
@@ -599,12 +622,12 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
         </ul>
       )}
 
-      {!lockedPlace && onAddPlaceForActivity && (
+      {!lockedPlace && assignedPlaces.length > 0 && onAddPlaceForActivity && (
         <button
           type="button"
           onClick={() => onAddPlaceForActivity(activity.id)}
           data-testid="activity-add-place-btn"
-          className="inline-flex w-full items-center justify-center gap-1 rounded-field border border-dashed border-line py-1.5 text-caption font-medium text-ink-2 hover:border-accent-text hover:text-accent-text transition-colors"
+          className="inline-flex w-full items-center justify-center gap-1 rounded-field border border-dashed border-line py-1.5 text-caption font-medium text-ink-2 transition-colors hover:border-ink-3/60 hover:text-ink"
         >
           <Plus size={13} weight="bold" aria-hidden="true" />
           <span>{t('workspace.activities.addPlaceToActivity')}</span>

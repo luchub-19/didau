@@ -16,9 +16,15 @@ import {
   CaretDown,
   ChatCircleText,
   Check,
+  Clock,
+  CurrencyCircleDollar,
+  FilmSlate,
+  ForkKnife,
+  Moped,
   PaperPlaneTilt,
   PencilSimple,
   PushPin,
+  WarningCircle,
   X,
 } from '../ui/Icon';
 
@@ -35,31 +41,34 @@ const TAG_ORDER: readonly ChatTag[] = [
   'warning',
 ];
 
-const TAG_STYLES: Record<ChatTag, { icon: string; badgeClass: string; chipActiveClass: string }> = {
+const TAG_STYLES: Record<
+  ChatTag,
+  { Icon: typeof ForkKnife; badgeClass: string; chipActiveClass: string }
+> = {
   food_drink: {
-    icon: '\uD83C\uDF7D\uFE0F',
-    badgeClass: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
-    chipActiveClass: 'border-amber-400 bg-amber-500/20 text-amber-200',
+    Icon: ForkKnife,
+    badgeClass: 'bg-cat-food-soft text-cat-food border-cat-food/25',
+    chipActiveClass: 'border-cat-food bg-cat-food-soft text-cat-food font-semibold',
   },
   parking: {
-    icon: '\uD83D\uDEF5',
-    badgeClass: 'bg-sky-500/15 text-sky-400 border-sky-500/30',
-    chipActiveClass: 'border-sky-400 bg-sky-500/20 text-sky-200',
+    Icon: Moped,
+    badgeClass: 'bg-info-soft text-info border-info/25',
+    chipActiveClass: 'border-info bg-info-soft text-info font-semibold',
   },
   price_promo: {
-    icon: '\uD83D\uDCB0',
-    badgeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-    chipActiveClass: 'border-emerald-400 bg-emerald-500/20 text-emerald-200',
+    Icon: CurrencyCircleDollar,
+    badgeClass: 'bg-success-soft text-success border-success/25',
+    chipActiveClass: 'border-success bg-success-soft text-success font-semibold',
   },
   booking_time: {
-    icon: '\u23F0',
-    badgeClass: 'bg-violet-500/15 text-violet-300 border-violet-500/30',
-    chipActiveClass: 'border-violet-400 bg-violet-500/20 text-violet-200',
+    Icon: Clock,
+    badgeClass: 'bg-cat-entertainment-soft text-cat-entertainment border-cat-entertainment/25',
+    chipActiveClass: 'border-cat-entertainment bg-cat-entertainment-soft text-cat-entertainment font-semibold',
   },
   warning: {
-    icon: '\u26A0\uFE0F',
-    badgeClass: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
-    chipActiveClass: 'border-rose-400 bg-rose-500/20 text-rose-200',
+    Icon: WarningCircle,
+    badgeClass: 'bg-danger-soft text-danger border-danger/25',
+    chipActiveClass: 'border-danger bg-danger-soft text-danger font-semibold',
   },
 };
 
@@ -316,9 +325,9 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
     return t(`workspace.discussion.tags.${tag}`);
   };
 
-  const getTagIcon = (tag: ChatTag): string => {
-    if (tag === 'food_drink' && cinemaMode) return '\uD83C\uDF7F';
-    return TAG_STYLES[tag].icon;
+  const renderTagIcon = (tag: ChatTag) => {
+    const TagIcon = tag === 'food_drink' && cinemaMode ? FilmSlate : TAG_STYLES[tag].Icon;
+    return <TagIcon size={12} className="shrink-0" aria-hidden />;
   };
 
   const canSend =
@@ -397,34 +406,32 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
       aria-label={t('workspace.discussion.panelAria', { name: activeVenue.name })}
       data-testid={isModal ? 'focus-discussion-modal-content' : 'focus-discussion-panel'}
     >
-      {/* Header neo ngu canh */}
-      <header className="shrink-0 border-b border-line bg-surface px-3.5 py-2.5">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
-              <ChatCircleText size={16} className="shrink-0 text-[#FF6B4A]" aria-hidden="true" />
-              <h2
-                className="truncate text-label font-bold uppercase tracking-wide text-ink"
-                data-testid="focus-panel-title"
-              >
-                {activeVenue.name} • {t('workspace.discussion.headerSuffix')}
-              </h2>
-              {isConnected && (
-                <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" aria-hidden="true" />
-              )}
-            </div>
-            <p className="mt-0.5 truncate text-caption text-ink-2" data-testid="focus-panel-subtitle">
-              {subtitleParts.join(' • ')}
-            </p>
+      {/* Header neo ngu canh — 2 dong gon gang, giu du chieu rong cho ten quan */}
+      <header className="shrink-0 border-b border-line bg-surface px-3.5 py-2.5 space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            <ChatCircleText size={16} className="shrink-0 text-accent-text" aria-hidden="true" />
+            <h2
+              className="truncate text-label font-semibold text-ink"
+              title={activeVenue.name}
+              data-testid="focus-panel-title"
+            >
+              {activeVenue.name}
+            </h2>
+            {isConnected && (
+              <span className="h-2 w-2 shrink-0 rounded-full bg-success" aria-hidden="true" />
+            )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
             {isModal ? (
               <button
                 type="button"
                 onClick={() => setZoomed(false)}
                 data-testid="focus-exit-zoom-btn"
-                className="inline-flex h-7 items-center gap-1 rounded-field border border-line bg-surface-2 px-2 text-caption font-medium text-ink hover:bg-surface"
+                aria-label={t('workspace.discussion.exitZoom')}
+                title={t('workspace.discussion.exitZoom')}
+                className="inline-flex h-7 items-center gap-1 rounded-field border border-line bg-surface-2 px-2 text-xs font-medium text-ink transition-colors hover:bg-line/70"
               >
                 <ArrowsInSimple size={13} aria-hidden="true" />
                 <span>{t('workspace.discussion.exitZoom')}</span>
@@ -432,49 +439,55 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
             ) : (
               <>
                 <button
-                  type="button"
-                  onClick={closePanel}
-                  data-testid="focus-close-btn"
-                  className="inline-flex h-7 items-center gap-1 rounded-field border border-line bg-surface-2 px-2 text-caption font-medium text-ink-2 hover:bg-surface hover:text-ink"
-                >
-                  <X size={13} aria-hidden="true" />
-                  <span>{t('workspace.discussion.close')}</span>
-                </button>
-                <button
                   ref={zoomTriggerRef}
                   type="button"
                   onClick={() => setZoomed(true)}
                   data-testid="focus-zoom-btn"
-                  className="inline-flex h-7 items-center gap-1 rounded-field border border-line bg-surface-2 px-2 text-caption font-medium text-ink-2 hover:bg-surface hover:text-ink"
+                  aria-label={t('workspace.discussion.zoomFull')}
+                  title={t('workspace.discussion.zoomFull')}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-field border border-line bg-surface-2 text-ink-2 transition-colors hover:bg-line/70 hover:text-ink"
                 >
-                  <ArrowsOutSimple size={13} aria-hidden="true" />
-                  <span>{t('workspace.discussion.zoomFull')}</span>
+                  <ArrowsOutSimple size={14} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={closePanel}
+                  data-testid="focus-close-btn"
+                  aria-label={t('workspace.discussion.close')}
+                  title={t('workspace.discussion.close')}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-field border border-line bg-surface-2 text-ink-2 transition-colors hover:bg-line/70 hover:text-ink"
+                >
+                  <X size={14} aria-hidden="true" />
                 </button>
               </>
             )}
           </div>
         </div>
 
-        {/* Row 2: Switch venue dropdown */}
-        <div className="mt-2 flex items-center justify-end">
-          <div className="relative" ref={switchRef}>
+        {/* Row 2: Subtitle on left + Switch venue on right */}
+        <div className="flex items-center justify-between gap-2">
+          <p className="min-w-0 flex-1 truncate text-xs text-ink-2" data-testid="focus-panel-subtitle">
+            {subtitleParts.join(' · ')}
+          </p>
+
+          <div className="relative shrink-0" ref={switchRef}>
             <button
               type="button"
               onClick={() => setSwitchOpen((v) => !v)}
               aria-expanded={switchOpen}
               aria-label={t('workspace.discussion.switchVenueAria')}
               data-testid="focus-switch-venue-btn"
-              className="inline-flex h-7 items-center gap-1 rounded-field border border-line bg-surface-2 px-2.5 text-caption font-medium text-ink hover:border-[#FF6B4A]/60"
+              className="inline-flex h-6 items-center gap-1 rounded-field border border-line bg-surface-2 px-2 text-xs font-medium text-ink transition-colors hover:border-ink-3/60 hover:bg-line/60"
             >
               <span>{t('workspace.discussion.switchVenue')}</span>
-              <CaretDown size={12} aria-hidden="true" />
+              <CaretDown size={11} aria-hidden="true" />
             </button>
 
             {switchOpen && (
               <div
                 role="listbox"
                 data-testid="focus-switch-venue-menu"
-                className="absolute right-0 top-full z-30 mt-1 max-h-60 w-60 overflow-y-auto rounded-card border border-line bg-surface p-1 shadow-lg"
+                className="absolute right-0 top-full z-30 mt-1 max-h-60 w-60 overflow-y-auto rounded-card border border-line bg-surface p-1 shadow-float"
               >
                 {places.map((p) => {
                   const isCurrent = p.id === activeVenue.id;
@@ -490,7 +503,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                       }}
                       className={`flex w-full items-center justify-between gap-2 rounded-field px-2.5 py-1.5 text-left text-caption transition-colors ${
                         isCurrent
-                          ? 'bg-[#FF6B4A]/15 font-semibold text-[#FF6B4A]'
+                          ? 'bg-accent-soft font-semibold text-accent-text'
                           : 'text-ink hover:bg-surface-2'
                       }`}
                     >
@@ -515,9 +528,9 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
           className="shrink-0 border-b border-line px-3.5 py-2.5"
           data-testid="focus-pinned-note"
         >
-          <div className="rounded-card border border-amber-500/30 bg-amber-500/10 p-2.5">
+          <div className="rounded-card border border-warning/30 bg-warning-soft p-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-400">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-warning">
                 <PushPin size={13} weight="fill" aria-hidden="true" />
                 <span>{t('workspace.discussion.pinnedNoteTitle')}</span>
               </div>
@@ -528,7 +541,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                     onClick={startEditingNote}
                     aria-label={t('workspace.discussion.pinnedNoteEdit')}
                     data-testid="focus-note-edit-btn"
-                    className="inline-flex h-6 w-6 items-center justify-center rounded-field text-amber-300/80 hover:bg-amber-500/20 hover:text-amber-200"
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-field text-warning transition-colors hover:bg-warning/15"
                   >
                     <PencilSimple size={13} aria-hidden="true" />
                   </button>
@@ -539,7 +552,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                       disabled={isSavingNote}
                       aria-label={t('workspace.discussion.pinnedNoteClear')}
                       data-testid="focus-note-clear-btn"
-                      className="inline-flex h-6 w-6 items-center justify-center rounded-field text-amber-300/80 hover:bg-amber-500/20 hover:text-amber-200 disabled:opacity-40"
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-field text-warning transition-colors hover:bg-warning/15 disabled:opacity-40"
                     >
                       <X size={13} aria-hidden="true" />
                     </button>
@@ -556,11 +569,11 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                   rows={2}
                   placeholder={t('workspace.discussion.pinnedNotePlaceholder')}
                   data-testid="focus-note-textarea"
-                  className="w-full resize-none rounded-field border border-amber-500/40 bg-bg/80 px-2.5 py-1.5 text-caption text-ink placeholder:text-ink-3 focus:border-amber-400 focus:outline-none"
+                  className="w-full resize-none rounded-field border border-warning/40 bg-surface px-2.5 py-1.5 text-caption text-ink placeholder:text-ink-3 focus:border-warning focus:outline-none"
                 />
-                {noteError && <p className="text-[11px] text-danger">{noteError}</p>}
+                {noteError && <p className="text-xs text-danger">{noteError}</p>}
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-ink-3 tabular-nums">
+                  <span className="text-xs text-ink-3 tabular-nums">
                     {unicodeLength(noteDraft)}/{MAX_NOTE_CHARS}
                   </span>
                   <div className="flex items-center gap-1.5">
@@ -568,7 +581,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                       type="button"
                       onClick={() => setIsEditingNote(false)}
                       disabled={isSavingNote}
-                      className="rounded-field border border-line bg-surface px-2.5 py-1 text-caption font-medium text-ink-2 hover:text-ink"
+                      className="rounded-field border border-line bg-surface px-2.5 py-1 text-caption font-medium text-ink-2 transition-colors hover:text-ink"
                     >
                       {t('workspace.discussion.pinnedNoteCancel')}
                     </button>
@@ -577,7 +590,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                       onClick={handleSaveNote}
                       disabled={isSavingNote}
                       data-testid="focus-note-save-btn"
-                      className="rounded-field bg-[#FF6B4A] px-2.5 py-1 text-caption font-semibold text-white hover:bg-[#e85d3d] disabled:opacity-50"
+                      className="rounded-field bg-accent px-2.5 py-1 text-caption font-semibold text-ink transition-colors hover:bg-accent-hover disabled:opacity-50"
                     >
                       {isSavingNote
                         ? t('workspace.discussion.pinnedNoteSaving')
@@ -599,13 +612,13 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                       {activeNote.content}
                     </p>
                     {noteAuthorName && (
-                      <p className="mt-0.5 text-[11px] text-amber-300/70">
+                      <p className="mt-0.5 text-xs text-ink-2">
                         {t('workspace.discussion.pinnedNoteBy', { name: noteAuthorName })}
                       </p>
                     )}
                   </>
                 ) : (
-                  <p className="text-caption text-ink-3 hover:text-ink-2">
+                  <p className="text-caption text-ink-2 hover:text-ink">
                     {t('workspace.discussion.pinnedNoteEmpty')}
                   </p>
                 )}
@@ -624,13 +637,13 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                   aria-pressed={active}
                   onClick={() => setSelectedTag(activeVenue.id, active ? null : tag)}
                   data-testid={`focus-tag-${tag}`}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
                     active
                       ? TAG_STYLES[tag].chipActiveClass
-                      : 'border-line bg-surface-2 text-ink-2 hover:border-ink-3 hover:text-ink'
+                      : 'border-line bg-surface-2 text-ink-2 hover:border-ink-3/60 hover:text-ink'
                   }`}
                 >
-                  <span aria-hidden="true">{getTagIcon(tag)}</span>
+                  {renderTagIcon(tag)}
                   <span>{getTagLabel(tag)}</span>
                 </button>
               );
@@ -644,7 +657,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
             ref={feedRef}
             onScroll={handleFeedScroll}
             data-testid="focus-chat-feed"
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 py-3 space-y-3 [scrollbar-width:thin] [scrollbar-color:rgba(148,163,184,0.35)_transparent]"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 py-3 space-y-3"
           >
             {isHistoryLoading && messages.length === 0 ? (
               <div className="space-y-3 py-4" data-testid="focus-feed-loading">
@@ -663,7 +676,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                 <button
                   type="button"
                   onClick={handleRetryHistory}
-                  className="rounded-field border border-line bg-surface px-3 py-1 text-caption font-semibold text-ink hover:bg-surface-2"
+                  className="rounded-field border border-line bg-surface px-3 py-1 text-caption font-semibold text-ink transition-colors hover:bg-surface-2"
                 >
                   {t('workspace.discussion.retry')}
                 </button>
@@ -699,16 +712,16 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                         <span className="truncate text-caption font-semibold text-ink">
                           {msg.senderName}
                         </span>
-                        <span className="shrink-0 text-[11px] text-ink-3 tabular-nums">
+                        <span className="shrink-0 text-xs text-ink-3 tabular-nums">
                           {formatMessageTime(msg.createdAt)}
                         </span>
                       </div>
                       <div className="mt-1 rounded-card border border-line/70 bg-surface-2 px-3 py-2">
                         {msg.tag && TAG_STYLES[msg.tag] && (
                           <span
-                            className={`mb-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${TAG_STYLES[msg.tag].badgeClass}`}
+                            className={`mb-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${TAG_STYLES[msg.tag].badgeClass}`}
                           >
-                            <span aria-hidden="true">{getTagIcon(msg.tag)}</span>
+                            {renderTagIcon(msg.tag)}
                             <span>{getTagLabel(msg.tag)}</span>
                           </span>
                         )}
@@ -732,7 +745,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                 }
                 setShowNewMsgJump(false);
               }}
-              className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-[#FF6B4A] px-3 py-1 text-[11px] font-semibold text-white shadow-md hover:bg-[#e85d3d]"
+              className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-ink shadow-float transition-colors hover:bg-accent-hover"
             >
               {t('workspace.discussion.newMessagesJump')}
             </button>
@@ -743,7 +756,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
         {matchedVenues.length === 1 && (
           <div
             data-testid="focus-mismatch-single"
-            className="mx-3.5 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-field border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-caption"
+            className="mx-3.5 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-field border border-warning/35 bg-warning-soft px-2.5 py-1.5 text-caption"
           >
             <span className="text-ink-2">
               {t('workspace.discussion.mismatchSingleLead')}{' '}
@@ -753,7 +766,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
               type="button"
               onClick={() => openVenue(matchedVenues[0].id)}
               data-testid="focus-mismatch-switch-btn"
-              className="rounded-field bg-[#FF6B4A]/20 px-2 py-0.5 text-[11px] font-semibold text-[#FF6B4A] hover:bg-[#FF6B4A]/30"
+              className="rounded-field border border-accent/30 bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent-text transition-colors hover:bg-accent/20"
             >
               {t('workspace.discussion.mismatchSingleAction', { name: matchedVenues[0].name })}
             </button>
@@ -763,7 +776,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
         {matchedVenues.length >= 2 && (
           <div
             data-testid="focus-mismatch-multi"
-            className="mx-3.5 mb-2 space-y-1.5 rounded-field border border-amber-500/35 bg-amber-500/10 px-2.5 py-2 text-caption"
+            className="mx-3.5 mb-2 space-y-1.5 rounded-field border border-warning/35 bg-warning-soft px-2.5 py-2 text-caption"
           >
             <p className="text-ink-2">
               {t('workspace.discussion.mismatchMultiLead', {
@@ -780,7 +793,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                   type="button"
                   onClick={() => openVenue(v.id)}
                   data-testid={`focus-mismatch-switch-${v.id}`}
-                  className="rounded-full border border-[#FF6B4A]/40 bg-[#FF6B4A]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#FF6B4A] hover:bg-[#FF6B4A]/25"
+                  className="rounded-full border border-accent/35 bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent-text transition-colors hover:bg-accent/20"
                 >
                   {v.name}
                 </button>
@@ -792,7 +805,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
         {/* Composer (4000 chars, text-only, Enter sends, Shift+Enter newline) */}
         <footer className="shrink-0 border-t border-line bg-surface px-3.5 py-2.5">
           {lastSendError && (
-            <p className="mb-1.5 text-[11px] text-danger" data-testid="focus-send-error">
+            <p className="mb-1.5 text-xs text-danger" data-testid="focus-send-error">
               {lastSendError.message}
             </p>
           )}
@@ -804,14 +817,14 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
               rows={2}
               placeholder={t('workspace.discussion.composerPlaceholder')}
               data-testid="focus-composer-input"
-              className="min-h-[44px] max-h-28 min-w-0 flex-1 resize-none rounded-field border border-line bg-bg px-3 py-2 text-caption text-ink placeholder:text-ink-3 focus:border-[#FF6B4A] focus:outline-none"
+              className="min-h-[44px] max-h-28 min-w-0 flex-1 resize-none rounded-field border border-line bg-bg px-3 py-2 text-caption text-ink placeholder:text-ink-3 focus:border-accent-text focus:outline-none"
             />
             <button
               type="button"
               disabled={!canSend}
               onClick={handleSubmitMessage}
               data-testid="focus-composer-send"
-              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-field bg-[#FF6B4A] px-3.5 text-caption font-semibold text-white transition-colors hover:bg-[#e85d3d] disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-field bg-accent px-3.5 text-caption font-semibold text-ink pressable hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
             >
               <PaperPlaneTilt size={14} weight="fill" aria-hidden="true" />
               <span>
@@ -823,12 +836,12 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
               </span>
             </button>
           </div>
-          <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-ink-3">
+          <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-ink-3">
             <span className="truncate">
               {t('workspace.discussion.composerHelper', { name: activeVenue.name })}
             </span>
             <span
-              className={`shrink-0 tabular-nums ${draftLen >= MAX_MSG_CHARS ? 'font-semibold text-[#FF6B4A]' : ''}`}
+              className={`shrink-0 tabular-nums ${draftLen >= MAX_MSG_CHARS ? 'font-semibold text-accent-text' : ''}`}
               data-testid="focus-composer-counter"
             >
               {draftLen}/{MAX_MSG_CHARS}

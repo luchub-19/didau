@@ -108,7 +108,7 @@ export const HistoryButton: React.FC<HistoryButtonProps> = ({ roomId }) => {
         {entries.length > 0 && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-accent text-white text-[10px] font-bold leading-4 text-center tabular-nums shadow-xs"
+            className="pointer-events-none absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-accent text-ink text-[10px] font-bold leading-4 text-center tabular-nums"
           >
             {entries.length > 99 ? '99+' : entries.length}
           </span>
@@ -154,7 +154,7 @@ export const HistoryButton: React.FC<HistoryButtonProps> = ({ roomId }) => {
                   <li
                     key={entry.id}
                     data-testid="history-entry-item"
-                    className="rounded-card border border-line/70 bg-surface-2/40 p-3 flex items-start gap-3 card-interactive"
+                    className="rounded-card border border-line/70 bg-surface-2/40 p-3 flex items-start gap-3"
                   >
                     <Avatar
                       name={entry.actor_nickname}
@@ -176,7 +176,7 @@ export const HistoryButton: React.FC<HistoryButtonProps> = ({ roomId }) => {
                       <p className="text-body text-ink-2 break-words">{entry.summary}</p>
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                         <span
-                          className={`inline-block rounded-full border px-2 py-0.5 text-[11px] font-medium ${badgeClass}`}
+                          className={`inline-block rounded-full border px-2 py-0.5 text-xs font-medium ${badgeClass}`}
                         >
                           {t(`history.filters.${entry.action_type}`)}
                         </span>
@@ -187,7 +187,7 @@ export const HistoryButton: React.FC<HistoryButtonProps> = ({ roomId }) => {
                             onClick={() => void handleRevert(entry)}
                             title={t('history.revertTitle')}
                             data-testid={`history-revert-btn-${entry.id}`}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-accent/35 bg-accent-soft px-2.5 py-1 text-[11px] font-semibold text-accent-text pressable hover:bg-accent/20 hover:border-accent/60 disabled:opacity-50 disabled:pointer-events-none"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-accent/35 bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent-text pressable hover:bg-accent/20 hover:border-accent/60 disabled:opacity-50 disabled:pointer-events-none"
                           >
                             {isReverting ? (
                               <CircleNotch size={13} className="animate-spin shrink-0" aria-hidden="true" />

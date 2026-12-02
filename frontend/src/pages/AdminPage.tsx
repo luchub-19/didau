@@ -628,16 +628,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onGoHome }) => {
                           className="flex flex-col items-center gap-1.5 h-full justify-end"
                           title={`${point.day}: ${val}`}
                         >
-                          <span className="text-[11px] font-semibold tabular-nums text-ink-2">
+                          <span className="text-xs font-semibold tabular-nums text-ink-2">
                             {val}
                           </span>
                           <div className="w-full max-w-[28px] flex-1 flex items-end">
                             <div
-                              className="w-full rounded-t-md bg-accent/85 transition-all"
+                              className="w-full rounded-t-md bg-accent/85 transition-colors"
                               style={{ height: `${pct}%` }}
                             />
                           </div>
-                          <span className="text-[10px] text-ink-3 tabular-nums">
+                          <span className="text-xs text-ink-3 tabular-nums">
                             {formatDayLabel(point.day)}
                           </span>
                         </div>

@@ -5,7 +5,7 @@ import { useActivityStore } from '../../store/useActivityStore';
 import { useAlgoStore } from '../../store/useAlgoStore';
 import { buildOmpStageInputs, type ActivityItem } from '../../room/activities';
 import { Button } from '../ui';
-import { ArrowRight, CaretDown, CaretUp, Check, MapPin, Sparkle } from '../ui/Icon';
+import { ArrowRight, CaretDown, CaretUp, Check, Compass, MapPin } from '../ui/Icon';
 
 export interface MultiStageOmpCardProps {
   roomId: string;
@@ -125,20 +125,20 @@ export const MultiStageOmpCard: React.FC<MultiStageOmpCardProps> = ({
   return (
     <section
       data-testid="multi-stage-omp-card"
-      className="rounded-card border border-accent/35 bg-accent-soft/45 p-3.5 space-y-3"
+      className="rounded-card border border-accent/30 bg-accent-soft/35 p-3 space-y-2.5"
     >
       <div className="flex items-start gap-2.5">
-        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-ink">
-          <Sparkle size={16} weight="fill" aria-hidden="true" />
+        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent text-ink">
+          <Compass size={15} weight="fill" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-label font-bold text-ink">{t('workspace.omp.title')}</h3>
-            <span className="shrink-0 rounded-full bg-surface px-2 py-0.5 text-[10px] font-medium text-ink-2 border border-line">
+            <h3 className="text-label font-semibold text-ink">{t('workspace.omp.title')}</h3>
+            <span className="shrink-0 rounded-full bg-surface px-2 py-0.5 text-xs font-medium text-ink-2 border border-line">
               {sourceLabel}
             </span>
           </div>
-          <p className="mt-0.5 text-caption text-ink-2">{t('workspace.omp.subtitle')}</p>
+          <p className="mt-0.5 text-xs text-ink-2">{t('workspace.omp.subtitle')}</p>
         </div>
       </div>
 
@@ -155,9 +155,9 @@ export const MultiStageOmpCard: React.FC<MultiStageOmpCardProps> = ({
                 aria-selected={active}
                 onClick={() => setFairnessMode(m.id)}
                 data-testid={`omp-mode-${m.id}`}
-                className={`rounded-[8px] px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+                className={`rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
                   active
-                    ? 'bg-accent text-ink shadow-sm'
+                    ? 'bg-accent text-ink'
                     : 'text-ink-2 hover:bg-surface-2 hover:text-ink'
                 }`}
               >
@@ -167,7 +167,7 @@ export const MultiStageOmpCard: React.FC<MultiStageOmpCardProps> = ({
           })}
         </div>
       ) : (
-        <p className="text-[11px] text-ink-2 bg-surface/80 rounded-field px-2.5 py-1.5 border border-line" data-testid="omp-single-origin-hint">
+        <p className="text-xs text-ink-2 bg-surface/80 rounded-field px-2.5 py-1.5 border border-line" data-testid="omp-single-origin-hint">
           {t('workspace.omp.singleOriginHint')}
         </p>
       )}

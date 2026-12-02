@@ -22,7 +22,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
   ) => {
     const isInteractive = interactive || !!onClick;
 
-    const commonClasses = `rounded-card bg-surface border border-line p-4 transition-all duration-200 ${
+    const commonClasses = `rounded-card bg-surface border border-line p-4 transition-colors duration-150 ${
       floating ? 'shadow-float' : ''
     } ${
       isInteractive

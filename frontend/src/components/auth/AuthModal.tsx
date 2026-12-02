@@ -169,7 +169,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         data-testid="quick-auth-google"
         title={t('auth.quickGoogleTitle')}
         onClick={() => void handleGoogleClick()}
-        className="inline-flex min-h-[44px] w-full items-center justify-center gap-2.5 rounded-[10px] border border-line bg-surface-2 px-4 text-label font-semibold text-ink transition-colors hover:border-ink-3/50 hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
+        className="inline-flex min-h-[44px] w-full items-center justify-center gap-2.5 rounded-field border border-line bg-surface-2 px-4 text-label font-semibold text-ink transition-colors hover:border-ink-3/50 hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
       >
         <GoogleGMark />
         <span>{t('auth.quickGoogleLabel')}</span>
@@ -197,7 +197,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             setMode('login');
             setErrorMsg(null);
           }}
-          className={`min-h-[38px] rounded-[10px] text-label font-semibold transition-colors ${
+          className={`min-h-[38px] rounded-lg text-label font-semibold transition-colors ${
             mode === 'login'
               ? 'bg-surface text-ink shadow-sm'
               : 'text-ink-2 hover:text-ink'
@@ -211,7 +211,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             setMode('register');
             setErrorMsg(null);
           }}
-          className={`min-h-[38px] rounded-[10px] text-label font-semibold transition-colors ${
+          className={`min-h-[38px] rounded-lg text-label font-semibold transition-colors ${
             mode === 'register'
               ? 'bg-surface text-ink shadow-sm'
               : 'text-ink-2 hover:text-ink'

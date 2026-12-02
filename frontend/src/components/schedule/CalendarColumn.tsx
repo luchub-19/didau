@@ -901,11 +901,11 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
                 className="pointer-events-none absolute inset-x-0 z-content flex items-center -translate-y-1/2"
                 style={{ top: y(nowMinute) }}
               >
-                <span className="inline-flex items-center gap-1 rounded-full bg-info px-1.5 py-0.5 text-[10px] font-bold leading-none text-white shadow-sm tabular-nums ring-2 ring-surface">
-                  <span className="h-1.5 w-1.5 rounded-full bg-white/95 animate-pulse" />
+                <span className="inline-flex items-center gap-1 rounded-full bg-info px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white tabular-nums ring-2 ring-surface">
+                  <span className="h-1.5 w-1.5 rounded-full bg-white/95" />
                   <span>{nowLabel}</span>
                 </span>
-                <span className="h-px flex-1 bg-gradient-to-r from-info/65 via-info/30 to-transparent" />
+                <span className="h-px flex-1 bg-info/45" />
               </div>
             )}
 
