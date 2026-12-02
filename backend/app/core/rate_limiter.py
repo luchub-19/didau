@@ -13,15 +13,22 @@ class InMemoryRateLimiter:
 
     def is_allowed(self, key: str) -> bool:
         """Kiểm tra xem key có được phép thực hiện thao tác hay không."""
+        allowed, _ = self.check(key)
+        return allowed
+
+    def check(self, key: str) -> tuple[bool, int]:
+        """Kiểm tra rate limit và trả về `(allowed, retry_after_seconds)`."""
         now = time.time()
         cutoff = now - self.window_seconds
         recent = [t for t in self._history[key] if t > cutoff]
         if len(recent) >= self.max_requests:
             self._history[key] = recent
-            return False
+            oldest = min(recent)
+            retry_after = max(1, math.ceil((oldest + self.window_seconds) - now))
+            return False, retry_after
         recent.append(now)
         self._history[key] = recent
-        return True
+        return True, 0
 
     def reset(self) -> None:
         """Xóa toàn bộ lịch sử (dùng cho testing)."""
@@ -84,3 +91,6 @@ focus_chat_limiter = FocusChatRateLimiter(min_interval_ms=0, entry_ttl_seconds=3
 
 # Giới hạn hiện diện (CR-08): 5 lần/giây/member, vượt thì bỏ im lặng
 presence_update_limiter = InMemoryRateLimiter(max_requests=5, window_seconds=1.0)
+
+# Chống spam đề xuất quán ngầm: tối đa 5 quán / phút / thành viên
+place_submission_limiter = InMemoryRateLimiter(max_requests=5, window_seconds=60.0)

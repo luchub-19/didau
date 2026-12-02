@@ -190,3 +190,17 @@ export interface ChatErrorPayload {
   clientMessageId?: string;
 }
 
+export interface HistoryAddedPayload {
+  entry: {
+    id: string;
+    room_id: string;
+    member_id: string | null;
+    actor_nickname: string;
+    actor_avatar_url: string | null;
+    action_type: 'place_deleted' | 'activity_reordered' | 'schedule_changed';
+    summary: string;
+    details: Record<string, unknown> | null;
+    created_at: string;
+  };
+}
+

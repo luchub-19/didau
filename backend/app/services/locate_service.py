@@ -181,16 +181,29 @@ async def resolve_map_link(url: str, client: httpx.AsyncClient | None = None) ->
 
 
 async def search_address(
-    service: NominatimService, query: str, city: str | None
+    service: NominatimService,
+    query: str,
+    city: str | None,
+    *,
+    lat: float | None = None,
+    lng: float | None = None,
 ) -> list[dict[str, object]]:
-    """Địa chỉ → tối đa 5 ứng viên trong khung thành phố của phòng (không có thành phố = cả Việt Nam)."""
-    box = city_bbox(city)
+    """Địa chỉ → tối đa 5 ứng viên trên toàn Việt Nam, ưu tiên quanh toạ độ/thành phố đang xem."""
+    if lat is not None and lng is not None:
+        box: tuple[float, float, float, float] | None = (
+            max(-90.0, lat - 0.35),
+            max(-180.0, lng - 0.35),
+            min(90.0, lat + 0.35),
+            min(180.0, lng + 0.35),
+        )
+    else:
+        box = city_bbox(city)
     try:
         rows = await service.search(
             query,
             limit=SEARCH_LIMIT,
             viewbox=box,
-            bounded=box is not None,
+            bounded=False,
             country_codes="vn",
         )
     except Exception as exc:  # mọi lỗi mạng/HTTP của Nominatim gom về 503

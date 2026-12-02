@@ -9,4 +9,5 @@ export * from './useRoomTab';
 export * from './PhaseStepper';
 export * from './TimeWindowChip';
 export * from './IdentityMenu';
+export * from './HistorySheet';
 export * from './identity';

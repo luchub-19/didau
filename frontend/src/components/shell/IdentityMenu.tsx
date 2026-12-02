@@ -3,7 +3,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Member, Room } from '../../types';
-import { Avatar, Button, Card, CaretDown, LanguageSwitcher, Segmented, Sheet, toast } from '../ui';
+import { Avatar, Button, Card, CaretDown, LanguageSwitcher, Segmented, Sheet } from '../ui';
 import { InviteCard } from '../room/InviteCard';
 import { formatMoney, formatTimeRange } from '../../i18n/format';
 import { useLanguage } from '../../i18n/useLanguage';
@@ -11,9 +11,6 @@ import { useTheme, type Theme } from '../../theme/useTheme';
 import { usePresenceStore } from '../../store/usePresenceStore';
 import { MemberList } from '../room/MemberList';
 import { OriginRow, OriginSetting } from '../algo/OriginSetting';
-import { useRoomStore } from '../../store/useRoomStore';
-import { PLACE_LIMIT_CHOICES } from '../../room/placeLimit';
-import { describeApiError } from '../../i18n/serverText';
 import { identityMenuItems, splitViewers, viewerIds } from './identity';
 import { useWorkspaceLayout } from './workspace';
 
@@ -194,7 +191,6 @@ const ViewersList: React.FC<{ title: string; members: Member[]; meId?: string; i
               {m.nickname}
               {m.id === meId && <span className="text-caption text-ink-2"> ({t('member.you')})</span>}
             </span>
-            {m.role === 'HOST' && <span className="text-caption text-ink-2 flex-shrink-0">{t('member.host')}</span>}
           </li>
         ))}
       </ul>
@@ -233,11 +229,10 @@ export const IdentityMenu: React.FC<IdentityMenuProps> = ({
   const { theme, setTheme } = useTheme();
   const [open, setOpen] = useState(defaultOpen);
   const [originOpen, setOriginOpen] = useState(false);
-  const updateRoom = useRoomStore((s) => s.updateRoom);
   const items = identityMenuItems(isHost, room.status);
 
   const name = currentMember?.nickname ?? t('place.defaultMember');
-  const role = isHost ? t('member.host') : t('member.guest');
+  const role = t('member.guest');
   const conn = isConnected ? t('connection.live') : t('connection.offline');
 
   const formattedDate = (() => {
@@ -259,24 +254,6 @@ export const IdentityMenu: React.FC<IdentityMenuProps> = ({
     [t('room.summary.tieBreakStrategy'), t(`group.strategy.${room.tie_break_strategy}`)],
   );
   if (room.budget_limit) rows.push([t('room.summary.budgetPerPerson'), formatMoney(room.budget_limit, lang)]);
-  // CR-14: `undefined`/`null` đều là "không giới hạn" (phòng cũ)
-  const placeLimit = room.max_places_per_member ?? null;
-  rows.push([
-    t('room.summary.maxPlaces'),
-    placeLimit === null ? t('algo.limit.unlimited') : placeLimit,
-  ]);
-
-  // Chủ phòng đổi giới hạn đề xuất ngay trong menu (PATCH /rooms; null = bỏ giới hạn)
-  const changeLimit = async (next: number | null) => {
-    if (next === placeLimit) return;
-    try {
-      await updateRoom(room.id, { max_places_per_member: next });
-      toast.success(t('algo.limit.updated'));
-    } catch (err: unknown) {
-      toast.error(describeApiError(err, t, 'UPDATE_LIMIT_FAILED'));
-    }
-  };
-  const limitKey = (v: number | null) => (v === null ? 'none' : String(v));
 
   return (
     <>
@@ -332,26 +309,6 @@ export const IdentityMenu: React.FC<IdentityMenuProps> = ({
               </div>
             ))}
           </dl>
-          {isHost && (
-            <div className="pt-3 border-t border-line mt-1" data-testid="limit-setting">
-              <p className="text-label font-semibold text-ink-2" id="limit-label">
-                {t('algo.limit.label')}
-              </p>
-              <Segmented<string>
-                value={limitKey(placeLimit)}
-                onChange={(v) => void changeLimit(v === 'none' ? null : Number(v))}
-                aria-label={t('algo.limit.label')}
-                className="mt-1.5"
-                options={PLACE_LIMIT_CHOICES.map((v) => ({
-                  value: limitKey(v),
-                  label: v === null ? t('algo.limit.unlimited') : String(v),
-                }))}
-              />
-              <p className="mt-1 text-caption text-ink-3">
-                {t('algo.limit.hint')}
-              </p>
-            </div>
-          )}
           {SHOW_LEGACY_TIEBREAK && items.tieBreak && onOpenTieBreakModal && (
             <div className="pt-3">
               <Button

@@ -11,6 +11,7 @@ import { useDecisionStore } from '../store/useDecisionStore';
 import { usePresenceStore } from '../store/usePresenceStore';
 import { useAlgoStore } from '../store/useAlgoStore';
 import { useDiscussionStore } from '../store/useDiscussionStore';
+import { useHistoryStore } from '../store/useHistoryStore';
 import { attachPresenceTransport, receivePresence, receiveVote, startPresence } from '../stage/presence/channel';
 import type {
   ChatErrorPayload,
@@ -21,6 +22,7 @@ import type {
   DecisionResolvedPayload,
   DecisionStartedPayload,
   GroupCenterUpdatedPayload,
+  HistoryAddedPayload,
   MemberUpdatedPayload,
   NoteUpdatedPayload,
   SelfMember,
@@ -216,6 +218,12 @@ export function useWebSocket(roomId?: string, session = 0) {
       if (payload.conflicts) setConflicts(payload.conflicts);
     });
 
+    const unsubHistoryAdded = client.on<HistoryAddedPayload>('HISTORY_ADDED', (payload) => {
+      if (payload.entry) {
+        useHistoryStore.getState().receiveRealtimeEntry(payload.entry);
+      }
+    });
+
     const unsubTyping = client.on<{ is_typing: boolean; nickname: string }>('TYPING_PLACE', (payload) => {
       setIsTypingMember({ nickname: payload.nickname, isTyping: payload.is_typing });
       if (payload.is_typing) {
@@ -280,6 +288,7 @@ export function useWebSocket(roomId?: string, session = 0) {
       unsubPriority();
       unsubScheduleUpdated();
       unsubConflictsUpdated();
+      unsubHistoryAdded();
       unsubTyping();
       unsubDecisionStarted();
       unsubDecisionProgress();

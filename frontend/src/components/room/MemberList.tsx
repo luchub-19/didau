@@ -86,12 +86,6 @@ export const MemberList: React.FC<MemberListProps> = ({
                   <span className="sr-only">{t('algo.origin.sharedDot')}</span>
                 </span>
               )}
-
-              {member.role === 'HOST' && (
-                <span className="text-caption font-medium text-ink bg-surface-2 border border-line rounded-full px-2.5 py-0.5 flex-shrink-0">
-                  {t('member.host')}
-                </span>
-              )}
             </li>
           );
         })}
