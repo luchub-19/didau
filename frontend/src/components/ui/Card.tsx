@@ -22,11 +22,11 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
   ) => {
     const isInteractive = interactive || !!onClick;
 
-    const commonClasses = `rounded-card bg-surface border border-line p-4 transition-colors ${
+    const commonClasses = `rounded-card bg-surface border border-line p-4 transition-all duration-200 ${
       floating ? 'shadow-float' : ''
     } ${
       isInteractive
-        ? 'cursor-pointer [@media(hover:hover)]:hover:border-accent/40 active:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text'
+        ? 'cursor-pointer card-interactive active:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text'
         : ''
     } ${className}`;
 

@@ -306,7 +306,7 @@ describe('T-73: chân cột Kế hoạch', () => {
     expect(html).toContain('data-testid="add-to-calendar-btn"');
     expect(html).toContain('data-testid="reoptimize-schedule-btn"');
     expect(html).not.toContain('Gửi kế hoạch cho nhóm');
-    expect(html).toContain('data-testid="budget-meter"');
+    expect(html).not.toContain('data-testid="budget-meter"');
   });
 
   it('chưa có lịch (bước ③): "Xếp lịch tự động" + nút xuất bị khoá kèm câu giải thích', () => {

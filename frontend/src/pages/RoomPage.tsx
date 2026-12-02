@@ -294,6 +294,18 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
   const handleConfirmDeletePlace = async () => {
     if (!placeToDelete) return;
     const targetPlace = places.find((p) => p.id === placeToDelete);
+    const beforeSchedule = useScheduleStore.getState().items.map((it) => ({
+      place_id: it.place_id,
+      day_offset: it.day_offset ?? 0,
+      start_minute: it.start_minute,
+      end_minute: it.end_minute,
+      order_index: it.order_index,
+      note: it.note ?? null,
+    }));
+    const beforeActivities = useActivityStore.getState().activities.map((a) => ({
+      ...a,
+      placeIds: [...a.placeIds],
+    }));
     setIsDeletingPlace(true);
     try {
       await deletePlace(roomId, placeToDelete);
@@ -306,6 +318,29 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
           details: {
             placeId: placeToDelete,
             placeName: targetPlace?.name ?? null,
+            before_snapshot: {
+              restore_place: targetPlace
+                ? {
+                    id: targetPlace.id,
+                    name: targetPlace.name,
+                    address: targetPlace.address ?? null,
+                    latitude: targetPlace.latitude ?? null,
+                    longitude: targetPlace.longitude ?? null,
+                    category: targetPlace.category,
+                    status: targetPlace.status,
+                    url: targetPlace.url ?? null,
+                    notes: targetPlace.notes ?? null,
+                    estimated_cost: targetPlace.estimated_cost ?? 0,
+                    open_minute: targetPlace.open_minute ?? null,
+                    close_minute: targetPlace.close_minute ?? null,
+                    source: targetPlace.source ?? 'MANUAL',
+                    external_id: targetPlace.external_id ?? null,
+                    submitted_by_id: targetPlace.submitted_by_id ?? currentMember.id,
+                  }
+                : null,
+              schedule_items: beforeSchedule,
+              activities: beforeActivities,
+            },
           },
           actorNickname: currentMember.nickname,
           actorAvatarUrl: currentMember.avatar_url,

@@ -49,6 +49,7 @@ interface ActivityState {
     content: string;
   }) => void;
   deleteNote: (noteId: string) => void;
+  restoreActivities: (activities: ActivityItem[]) => void;
   reset: () => void;
 }
 
@@ -386,6 +387,18 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
     const state = get();
     const nextNotes = state.notes.filter((n) => n.id !== noteId);
     set({ notes: nextNotes });
+    persistState(get());
+  },
+
+  restoreActivities: (activities) => {
+    const cloned = sortActivities(
+      activities.map((a, idx) => ({
+        ...a,
+        order: typeof a.order === 'number' ? a.order : idx,
+        placeIds: Array.isArray(a.placeIds) ? [...a.placeIds] : [],
+      })),
+    );
+    set({ activities: cloned });
     persistState(get());
   },
 

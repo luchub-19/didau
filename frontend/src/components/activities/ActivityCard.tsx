@@ -119,9 +119,16 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
     setEditingTitle(false);
   };
 
+  const cloneCurrentActivities = () =>
+    useActivityStore.getState().activities.map((a) => ({
+      ...a,
+      placeIds: [...a.placeIds],
+    }));
+
   const commitTime = () => {
     const clean = timeDraft.trim() ? timeDraft.trim() : null;
     const prev = activity.optionalTime ?? null;
+    const beforeActivities = cloneCurrentActivities();
     setActivityTime(activity.id, timeDraft);
     setEditingTime(false);
     if (clean !== prev) {
@@ -131,7 +138,12 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
         summary: clean
           ? t('history.entries.activityTimeSet', { title, time: clean })
           : t('history.entries.activityTimeCleared', { title }),
-        details: { activityId: activity.id, title, time: clean },
+        details: {
+          activityId: activity.id,
+          title,
+          time: clean,
+          before_snapshot: { activities: beforeActivities },
+        },
         actorNickname: me?.nickname ?? t('place.defaultMember'),
         actorAvatarUrl: me?.avatar_url,
         memberId: me?.id,
@@ -140,6 +152,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
   };
 
   const handleReorder = (nextIdx: number) => {
+    const beforeActivities = cloneCurrentActivities();
     moveActivity(index, nextIdx);
     const me = useRoomStore.getState().currentMember;
     void useHistoryStore.getState().recordAction(roomId, {
@@ -149,7 +162,13 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
         from: index + 1,
         to: nextIdx + 1,
       }),
-      details: { activityId: activity.id, title, from: index + 1, to: nextIdx + 1 },
+      details: {
+        activityId: activity.id,
+        title,
+        from: index + 1,
+        to: nextIdx + 1,
+        before_snapshot: { activities: beforeActivities },
+      },
       actorNickname: me?.nickname ?? t('place.defaultMember'),
       actorAvatarUrl: me?.avatar_url,
       memberId: me?.id,
@@ -174,9 +193,9 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
           assignPlace(placeId, activity.id);
         }
       }}
-      className={`rounded-card border p-3.5 space-y-3 transition-colors ${
+      className={`rounded-card border p-3.5 space-y-3 card-interactive ${
         isDragOver
-          ? 'border-accent bg-accent-soft/40'
+          ? 'border-accent bg-accent-soft/40 scale-[1.01]'
           : lockedPlace
             ? 'border-success/35 bg-surface shadow-sm'
             : 'border-line bg-surface shadow-sm'
@@ -239,6 +258,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                   type="button"
                   onMouseDown={(e) => {
                     e.preventDefault();
+                    const beforeActivities = cloneCurrentActivities();
                     setTimeDraft('');
                     setActivityTime(activity.id, null);
                     setEditingTime(false);
@@ -246,7 +266,12 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                     void useHistoryStore.getState().recordAction(roomId, {
                       actionType: 'schedule_changed',
                       summary: t('history.entries.activityTimeCleared', { title }),
-                      details: { activityId: activity.id, title, time: null },
+                      details: {
+                        activityId: activity.id,
+                        title,
+                        time: null,
+                        before_snapshot: { activities: beforeActivities },
+                      },
                       actorNickname: me?.nickname ?? t('place.defaultMember'),
                       actorAvatarUrl: me?.avatar_url,
                       memberId: me?.id,

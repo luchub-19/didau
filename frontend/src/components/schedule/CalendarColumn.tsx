@@ -24,7 +24,6 @@ import {
   type ExternalCalendarDrag,
 } from '../../room/useCalendarDrag';
 import { CATEGORY_METADATA } from '../common/categoryMetadata';
-import { planBudget } from '../../room/budget';
 import { useScheduleStore } from '../../store/useScheduleStore';
 import { useConflictStore } from '../../store/useConflictStore';
 import { useAlgoStore } from '../../store/useAlgoStore';
@@ -51,7 +50,6 @@ import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/Skeleton';
 import { toast } from '../ui/toastStore';
 import { CalendarBlank, Clock, ImageSquare, Plus, ShareNetwork, Sparkle, WarningCircle } from '../ui/Icon';
-import { BudgetMeter } from './BudgetMeter';
 import { AutoPlanButton } from './AutoPlanButton';
 import { AutoPlanPreview } from './AutoPlanPreview';
 import { CalendarEvent } from './CalendarEvent';
@@ -114,7 +112,7 @@ function hourLabel(minute: number, lang: Language): string {
 const pad2 = (n: number) => String(n).padStart(2, '0');
 const localIsoDate = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 
-/** Đồng hồ phút cho vạch "bây giờ": `setInterval` 60 s, dừng khi tab ẩn. Chỉ chạy khi `enabled`. */
+/** Đồng hồ phút cho nhãn giờ hiện tại: `setInterval` 60 s, dừng khi tab ẩn. Chỉ chạy khi `enabled`. */
 function useMinuteClock(enabled: boolean, fixed?: Date): Date {
   const [now, setNow] = useState(() => fixed ?? new Date());
   useEffect(() => {
@@ -181,6 +179,10 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
   // Popup ô: `undefined` = chưa mở lần nào (chưa tải chunk); `null` = đóng nhưng lớp còn sống (thanh Hoàn tác)
   const [popup, setPopup] = useState<{ id: string; rect: DOMRect | null } | null | undefined>(undefined);
   const [announce, setAnnounce] = useState('');
+  // Hiệu ứng nháy đỏ nổi bật ngắn khi bấm "Jump to conflict" (chạy lại được mỗi lần bấm)
+  const [conflictHighlight, setConflictHighlight] = useState(false);
+  const conflictFlashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const conflictFlashRaf = useRef<number | null>(null);
   // Bản nháp bàn phím (↑/↓): lưu sau 600 ms không bấm
   const [kbDraft, setKbDraft] = useState<{ id: string; slot: Slot } | null>(null);
   const kbTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -423,6 +425,8 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
   useEffect(
     () => () => {
       if (kbTimer.current) clearTimeout(kbTimer.current);
+      if (conflictFlashTimer.current) clearTimeout(conflictFlashTimer.current);
+      if (conflictFlashRaf.current !== null) cancelAnimationFrame(conflictFlashRaf.current);
     },
     [],
   );
@@ -532,13 +536,23 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
   };
   const focusFirstConflict = () => {
     const el = gridRef.current?.querySelector<HTMLElement>('[data-conflict="true"]');
-    el?.focus();
+    if (el) {
+      el.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      el.focus?.({ preventScroll: true });
+    }
+    if (conflictFlashTimer.current) clearTimeout(conflictFlashTimer.current);
+    if (conflictFlashRaf.current !== null) cancelAnimationFrame(conflictFlashRaf.current);
+    // Reset 1 frame để bấm liên tục nhiều lần vẫn phát lại trọn vẹn hiệu ứng nổi bật
+    setConflictHighlight(false);
+    conflictFlashRaf.current = requestAnimationFrame(() => {
+      setConflictHighlight(true);
+      conflictFlashRaf.current = null;
+      conflictFlashTimer.current = setTimeout(() => {
+        setConflictHighlight(false);
+        conflictFlashTimer.current = null;
+      }, 1900);
+    });
   };
-
-  const budget = useMemo(
-    () => planBudget({ schedule: items, places, budgetLimit: room?.budget_limit }),
-    [items, places, room?.budget_limit],
-  );
 
   const hasItems = items.length > 0;
   const windowText = formatTimeWindow(grid.windowStart, grid.windowEnd, lang);
@@ -554,6 +568,7 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
   const now = useMinuteClock(showNow, fixedNow);
   const nowMinute = now.getHours() * 60 + now.getMinutes();
   const nowVisible = showNow && nowMinute >= grid.start && nowMinute <= grid.end;
+  const nowLabel = formatTime(nowMinute, lang);
 
   // Ô tràn (cụm > 3 cột) gom theo cụm thành một nút "+N"
   const overflow = new Map<number, ScheduleItem[]>();
@@ -646,7 +661,6 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
             </span>
           </p>
         )}
-        {(hasItems || budget.limit !== null) && <BudgetMeter budget={budget} />}
         {tray}
       </div>
 
@@ -752,6 +766,7 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
                       widthPct={widthPct}
                       offsetY={isDragged ? (shown.start_minute - it.start_minute) * PX_PER_MIN : 0}
                       conflict={conflict}
+                      highlightConflict={conflictHighlight}
                       dragging={isDragged}
                       dragOutside={isDragged && dragging.outside}
                       selected={selectedId === it.id}
@@ -878,16 +893,19 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
               )}
             </div>
 
-            {/* Vạch "bây giờ" khi ngày phòng là hôm nay */}
+            {/* Nhãn giờ hiện tại (pill hiển thị đúng giờ kèm chấm live + đường mảnh mờ dịu, tách biệt màu đỏ xung đột) */}
             {nowVisible && (
               <div
                 data-testid="calendar-now"
                 aria-hidden="true"
-                className="pointer-events-none absolute left-12 right-0 z-content"
+                className="pointer-events-none absolute inset-x-0 z-content flex items-center -translate-y-1/2"
                 style={{ top: y(nowMinute) }}
               >
-                <span className="absolute -left-1 -top-[4px] h-2.5 w-2.5 rounded-full bg-danger" />
-                <span className="absolute inset-x-0 -top-px h-0.5 bg-danger" />
+                <span className="inline-flex items-center gap-1 rounded-full bg-info px-1.5 py-0.5 text-[10px] font-bold leading-none text-white shadow-sm tabular-nums ring-2 ring-surface">
+                  <span className="h-1.5 w-1.5 rounded-full bg-white/95 animate-pulse" />
+                  <span>{nowLabel}</span>
+                </span>
+                <span className="h-px flex-1 bg-gradient-to-r from-info/65 via-info/30 to-transparent" />
               </div>
             )}
 
@@ -981,7 +999,11 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
               {room && (
                 <Button
                   variant="secondary"
-                  onClick={handleAddToCalendar}
+                  disabled={hasBlockingConflict}
+                  aria-describedby={hasBlockingConflict ? 'export-conflict-hint' : undefined}
+                  onClick={() => {
+                    if (!hasBlockingConflict) handleAddToCalendar();
+                  }}
                   data-testid="add-to-calendar-btn"
                   className="px-2"
                   leftIcon={<CalendarBlank size={16} />}

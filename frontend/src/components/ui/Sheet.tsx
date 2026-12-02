@@ -19,6 +19,8 @@ export interface SheetProps {
   className?: string;
   /** false = bước bắt buộc: không có nút X, Esc/bấm nền/kéo xuống không đóng (chỉ nơi gọi đổi `isOpen`). */
   dismissible?: boolean;
+  /** true = luôn căn giữa màn hình dạng cửa sổ pop-up có hiệu ứng nảy mượt trên mọi kích thước. */
+  centered?: boolean;
   /** Ô nhận focus khi mở (T5.4: gõ ngay vào ô biệt danh); bỏ trống = focus tiêu đề như cũ. */
   initialFocusRef?: React.RefObject<HTMLElement>;
 }
@@ -33,6 +35,7 @@ export const Sheet: React.FC<SheetProps> = ({
   closeLabel,
   className = '',
   dismissible = true,
+  centered = false,
   initialFocusRef,
 }) => {
   const { t } = useTranslation();
@@ -237,9 +240,11 @@ export const Sheet: React.FC<SheetProps> = ({
 
   const content = (
     <div
-      className={`fixed inset-0 z-sheet bg-[var(--scrim)] flex flex-col justify-end md:justify-center md:items-center p-0 md:p-4 ${
-        isClosing ? 'sheet-backdrop-exit' : 'sheet-backdrop-enter'
-      }`}
+      className={`fixed inset-0 z-sheet bg-[var(--scrim)] backdrop-blur-[3px] flex flex-col ${
+        centered
+          ? 'justify-center items-center p-4'
+          : 'justify-end md:justify-center md:items-center p-0 md:p-4'
+      } ${isClosing ? 'sheet-backdrop-exit' : 'sheet-backdrop-enter'}`}
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           handleRequestClose();
@@ -252,20 +257,30 @@ export const Sheet: React.FC<SheetProps> = ({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
-        className={`w-full max-h-[90dvh] rounded-t-card flex flex-col bg-surface shadow-float overflow-hidden md:rounded-card md:max-h-[85vh] md:w-full md:max-w-lg ${
-          isClosing ? 'sheet-content-exit' : 'sheet-content-enter'
+        className={`w-full flex flex-col bg-surface border border-line/60 shadow-float overflow-hidden ${
+          centered
+            ? 'max-h-[88dvh] max-w-lg rounded-card'
+            : 'max-h-[90dvh] rounded-t-card md:rounded-card md:max-h-[85vh] md:w-full md:max-w-lg'
+        } ${
+          centered
+            ? isClosing
+              ? 'dialog-pop-exit'
+              : 'dialog-pop-enter'
+            : isClosing
+              ? 'sheet-content-exit'
+              : 'sheet-content-enter'
         } ${className}`}
       >
         {/* Khu vực tay nắm kéo và header cho phép vuốt kéo xuống trên mobile */}
         <div
           className="touch-none flex-shrink-0"
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-          onTouchCancel={handleTouchCancel}
+          onTouchStart={centered ? undefined : handleTouchStart}
+          onTouchMove={centered ? undefined : handleTouchMove}
+          onTouchEnd={centered ? undefined : handleTouchEnd}
+          onTouchCancel={centered ? undefined : handleTouchCancel}
         >
-          {/* Tay nắm kéo trên mobile (DESIGN.md §5, T-52); bước bắt buộc thì không có */}
-          {dismissible && (
+          {/* Tay nắm kéo trên mobile (DESIGN.md §5, T-52); bước bắt buộc / modal căn giữa thì không có */}
+          {dismissible && !centered && (
             <div className="md:hidden flex justify-center pt-3 pb-1 cursor-grab" aria-hidden="true">
               <div className="w-10 h-1 rounded-full bg-line" />
             </div>

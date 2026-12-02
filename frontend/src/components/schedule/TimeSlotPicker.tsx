@@ -15,6 +15,10 @@ export interface TimeSlotPickerProps {
   disabled?: boolean;
   label?: string;
   error?: string;
+  /** Đánh dấu đỏ cả 2 ô giờ khi nằm ngoài khung giờ hoạt động của phòng. */
+  outOfRange?: boolean;
+  /** Hiển thị khung giờ cho phép của phòng (VD: "17:00 – 23:00"). */
+  windowHint?: string;
 }
 
 export const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
@@ -24,6 +28,8 @@ export const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
   disabled = false,
   label,
   error,
+  outOfRange = false,
+  windowHint,
 }) => {
   const { t } = useTranslation();
   const { lang: language } = useLanguage();
@@ -36,16 +42,13 @@ export const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
   const resolvedLabel = label ?? t('schedule.timeSlotLabel');
 
   const handleStartTimeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.value) return;
     const newStart = timeStringToMinute(e.target.value);
-    const currentDuration = Math.max(30, endMinute - startMinute);
-    let newEnd = endMinute;
-    if (newStart >= endMinute) {
-      newEnd = Math.min(1439, newStart + currentDuration);
-    }
-    onChange(newStart, newEnd);
+    onChange(newStart, endMinute);
   };
 
   const handleEndTimeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.value) return;
     const newEnd = timeStringToMinute(e.target.value);
     onChange(startMinute, newEnd);
   };
@@ -60,12 +63,25 @@ export const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
   return (
     <div className="space-y-2">
       {resolvedLabel && (
-        <div className="flex items-center justify-between">
-          <label className="block text-caption font-semibold text-ink">
-            {resolvedLabel}
-          </label>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <label className="block text-caption font-semibold text-ink">
+              {resolvedLabel}
+            </label>
+            {windowHint && (
+              <span
+                className={`text-[11px] font-medium px-2 py-0.5 rounded-chip tabular-nums ${
+                  outOfRange
+                    ? 'bg-danger-soft text-danger border border-danger/30'
+                    : 'bg-surface-2 text-ink-3'
+                }`}
+              >
+                {windowHint}
+              </span>
+            )}
+          </div>
           {!isInvalid && duration > 0 && (
-            <span className="text-caption font-medium text-ink-2 bg-surface-2 px-2 py-0.5 rounded-chip">
+            <span className="text-caption font-medium text-ink-2 bg-surface-2 px-2 py-0.5 rounded-chip tabular-nums">
               {t('schedule.duration', { duration: formatDuration(duration, language, 'short') })}
             </span>
           )}
@@ -82,7 +98,11 @@ export const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
             value={startTimeStr}
             onChange={handleStartTimeChange}
             disabled={disabled}
-            className="w-full px-3 py-2 text-body bg-surface border border-line rounded-input shadow-xs text-ink focus:outline-hidden focus:border-accent focus:ring-1 focus:ring-accent disabled:opacity-50"
+            className={`w-full px-3 py-2 text-body bg-surface border rounded-input shadow-xs text-ink transition-colors focus:outline-hidden focus:ring-1 disabled:opacity-50 ${
+              outOfRange
+                ? 'border-danger focus:border-danger focus:ring-danger bg-danger-soft/30'
+                : 'border-line focus:border-accent focus:ring-accent'
+            }`}
             aria-label={t('schedule.startTime')}
           />
         </div>
@@ -96,8 +116,8 @@ export const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
             value={endTimeStr}
             onChange={handleEndTimeChange}
             disabled={disabled}
-            className={`w-full px-3 py-2 text-body bg-surface border rounded-input shadow-xs text-ink focus:outline-hidden focus:ring-1 disabled:opacity-50 ${
-              isInvalid
+            className={`w-full px-3 py-2 text-body bg-surface border rounded-input shadow-xs text-ink transition-colors focus:outline-hidden focus:ring-1 disabled:opacity-50 ${
+              isInvalid || outOfRange
                 ? 'border-danger focus:border-danger focus:ring-danger bg-danger-soft/30'
                 : 'border-line focus:border-accent focus:ring-accent'
             }`}
@@ -115,9 +135,9 @@ export const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
               key={mins}
               type="button"
               onClick={() => handlePresetDuration(mins)}
-              className={`px-2.5 py-1 text-caption rounded-chip font-medium transition-colors ${
+              className={`px-2.5 py-1 text-caption rounded-chip font-medium pressable ${
                 duration === mins
-                  ? 'bg-accent text-ink font-semibold'
+                  ? 'bg-accent text-ink font-semibold shadow-xs'
                   : 'bg-surface-2 text-ink-2 hover:bg-line'
               }`}
             >

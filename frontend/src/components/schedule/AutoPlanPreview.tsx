@@ -14,7 +14,7 @@ import {
   CircleNotch,
 } from '../ui/Icon';
 import { useScheduleStore } from '../../store/useScheduleStore';
-import { formatTime, formatDuration, formatMoney } from '../../i18n/format';
+import { formatTime, formatDuration } from '../../i18n/format';
 import { useLanguage } from '../../i18n/useLanguage';
 import {
   describeReasons,
@@ -197,7 +197,7 @@ export const AutoPlanPreview: React.FC<AutoPlanPreviewProps> = ({
 
         {/* Bảng thống kê tổng quan */}
         {preview && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3 bg-surface-2 border border-line rounded-card text-center">
+          <div className="grid grid-cols-2 gap-3 p-3 bg-surface-2 border border-line rounded-card text-center">
             <div>
               <div className="text-caption text-ink-3">{t('autoplan.summaryPlaces')}</div>
               <div className="text-body font-bold text-ink">
@@ -208,12 +208,6 @@ export const AutoPlanPreview: React.FC<AutoPlanPreviewProps> = ({
               <div className="text-caption text-ink-3">{t('autoplan.summaryTravel')}</div>
               <div className="text-body font-bold text-ink tabular-nums">
                 ~{formatDuration(preview.total_travel_min, language, 'short')}
-              </div>
-            </div>
-            <div className="col-span-2 sm:col-span-1">
-              <div className="text-caption text-ink-3">{t('autoplan.summaryCost')}</div>
-              <div className="text-body font-bold text-success tabular-nums">
-                {formatMoney(preview.total_cost, language)}
               </div>
             </div>
           </div>

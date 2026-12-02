@@ -74,7 +74,6 @@ export const AddScheduleItemModal: React.FC<AddScheduleItemModalProps> = ({
   const [selectedPlaceId, setSelectedPlaceId] = useState<string>(
     () => preselectedPlaceId || (places.length > 0 ? places[0].id : ''),
   );
-  const [dayOffset, setDayOffset] = useState<number>(0);
   const [startMinute, setStartMinute] = useState<number>(() => computeInitialSlot().start_minute);
   const [endMinute, setEndMinute] = useState<number>(() => computeInitialSlot().end_minute);
   const [note, setNote] = useState<string>('');
@@ -88,7 +87,6 @@ export const AddScheduleItemModal: React.FC<AddScheduleItemModalProps> = ({
         preselectedPlaceId || (places.length > 0 ? places[0].id : '');
       const slot = computeInitialSlot();
       setSelectedPlaceId(initialPlaceId);
-      setDayOffset(0);
       setStartMinute(slot.start_minute);
       setEndMinute(slot.end_minute);
       setNote('');
@@ -108,7 +106,11 @@ export const AddScheduleItemModal: React.FC<AddScheduleItemModalProps> = ({
 
   // Chặn nếu khung giờ người dùng chọn nằm ngoài khung giờ buổi hẹn do Host cài đặt
   const isOutsideRoomWindow =
-    hasRoomWindow && (startMinute < roomStart || endMinute > roomEnd);
+    hasRoomWindow &&
+    (startMinute < roomStart ||
+      startMinute > roomEnd ||
+      endMinute < roomStart ||
+      endMinute > roomEnd);
 
   // Cảnh báo ngay nếu khung giờ nằm ngoài giờ mở cửa của quán
   const isOutsideHours =
@@ -144,7 +146,7 @@ export const AddScheduleItemModal: React.FC<AddScheduleItemModalProps> = ({
     try {
       await addItem(roomId, {
         place_id: selectedPlaceId,
-        day_offset: dayOffset,
+        day_offset: 0,
         start_minute: startMinute,
         end_minute: endMinute,
         note: note.trim() || undefined,
@@ -169,6 +171,9 @@ export const AddScheduleItemModal: React.FC<AddScheduleItemModalProps> = ({
     }
   };
 
+  const isSubmitLocked =
+    places.length === 0 || startMinute >= endMinute || isOutsideRoomWindow;
+
   const footerContent = (
     <div className="flex items-center justify-end gap-3 w-full">
       <Button
@@ -179,17 +184,16 @@ export const AddScheduleItemModal: React.FC<AddScheduleItemModalProps> = ({
       >
         {t('common.cancel')}
       </Button>
-      {!isOutsideRoomWindow && (
-        <Button
-          type="button"
-          variant="primary"
-          onClick={handleSubmit}
-          loading={isSubmitting}
-          disabled={places.length === 0 || startMinute >= endMinute}
-        >
-          {t('schedule.addItem')}
-        </Button>
-      )}
+      <Button
+        type="button"
+        variant="primary"
+        onClick={handleSubmit}
+        loading={isSubmitting}
+        disabled={isSubmitLocked}
+        data-testid="add-schedule-submit-btn"
+      >
+        {t('schedule.addItem')}
+      </Button>
     </div>
   );
 
@@ -197,6 +201,7 @@ export const AddScheduleItemModal: React.FC<AddScheduleItemModalProps> = ({
     <Sheet
       isOpen={isOpen}
       onClose={onClose}
+      centered
       title={t('schedule.addItemTitle')}
       footer={footerContent}
     >
@@ -277,33 +282,16 @@ export const AddScheduleItemModal: React.FC<AddScheduleItemModalProps> = ({
           </div>
         )}
 
-        {/* Chọn ngày trong chuyến đi */}
-        <div>
-          <label className="block text-caption font-semibold text-ink mb-1.5">
-            {t('schedule.dayLabel')}
-          </label>
-          <div className="flex items-center gap-2 flex-wrap">
-            {[0, 1, 2, 3].map((day) => (
-              <button
-                key={day}
-                type="button"
-                onClick={() => setDayOffset(day)}
-                className={`px-3 py-1.5 rounded-chip text-caption font-semibold border transition-colors ${
-                  dayOffset === day
-                    ? 'bg-accent text-ink font-semibold border-accent shadow-xs'
-                    : 'bg-surface text-ink-2 border-line hover:bg-surface-2'
-                }`}
-              >
-                {t('schedule.dayBadge', { day: day + 1 })}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Bộ chọn khung giờ */}
+        {/* Bộ chọn khung giờ (luôn thuộc ngày hẹn hiện tại của phòng) */}
         <TimeSlotPicker
           startMinute={startMinute}
           endMinute={endMinute}
+          outOfRange={isOutsideRoomWindow}
+          windowHint={
+            hasRoomWindow
+              ? `${formatTime(roomStart, language)} – ${formatTime(roomEnd, language)}`
+              : undefined
+          }
           onChange={(start, end) => {
             setStartMinute(start);
             setEndMinute(end);

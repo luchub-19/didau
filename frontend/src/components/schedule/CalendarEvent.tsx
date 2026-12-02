@@ -41,6 +41,8 @@ export interface CalendarEventProps {
   /** Dịch dọc khi đang di (px) — chỉ đổi `transform` trong lúc kéo. */
   offsetY?: number;
   conflict?: { messages: string[] } | null;
+  /** Bật hiệu ứng nháy đỏ nổi bật ngắn khi người dùng bấm "Jump to conflict". */
+  highlightConflict?: boolean;
   /** Đang được kéo (nổi lên, có bóng, nhãn giờ trên đầu). */
   dragging?: boolean;
   /** Con trỏ ra ngoài lưới: thả = huỷ. */
@@ -66,6 +68,7 @@ export const CalendarEvent: React.FC<CalendarEventProps> = ({
   widthPct,
   offsetY = 0,
   conflict = null,
+  highlightConflict = false,
   dragging = false,
   dragOutside = false,
   ghost = false,
@@ -96,10 +99,12 @@ export const CalendarEvent: React.FC<CalendarEventProps> = ({
   };
 
   const tone = [
-    'absolute rounded-field border-l-[3px] bg-accent-soft text-left text-ink',
+    'absolute rounded-field border-l-[3px] text-left text-ink transition-shadow duration-200',
+    hasConflict ? 'bg-danger-soft/90' : 'bg-accent-soft',
     dragging ? '' : 'overflow-hidden',
     CAT_BORDER[category] ?? CAT_BORDER.OTHER,
-    hasConflict ? 'outline outline-1 -outline-offset-1 outline-danger' : '',
+    hasConflict ? 'outline outline-2 -outline-offset-2 outline-danger' : '',
+    hasConflict && highlightConflict ? 'conflict-spotlight z-content' : '',
   ].join(' ');
 
   if (ghost) {
@@ -115,6 +120,7 @@ export const CalendarEvent: React.FC<CalendarEventProps> = ({
       data-event-id={item.id}
       data-density={density}
       data-conflict={hasConflict ? 'true' : undefined}
+      data-conflict-highlight={hasConflict && highlightConflict ? 'true' : undefined}
       aria-label={label}
       title={conflict?.messages.join('\n') || undefined}
       className={`${tone} group select-none px-2 [-webkit-touch-callout:none] focus-visible:z-content focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent ${
