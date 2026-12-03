@@ -498,7 +498,13 @@
     {
      "file": "pho-le-nguyen-trai-1.webp",
      "kind": "cover",
-     "source": ""
+     "source": "commons",
+     "credit": {
+      "author": "GiveMeMollusks",
+      "license": "CC0",
+      "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Two_bowls_of_ph%E1%BB%9F_b%C3%B2_with_various_toppings.jpg"
+     }
     },
     {
      "file": "pho-le-nguyen-trai-2.webp",
@@ -544,7 +550,13 @@
     {
      "file": "maison-marou-1.webp",
      "kind": "cover",
-     "source": ""
+     "source": "commons",
+     "credit": {
+      "author": "Crcolas",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Maison_Marou_Ho_Chi_Minh_City.jpg"
+     }
     },
     {
      "file": "maison-marou-2.webp",

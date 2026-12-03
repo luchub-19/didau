@@ -79,3 +79,4 @@ docs/proposal/
 # Script host demo cục bộ (máy cá nhân, không đưa lên repo)
 scripts/host_local.sh
 scripts/host_local/
+HANDOFF.md

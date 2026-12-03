@@ -47,7 +47,7 @@ import { InternalReviews, reviewKeyFor } from '../reviews';
 import { GooglePlaceCard } from '../map/GooglePlaceCard';
 import { MapEmbed } from '../map/MapEmbed';
 import { flyToPlace } from '../map/flyToPlace';
-import { brandPhoto } from '../../brands/brands';
+import { brandPhoto, matchBrandKeyByName } from '../../brands/brands';
 import { useBrandData } from '../../brands/useBrandData';
 import { PhotoGallery, type GalleryPhoto } from './PhotoGallery';
 
@@ -151,7 +151,7 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
   );
   // Tầng 3 (T-118): không có ảnh tuyển chọn mà quán thuộc thương hiệu có ảnh hợp lệ → một ảnh thương hiệu kèm ghi công
   const brandKey = existing?.brand_key || poi?.brand_key || null;
-  const brandData = useBrandData(Boolean(brandKey));
+  const brandData = useBrandData(true);
   const photos = useMemo<GalleryPhoto[]>(() => {
     const own = curated
       ? curatedPhotos(curated, curatedData).map((p) => ({
@@ -168,7 +168,8 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
       credit: p.credit,
     }));
     if (open.length > 0) return open;
-    const brand = brandPhoto(brandKey, brandData);
+    const resolvedBrandKey = brandKey || matchBrandKeyByName(name, brandData);
+    const brand = brandPhoto(resolvedBrandKey, brandData);
     return brand
       ? [
           {

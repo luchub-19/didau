@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import '../i18n';
 import i18n from 'i18next';
-import { brandPhoto, loadBrands, type BrandData } from '../brands/brands';
+import { brandPhoto, loadBrands, matchBrandKeyByName, type BrandData } from '../brands/brands';
 import { PhotoGallery } from '../components/places/PhotoGallery';
 import { itemFromPoi } from '../room/discovery';
 import { placeThumb } from '../room/placeView';
@@ -51,6 +51,62 @@ describe('brandPhoto', () => {
     for (const key of ['__proto__', 'constructor', 'toString', 'hasOwnProperty']) {
       expect(brandPhoto(key, BRANDS)).toBeNull();
     }
+  });
+});
+
+describe('matchBrandKeyByName', () => {
+  const SAMPLE_BRANDS: BrandData = {
+    brands: {
+      kfc: BRANDS.brands.kfc,
+      'highlands-coffee': {
+        file: 'highlands-coffee.webp',
+        thumb: 'highlands-coffee.thumb.webp',
+        name: 'Highlands Coffee',
+        qid: 'Q5759361',
+        author: 'Chainwit.',
+        license: 'CC BY 4.0',
+      },
+      'trung-nguyen': {
+        file: 'trung-nguyen.webp',
+        thumb: 'trung-nguyen.thumb.webp',
+        name: 'Trung Nguyên',
+        qid: 'Q3541154',
+        author: 'Dragfyre',
+        license: 'CC BY-SA 3.0',
+      },
+      'trung-nguyen-legend-cafe': {
+        file: 'trung-nguyen.webp',
+        thumb: 'trung-nguyen.thumb.webp',
+        name: 'Trung Nguyen Legend Café',
+        qid: 'Q3541154',
+        author: 'Dragfyre',
+        license: 'CC BY-SA 3.0',
+      },
+      winmart: {
+        file: 'winmart.webp',
+        thumb: 'winmart.thumb.webp',
+        name: 'WinMart',
+        qid: 'Q113236478',
+        author: 'Phan Minh Tuấn',
+        license: 'CC BY-SA 4.0',
+      },
+    },
+  };
+
+  it('khớp tên thương hiệu theo ranh giới từ và ưu tiên tên dài hơn', () => {
+    expect(matchBrandKeyByName('KFC', SAMPLE_BRANDS)).toBe('kfc');
+    expect(matchBrandKeyByName('KFC Nguyễn Kiệm', SAMPLE_BRANDS)).toBe('kfc');
+    expect(matchBrandKeyByName('Highlands Coffee - Vincom', SAMPLE_BRANDS)).toBe('highlands-coffee');
+    expect(matchBrandKeyByName('Trung Nguyên Legend', SAMPLE_BRANDS)).toBe('trung-nguyen');
+    expect(matchBrandKeyByName('Cà phê Trung Nguyen Legend Cafe Q1', SAMPLE_BRANDS)).toBe('trung-nguyen-legend-cafe');
+  });
+
+  it('không khớp nhầm chuỗi con nằm giữa từ khác và trả null khi thiếu dữ liệu', () => {
+    expect(matchBrandKeyByName('XKFCY', SAMPLE_BRANDS)).toBeNull();
+    expect(matchBrandKeyByName('MyWinMartPlace', SAMPLE_BRANDS)).toBeNull();
+    expect(matchBrandKeyByName('', SAMPLE_BRANDS)).toBeNull();
+    expect(matchBrandKeyByName(null, SAMPLE_BRANDS)).toBeNull();
+    expect(matchBrandKeyByName('KFC', null)).toBeNull();
   });
 });
 

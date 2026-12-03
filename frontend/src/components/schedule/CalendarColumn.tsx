@@ -598,20 +598,45 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
 
   return (
     <section data-testid="calendar-column" aria-label={t('calendar.region')} className="relative">
-      {/* Đầu cột dính: tiêu đề + khung giờ, chip xung đột, ngân sách */}
-      <div ref={headerRef} className="sticky top-0 z-content -mx-4 -mt-4 space-y-3 border-b border-line/60 bg-surface px-4 pb-3 pt-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-body font-semibold leading-tight text-ink tabular-nums" data-testid="calendar-title">
-            {title}
-          </h3>
+      {/* Đầu cột dính: tiêu đề + khung giờ + dự phòng trên 1 hàng gọn, chip xung đột */}
+      <div ref={headerRef} className="sticky top-0 z-content -mx-4 -mt-4 space-y-1.5 border-b border-line/60 bg-surface px-4 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+            <h3 className="text-body font-semibold leading-tight text-ink tabular-nums" data-testid="calendar-title">
+              {title}
+            </h3>
+            {summary && (
+              <p
+                data-testid="calendar-feasibility"
+                data-kind={summary.kind}
+                className={`inline-flex min-h-[24px] items-center gap-1 rounded-field px-2 py-0.5 text-caption font-semibold tabular-nums ${
+                  summary.kind === 'spare' ? 'text-ink-2' : 'bg-warning-soft text-ink'
+                }`}
+              >
+                {summary.kind === 'spare' ? (
+                  <Clock size={13} aria-hidden="true" className="shrink-0 text-ink-3" />
+                ) : (
+                  <WarningCircle size={13} weight="fill" aria-hidden="true" className="shrink-0 text-warning" />
+                )}
+                <span>
+                  {summary.kind === 'short'
+                    ? t('algo.travel.sumShort', { count: summary.count })
+                    : summary.kind === 'over'
+                      ? t('algo.travel.sumOver', { minutes: formatMinutes(summary.minutes, lang) })
+                      : t('algo.travel.sumSpare', { minutes: formatMinutes(summary.minutes, lang) })}
+                  {travel.estimated && <span className="font-normal text-ink-2"> {t('algo.travel.estimated')}</span>}
+                </span>
+              </p>
+            )}
+          </div>
           {effectiveConflictCount > 0 && (
             <button
               type="button"
               onClick={focusFirstConflict}
               data-testid="calendar-conflicts"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-chip px-3 text-caption font-semibold text-danger hover:bg-danger-soft"
+              className="inline-flex min-h-[32px] items-center gap-1.5 rounded-chip px-2.5 text-caption font-semibold text-danger hover:bg-danger-soft"
             >
-              <WarningCircle size={16} weight="fill" aria-hidden="true" />
+              <WarningCircle size={15} weight="fill" aria-hidden="true" />
               {t('calendar.conflicts', { count: effectiveConflictCount })}
             </button>
           )}
@@ -656,29 +681,6 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
             </div>
           </div>
         )}
-        {summary && (
-          <p
-            data-testid="calendar-feasibility"
-            data-kind={summary.kind}
-            className={`inline-flex min-h-[28px] items-center gap-1.5 rounded-field px-2 text-caption font-semibold tabular-nums ${
-              summary.kind === 'spare' ? 'text-ink-2' : 'bg-warning-soft text-ink'
-            }`}
-          >
-            {summary.kind === 'spare' ? (
-              <Clock size={14} aria-hidden="true" className="shrink-0 text-ink-3" />
-            ) : (
-              <WarningCircle size={14} weight="fill" aria-hidden="true" className="shrink-0 text-warning" />
-            )}
-            <span>
-              {summary.kind === 'short'
-                ? t('algo.travel.sumShort', { count: summary.count })
-                : summary.kind === 'over'
-                  ? t('algo.travel.sumOver', { minutes: formatMinutes(summary.minutes, lang) })
-                  : t('algo.travel.sumSpare', { minutes: formatMinutes(summary.minutes, lang) })}
-              {travel.estimated && <span className="font-normal text-ink-2"> {t('algo.travel.estimated')}</span>}
-            </span>
-          </p>
-        )}
         {tray}
       </div>
 
@@ -689,7 +691,7 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
           <Skeleton className="h-16 w-full rounded-field" />
         </div>
       ) : (
-        <div className="py-2">
+        <div className="pt-1 pb-2">
           <div
             ref={gridRef}
             data-testid="calendar-grid"

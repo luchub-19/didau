@@ -44,6 +44,52 @@ export function brandsLoaded(): BrandData | null {
   return cache;
 }
 
+/** Chuẩn hoá chữ không dấu, chữ thường, chỉ giữ chữ và số để so khớp tên thương hiệu. */
+function foldBrandText(text: string): string {
+  return text
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/**
+ * Suy đoán `brand_key` từ tên quán theo ranh giới từ (khi quán thêm thủ công thiếu `brand_key`).
+ * Ưu tiên tên thương hiệu khớp dài nhất; bỏ qua ứng viên < 3 ký tự để tránh trùng nhầm.
+ */
+export function matchBrandKeyByName(
+  name: string | null | undefined,
+  data: BrandData | null = cache,
+): string | null {
+  if (!name || !data) return null;
+  const foldedName = foldBrandText(name);
+  if (!foldedName) return null;
+
+  let bestKey: string | null = null;
+  let bestLen = 0;
+
+  for (const [key, entry] of Object.entries(data.brands)) {
+    const candidates = [foldBrandText(entry.name), foldBrandText(key.replace(/-/g, ' '))];
+    for (const cand of candidates) {
+      if (cand.length < 3) continue;
+      const matched =
+        foldedName === cand ||
+        foldedName.startsWith(`${cand} `) ||
+        foldedName.endsWith(` ${cand}`) ||
+        foldedName.includes(` ${cand} `);
+      if (matched && cand.length > bestLen) {
+        bestLen = cand.length;
+        bestKey = key;
+      }
+    }
+  }
+
+  return bestKey;
+}
+
 /** Ảnh của thương hiệu `brandKey`; `null` nếu thiếu khoá, chưa nạp, hoặc thương hiệu không có ảnh hợp lệ. */
 export function brandPhoto(brandKey: string | null | undefined, data: BrandData | null = cache): BrandPhoto | null {
   if (!brandKey || !data) return null;
