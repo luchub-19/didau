@@ -59,7 +59,9 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
   const city = useRoomStore((s) => s.room?.city);
   const [location, setLocation] = useState<PlaceLocation | null>(null);
   const [locationError, setLocationError] = useState<string | null>(null);
-  const picking = usePinPickStore((s) => s.active);
+  const pinActive = usePinPickStore((s) => s.active);
+  const pinOwner = usePinPickStore((s) => s.owner);
+  const picking = pinActive && pinOwner === 'place';
   const pinResult = usePinPickStore((s) => s.result);
 
   useEffect(() => {
@@ -72,7 +74,7 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
   // Ghim xong trên bản đồ → nhận toạ độ, form hiện lại
   useEffect(() => {
     if (!pinResult || !isOpen) return;
-    const point = usePinPickStore.getState().consume();
+    const point = usePinPickStore.getState().consume('place');
     if (point) {
       setLocation({ lat: point.lat, lng: point.lng, via: 'pin', address: null });
       setLocationError(null);
@@ -81,17 +83,19 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
 
   // Form bị đóng/huỷ khi đang ghim → tắt chế độ ghim
   useEffect(() => {
-    if (!isOpen && usePinPickStore.getState().active) usePinPickStore.getState().cancel();
+    const st = usePinPickStore.getState();
+    if (!isOpen && st.active && st.owner === 'place') st.cancel();
   }, [isOpen]);
   useEffect(
     () => () => {
-      if (usePinPickStore.getState().active) usePinPickStore.getState().cancel();
+      const st = usePinPickStore.getState();
+      if (st.active && st.owner === 'place') st.cancel();
     },
     [],
   );
 
   const startPinPick = () => {
-    usePinPickStore.getState().start(location ? { lat: location.lat, lng: location.lng } : null);
+    usePinPickStore.getState().start(location ? { lat: location.lat, lng: location.lng } : null, 'place');
     onRevealMap?.();
   };
 

@@ -28,7 +28,7 @@ import {
   CENTER_RADIUS_SOURCE,
   syncCenterRadius,
 } from '../components/algo/CenterRadiusLayer';
-import { OriginRow } from '../components/algo/OriginSetting';
+import { OriginRow, OriginSetting } from '../components/algo/OriginSetting';
 import { MemberList } from '../components/room/MemberList';
 import { DiscoveryCard } from '../components/places/DiscoveryCard';
 import { DiscoveryRails } from '../components/places/DiscoveryRails';
@@ -616,6 +616,17 @@ describe('OriginSetting', () => {
     );
     expect(html.match(/data-testid="origin-dot"/g)).toHaveLength(1);
     expect(html).toContain('Đã chia sẻ nơi xuất phát');
+  });
+
+  it('OriginSetting: bỏ tìm địa điểm, thay bằng chọn vị trí trên bản đồ (classic)', () => {
+    const html = renderToStaticMarkup(
+      <OriginSetting room={mockRoom} isOpen={true} onClose={() => {}} onSkip={() => {}} required />,
+    );
+    expect(html).not.toContain('origin-toggle-search');
+    expect(html).not.toContain('Hoặc tìm một địa điểm');
+    expect(html).toContain('data-testid="origin-pick-on-map"');
+    expect(html).toContain('Hoặc chọn vị trí trên bản đồ');
+    expect(html).toContain('Tôi không muốn chia sẻ vị trí');
   });
 });
 
