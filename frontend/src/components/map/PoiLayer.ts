@@ -362,19 +362,28 @@ export function showBrandOnMap(map: MapLibreMap, focus: BrandFocus | null): void
   }
 }
 
-/**
- * Màu lớp quán trên bản đồ: LUÔN bảng màu sáng (màu loại đậm, glyph + viền chữ trắng) ở cả hai theme — nền Liberty
- * không đổi theo theme nên chữ sáng viền tối ở theme tối trông nặng (người dùng chốt "giữ trắng" 2026-11-15).
- */
 const MAP_COLORS = { category: CATEGORY_COLORS, surface: '#FFFFFF' };
 
-/** Màu chữ tên quán theo category (bảng sáng cố định). */
-function mapTextColor(): ExpressionSpecification {
+const DARK_CATEGORY_COLORS: Record<PlaceCategory, string> = {
+  FOOD: '#FB923C',
+  DRINK: '#34D399',
+  ENTERTAINMENT: '#C084FC',
+  SIGHTSEEING: '#60A5FA',
+  ACCOMMODATION: '#FB7185',
+  SHOPPING: '#2DD4BF',
+  OTHER: '#CBD5E1',
+};
+
+const POI_LABEL_LAYERS = [POI_ICON_LAYER, POI_BRAND_LAYER, POI_SELECTED_LAYER] as const;
+
+/** Màu chữ tên quán theo category & theme. */
+function mapTextColor(theme: 'light' | 'dark' = 'light'): ExpressionSpecification {
+  const palette = theme === 'dark' ? DARK_CATEGORY_COLORS : CATEGORY_COLORS;
   return [
     'match',
     ['get', 'c'],
-    ...Object.entries(CATEGORY_COLORS).flat(),
-    CATEGORY_COLORS.OTHER,
+    ...Object.entries(palette).flat(),
+    palette.OTHER,
   ] as unknown as ExpressionSpecification;
 }
 
@@ -383,6 +392,8 @@ export interface InstallPoiLayerOptions {
   city?: string | null;
   /** Lớp nằm trên (quán của phòng): bấm trúng lớp này thì nhường, không mở thẻ POI. */
   yieldTo?: string[];
+  /** Theme hiện tại để màu chữ/viền quán đúng ngay từ frame đầu. */
+  theme?: 'light' | 'dark';
 }
 
 export function installPoiLayer(
@@ -391,12 +402,14 @@ export function installPoiLayer(
   options: InstallPoiLayerOptions = {},
 ): void {
   hideBasemapPois(map);
+  const theme = options.theme ?? 'light';
   const colors = MAP_COLORS;
   registerPoiImages(map, colors);
 
   map.addSource(POI_SOURCE, { type: 'geojson', data: poiDataUrl(options.city) });
   const filters = poiLayerFilters(null);
-  const textColor = mapTextColor();
+  const textColor = mapTextColor(theme);
+  const haloColor = theme === 'dark' ? '#0F172A' : colors.surface;
 
   map.addLayer({
     id: POI_DOT_LAYER,
@@ -432,7 +445,7 @@ export function installPoiLayer(
     },
     paint: {
       'text-color': textColor,
-      'text-halo-color': colors.surface,
+      'text-halo-color': haloColor,
       'text-halo-width': 1.5,
     },
   });
@@ -458,7 +471,7 @@ export function installPoiLayer(
     },
     paint: {
       'text-color': textColor,
-      'text-halo-color': colors.surface,
+      'text-halo-color': haloColor,
       'text-halo-width': 1.5,
     },
   });
@@ -483,7 +496,7 @@ export function installPoiLayer(
     },
     paint: {
       'text-color': textColor,
-      'text-halo-color': colors.surface,
+      'text-halo-color': haloColor,
       'text-halo-width': 2,
     },
   });
@@ -554,10 +567,13 @@ export function highlightPoi(map: MapLibreMap, externalId: string | null): void 
   applyFilters(map);
 }
 
-/**
- * Đổi giao diện sáng/tối: lớp quán giữ bảng màu sáng cố định (`MAP_COLORS`) nên không có gì để đổi. Giữ hàm để
- * MapView gọi chung với các lớp khác; nếu sau này nền bản đồ có bản tối thì dựng lại ảnh + màu chữ ở đây.
- */
-export function updatePoiLayerTheme(map: MapLibreMap): void {
-  void map;
+/** Cập nhật màu chữ và viền halo tên quán khi đổi theme sáng/tối. */
+export function updatePoiLayerTheme(map: MapLibreMap, theme: 'light' | 'dark' = 'light'): void {
+  const textColor = mapTextColor(theme);
+  const haloColor = theme === 'dark' ? '#0F172A' : '#FFFFFF';
+  for (const layerId of POI_LABEL_LAYERS) {
+    if (!map.getLayer(layerId)) continue;
+    map.setPaintProperty(layerId, 'text-color', textColor);
+    map.setPaintProperty(layerId, 'text-halo-color', haloColor);
+  }
 }

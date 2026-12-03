@@ -86,7 +86,6 @@ export function updateRouteSource(
  * Cập nhật màu đường kẻ lộ trình theo CSS variables khi đổi theme.
  */
 export function updateRouteLayerTheme(map: MapLibreMap): void {
-  if (!map.isStyleLoaded()) return;
   const casingColor = getCssColor('--color-ink', '#1C1917');
   const accentColor = getCssColor('--color-accent', '#0D9488');
 

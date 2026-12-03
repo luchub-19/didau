@@ -3,6 +3,7 @@ import type {
   ChatTag,
   ConflictAlert,
   Member,
+  OriginVisibility,
   Place,
   Room,
   ScheduleItem,
@@ -60,10 +61,13 @@ export interface MemberJoinedPayload {
   member: Member;
 }
 
-/** CR-11: thành viên đổi/xoá vị trí xuất phát. Chỉ có cờ, không bao giờ có toạ độ. */
+/** CR-11: thành viên đổi/xoá vị trí xuất phát hoặc mức hiển thị. Chỉ gửi toạ độ công khai khi != HIDDEN. */
 export interface MemberUpdatedPayload {
   member_id: string;
   has_origin: boolean;
+  origin_visibility?: OriginVisibility;
+  public_origin_lat?: number | null;
+  public_origin_lng?: number | null;
 }
 
 /**

@@ -144,35 +144,6 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
   const [rightTab, setRightTab] = useState<DesktopRightTab>('map');
   const [mobileTab, setMobileTab] = useState<MobileActivityTab>('activities');
 
-  // Cho phép người dùng từ chối chia sẻ vị trí để vẫn vào phòng vote (sẽ bị loại khỏi OMP hoà phiếu)
-  const originSkipStorageKey =
-    room && currentMember ? `tripper.origin.skipped.${room.id}.${currentMember.id}` : null;
-  const [originSkipped, setOriginSkipped] = useState(false);
-
-  useEffect(() => {
-    if (!originSkipStorageKey) {
-      setOriginSkipped(false);
-      return;
-    }
-    try {
-      setOriginSkipped(window.sessionStorage.getItem(originSkipStorageKey) === '1');
-    } catch {
-      setOriginSkipped(false);
-    }
-  }, [originSkipStorageKey]);
-
-  const handleSkipOrigin = () => {
-    if (originSkipStorageKey) {
-      try {
-        window.sessionStorage.setItem(originSkipStorageKey, '1');
-      } catch {
-        // Ignore storage errors
-      }
-    }
-    setOriginSkipped(true);
-    toast.info(t('algo.origin.skippedToast'));
-  };
-
   // Quản lý xác nhận xoá quán qua ConfirmSheet (DESIGN §5)
   const [placeToDelete, setPlaceToDelete] = useState<string | null>(null);
   const [isDeletingPlace, setIsDeletingPlace] = useState(false);
@@ -600,12 +571,10 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
         />
       }
     >
-      {/* CR-18: hỏi nơi xuất phát khi vào phòng; cho phép chọn không chia sẻ để vào vote (loại khỏi OMP) */}
       <OriginSetting
         room={room}
-        isOpen={currentMember != null && !hasMyOrigin(currentMember) && !originSkipped}
+        isOpen={currentMember != null && !hasMyOrigin(currentMember)}
         onClose={() => {}}
-        onSkip={handleSkipOrigin}
         required
       />
       {/* Bo cuc linh hoat 2 cot <-> 3 cot khi mo Focus Discussion (T2.1) */}

@@ -100,20 +100,31 @@ class MemberJoinedEvent(DomainEvent):
 
 
 class MemberUpdatedEvent(DomainEvent):
-    """Sự kiện thành viên đổi/xoá vị trí xuất phát (MEMBER_UPDATED, CR-11).
+    """Sự kiện thành viên đổi/xoá vị trí xuất phát hoặc mức hiển thị (MEMBER_UPDATED, CR-11).
 
-    Chỉ mang cờ `has_origin`: toạ độ là riêng tư, không bao giờ đi qua WebSocket.
+    Khi `origin_visibility == 'HIDDEN'` hoặc chưa có toạ độ, payload giữ tối giản chỉ có `has_origin`.
     """
 
     member_id: UUID
     has_origin: bool
+    origin_visibility: str = "HIDDEN"
+    public_origin_lat: float | None = None
+    public_origin_lng: float | None = None
 
     @property
     def event_type(self) -> str:
         return "MEMBER_UPDATED"
 
     def to_envelope_payload(self) -> dict[str, Any]:
-        return {"member_id": str(self.member_id), "has_origin": self.has_origin}
+        payload: dict[str, Any] = {
+            "member_id": str(self.member_id),
+            "has_origin": self.has_origin,
+        }
+        if self.has_origin and self.origin_visibility != "HIDDEN":
+            payload["origin_visibility"] = self.origin_visibility
+            payload["public_origin_lat"] = self.public_origin_lat
+            payload["public_origin_lng"] = self.public_origin_lng
+        return payload
 
 
 class GroupCenterUpdatedEvent(DomainEvent):

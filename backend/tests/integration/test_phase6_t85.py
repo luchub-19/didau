@@ -6,6 +6,7 @@ nên cũng chứng minh handler đánh giá xung đột (session riêng) không 
 
 import asyncio
 import json
+import math
 from collections.abc import AsyncGenerator, Generator
 from typing import Any
 
@@ -253,6 +254,105 @@ def test_origin_clear_and_validation(client: TestClient) -> None:
         ).status_code
         == 401
     )
+
+
+def _haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    r = 6371.0088
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lng2 - lng1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(a))
+
+
+def test_origin_visibility_modes_rest_and_ws(client: TestClient) -> None:
+    """3-tier origin_visibility: HIDDEN (default) / AREA (blurred 450-900m) / EXACT."""
+    host_room = _room(client)
+    rid = host_room["id"]
+    a_id = host_room["host_id"]
+    a_h = host_room["host"]
+    b = _join(client, host_room, "Bao")
+
+    with client.websocket_connect(f"/ws/rooms/{rid}?token={b['token']}") as b_ws:
+        b_ws.send_json({"type": "SUBSCRIBE_ROOM", "payload": {}})
+        _drain_until_pong(b_ws)
+
+        # 1) AREA mode: exposes blurred public_origin_lat/lng, never true home, no origin_lat/lng key
+        res_area = client.patch(
+            f"/api/v1/rooms/{rid}/members/me",
+            headers=a_h,
+            json={"origin_lat": A_LAT, "origin_lng": A_LNG, "origin_visibility": "AREA"},
+        )
+        assert res_area.status_code == 200
+        own_area = res_area.json()
+        assert own_area["origin_visibility"] == "AREA"
+        assert (own_area["origin_lat"], own_area["origin_lng"]) == (A_LAT, A_LNG)
+        assert own_area["public_origin_lat"] is not None
+        assert own_area["public_origin_lng"] is not None
+
+        dist_km = _haversine_km(A_LAT, A_LNG, own_area["public_origin_lat"], own_area["public_origin_lng"])
+        assert 0.40 <= dist_km <= 0.95, f"AREA offset out of range: {dist_km:.3f} km"
+
+        detail_area = client.get(f"/api/v1/rooms/{rid}", headers=b["h"]).json()
+        a_entry_area = next(m for m in detail_area["members"] if m["id"] == a_id)
+        assert a_entry_area["origin_visibility"] == "AREA"
+        assert a_entry_area["public_origin_lat"] == own_area["public_origin_lat"]
+        assert a_entry_area["public_origin_lng"] == own_area["public_origin_lng"]
+        _assert_no_origin_of(detail_area, a_id)
+
+        msgs = _drain_until_pong(b_ws)
+        upd_area = next(m for m in msgs if m["type"] == "MEMBER_UPDATED")
+        assert upd_area["payload"] == {
+            "member_id": a_id,
+            "has_origin": True,
+            "origin_visibility": "AREA",
+            "public_origin_lat": own_area["public_origin_lat"],
+            "public_origin_lng": own_area["public_origin_lng"],
+        }
+
+        # 2) EXACT mode: exposes exact coords via public_origin_lat/lng
+        res_exact = client.patch(
+            f"/api/v1/rooms/{rid}/members/me",
+            headers=a_h,
+            json={"origin_lat": A_LAT, "origin_lng": A_LNG, "origin_visibility": "EXACT"},
+        )
+        assert res_exact.status_code == 200
+        own_exact = res_exact.json()
+        assert own_exact["origin_visibility"] == "EXACT"
+        assert (own_exact["public_origin_lat"], own_exact["public_origin_lng"]) == (A_LAT, A_LNG)
+
+        msgs = _drain_until_pong(b_ws)
+        upd_exact = next(m for m in msgs if m["type"] == "MEMBER_UPDATED")
+        assert upd_exact["payload"] == {
+            "member_id": a_id,
+            "has_origin": True,
+            "origin_visibility": "EXACT",
+            "public_origin_lat": A_LAT,
+            "public_origin_lng": A_LNG,
+        }
+
+        # 3) Switch back EXACT -> HIDDEN: clears public_origin_* on REST and broadcasts minimal WS
+        res_hidden = client.patch(
+            f"/api/v1/rooms/{rid}/members/me",
+            headers=a_h,
+            json={"origin_lat": A_LAT, "origin_lng": A_LNG, "origin_visibility": "HIDDEN"},
+        )
+        assert res_hidden.status_code == 200
+        own_hidden = res_hidden.json()
+        assert own_hidden["origin_visibility"] == "HIDDEN"
+        assert own_hidden["public_origin_lat"] is None
+        assert own_hidden["public_origin_lng"] is None
+
+        detail_hidden = client.get(f"/api/v1/rooms/{rid}", headers=b["h"]).json()
+        a_entry_hidden = next(m for m in detail_hidden["members"] if m["id"] == a_id)
+        assert a_entry_hidden["origin_visibility"] == "HIDDEN"
+        assert a_entry_hidden["public_origin_lat"] is None
+        assert a_entry_hidden["public_origin_lng"] is None
+        _assert_no_origin_of(detail_hidden, a_id)
+
+        msgs = _drain_until_pong(b_ws)
+        upd_hidden = next(m for m in msgs if m["type"] == "MEMBER_UPDATED")
+        assert upd_hidden["payload"] == {"member_id": a_id, "has_origin": True}
 
 
 # ---------------------------------------------------------------- CR-13: state_version

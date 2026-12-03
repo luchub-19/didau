@@ -72,9 +72,13 @@ class IMemberRepository(ABC):
         """Cập nhật thời điểm hoạt động cuối cùng của thành viên."""
 
     async def set_origin(
-        self, member_id: UUID, origin_lat: float | None, origin_lng: float | None
+        self,
+        member_id: UUID,
+        origin_lat: float | None,
+        origin_lng: float | None,
+        origin_visibility: str | None = None,
     ) -> Any | None:
-        """Ghi vị trí xuất phát riêng của thành viên (cả hai None = xoá) (CR-11)."""
+        """Ghi vị trí xuất phát riêng và mức hiển thị của thành viên (cả hai toạ độ None = xoá) (CR-11)."""
         raise NotImplementedError
 
 

@@ -1,10 +1,10 @@
 // "Xuất phát từ đâu?" (DESIGN gđ6 §8, CR-11): hàng trong menu avatar + Sheet nhỏ.
 // Chia sẻ là TUỲ CHỌN. Nhóm chỉ thấy khu vực trung tâm; toạ độ của mình chỉ đi lên server, không hiện lại ở đâu cả.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Member, Poi, Room } from '../../types';
+import type { Member, OriginVisibility, Poi, Room } from '../../types';
 import { Button, Sheet, toast } from '../ui';
-import { CaretDown, MapPin } from '../ui/Icon';
+import { CaretDown, Compass, Eye, MapPin, ShieldCheck } from '../ui/Icon';
 import { MapSearchBox } from '../map/MapSearchBox';
 import { useAlgoStore } from '../../store/useAlgoStore';
 import { useMapStore } from '../../store/useMapStore';
@@ -56,22 +56,47 @@ export interface OriginSettingProps {
   room: Pick<Room, 'id' | 'origin_lat' | 'origin_lng' | 'city'>;
   isOpen: boolean;
   onClose: () => void;
-  /**
-   * CR-18: bước hỏi nơi xuất phát khi vào phòng; người dùng có thể chọn không chia sẻ (onSkip) để vào vote nhóm
-   * và sẽ bị loại khỏi công thức OMP hoà phiếu.
-   */
+  /** Bước bắt buộc hỏi nơi xuất phát khi vào/tạo phòng để tính toán điểm hẹn. */
   required?: boolean;
-  onSkip?: () => void;
 }
 
 type Busy = null | 'locating' | 'saving';
+
+const VISIBILITY_OPTIONS = [
+  {
+    id: 'HIDDEN',
+    labelKey: 'algo.origin.visibilityHidden',
+    descKey: 'algo.origin.visibilityHiddenDesc',
+    testId: 'origin-visibility-hidden',
+    Icon: ShieldCheck,
+  },
+  {
+    id: 'AREA',
+    labelKey: 'algo.origin.visibilityArea',
+    descKey: 'algo.origin.visibilityAreaDesc',
+    testId: 'origin-visibility-area',
+    Icon: Compass,
+  },
+  {
+    id: 'EXACT',
+    labelKey: 'algo.origin.visibilityExact',
+    descKey: 'algo.origin.visibilityExactDesc',
+    testId: 'origin-visibility-exact',
+    Icon: Eye,
+  },
+] as const satisfies readonly {
+  id: OriginVisibility;
+  labelKey: string;
+  descKey: string;
+  testId: string;
+  Icon: typeof ShieldCheck;
+}[];
 
 export const OriginSetting: React.FC<OriginSettingProps> = ({
   room,
   isOpen,
   onClose,
   required = false,
-  onSkip,
 }) => {
   const { t } = useTranslation();
   const me = useRoomStore((s) => s.currentMember);
@@ -81,7 +106,14 @@ export const OriginSetting: React.FC<OriginSettingProps> = ({
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
   const [showSearch, setShowSearch] = useState(false);
+  const [visibility, setVisibility] = useState<OriginVisibility>(me?.origin_visibility ?? 'HIDDEN');
   const shared = originStatus(me) === 'shared';
+
+  useEffect(() => {
+    if (me?.origin_visibility) {
+      setVisibility(me.origin_visibility);
+    }
+  }, [me?.origin_visibility]);
 
   const close = () => {
     clearSearch();
@@ -90,18 +122,15 @@ export const OriginSetting: React.FC<OriginSettingProps> = ({
     onClose();
   };
 
-  const handleSkip = () => {
-    clearSearch();
-    setError(null);
-    setShowSearch(false);
-    onSkip?.();
-  };
-
-  const save = async (point: { lat: number; lng: number } | null, label: string | null) => {
+  const save = async (
+    point: { lat: number; lng: number } | null,
+    label: string | null,
+    nextVisibility: OriginVisibility = visibility,
+  ) => {
     setBusy('saving');
     setError(null);
     try {
-      await updateMyOrigin(room.id, point);
+      await updateMyOrigin(room.id, point, nextVisibility);
       setOriginLabel(label);
       toast.success(point ? t('algo.origin.saved') : t('algo.origin.cleared'));
       close();
@@ -112,19 +141,37 @@ export const OriginSetting: React.FC<OriginSettingProps> = ({
     }
   };
 
+  const selectVisibility = async (nextVisibility: OriginVisibility) => {
+    setVisibility(nextVisibility);
+    if (me?.has_origin && me.origin_lat != null && me.origin_lng != null) {
+      setBusy('saving');
+      setError(null);
+      try {
+        await updateMyOrigin(room.id, { lat: me.origin_lat, lng: me.origin_lng }, nextVisibility);
+        toast.success(t('algo.origin.visibilitySaved'));
+      } catch (err: unknown) {
+        setError(describeApiError(err, t, 'UPDATE_ORIGIN_FAILED'));
+      } finally {
+        setBusy(null);
+      }
+    }
+  };
+
+  const activeVisOption = VISIBILITY_OPTIONS.find((opt) => opt.id === visibility) ?? VISIBILITY_OPTIONS[0];
+
   const shareCurrent = async () => {
     setBusy('locating');
     setError(null);
     try {
       const point = await locateOnce();
-      await save(point, t('algo.origin.currentLabel'));
+      await save(point, t('algo.origin.currentLabel'), visibility);
     } catch (failure: unknown) {
       setBusy(null);
       setError(failure === ('denied' satisfies GeoFailure) ? t('algo.origin.errDenied') : t('algo.origin.errUnavailable'));
     }
   };
 
-  const pick = (poi: Poi) => void save({ lat: poi.lat, lng: poi.lng }, poi.name);
+  const pick = (poi: Poi) => void save({ lat: poi.lat, lng: poi.lng }, poi.name, visibility);
 
   return (
     <Sheet
@@ -132,11 +179,42 @@ export const OriginSetting: React.FC<OriginSettingProps> = ({
       onClose={close}
       dismissible={!required}
       title={required ? t('algo.origin.requiredTitle') : t('algo.origin.sheetTitle')}
-      description={
-        required ? `${t('algo.origin.requiredDesc')} ${t('algo.origin.privacy')}` : t('algo.origin.privacy')
-      }
+      description={required ? t('algo.origin.requiredDesc') : undefined}
     >
       <div className="space-y-3 pb-2" data-testid="origin-setting" data-required={required}>
+        {/* Map visibility selector (HIDDEN / AREA / EXACT) */}
+        <div className="rounded-field border border-line bg-surface-2/60 p-2.5 space-y-2">
+          <div className="text-caption font-semibold text-ink">{t('algo.origin.visibilityLabel')}</div>
+          <div className="grid grid-cols-3 gap-1 rounded-field border border-line bg-surface p-1" role="radiogroup" aria-label={t('algo.origin.visibilityLabel')}>
+            {VISIBILITY_OPTIONS.map((opt) => {
+              const selected = visibility === opt.id;
+              const IconComp = opt.Icon;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  disabled={busy !== null}
+                  onClick={() => void selectVisibility(opt.id)}
+                  data-testid={opt.testId}
+                  className={`inline-flex min-h-[34px] items-center justify-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                    selected
+                      ? 'bg-accent text-ink shadow-xs'
+                      : 'text-ink-2 hover:bg-surface-2 hover:text-ink'
+                  }`}
+                >
+                  <IconComp size={13} weight={selected ? 'fill' : 'regular'} aria-hidden="true" />
+                  <span className="truncate">{t(opt.labelKey)}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-caption text-ink-2 leading-snug" data-testid="origin-visibility-desc">
+            {t(activeVisOption.descKey)}
+          </p>
+        </div>
+
         <Button
           variant="primary"
           fullWidth
@@ -155,7 +233,7 @@ export const OriginSetting: React.FC<OriginSettingProps> = ({
           </p>
         )}
 
-        {/* Tuỳ chọn phụ tối giản: tìm địa điểm + không muốn chia sẻ vị trí */}
+        {/* Tuỳ chọn phụ: tìm địa điểm */}
         <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 pt-1 text-caption">
           <button
             type="button"
@@ -167,21 +245,6 @@ export const OriginSetting: React.FC<OriginSettingProps> = ({
           >
             {t('algo.origin.searchLabel')}
           </button>
-
-          {onSkip && (
-            <>
-              <span className="text-line" aria-hidden="true">·</span>
-              <button
-                type="button"
-                onClick={handleSkip}
-                disabled={busy !== null}
-                data-testid="origin-skip"
-                className="text-ink-3 underline underline-offset-2 transition-colors hover:text-ink disabled:opacity-50"
-              >
-                {t('algo.origin.skip')}
-              </button>
-            </>
-          )}
         </div>
 
         {showSearch && (

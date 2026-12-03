@@ -125,7 +125,13 @@ export function useWebSocket(roomId?: string, session = 0) {
     });
 
     const unsubMemberUpdated = client.on<MemberUpdatedPayload>('MEMBER_UPDATED', (payload) => {
-      if (payload.member_id) useRoomStore.getState().applyMemberUpdated(payload.member_id, payload.has_origin);
+      if (payload.member_id) {
+        useRoomStore.getState().applyMemberUpdated(payload.member_id, payload.has_origin, {
+          origin_visibility: payload.origin_visibility,
+          public_origin_lat: payload.public_origin_lat,
+          public_origin_lng: payload.public_origin_lng,
+        });
+      }
     });
 
     const unsubGroupCenter = client.on<GroupCenterUpdatedPayload>('GROUP_CENTER_UPDATED', (payload) => {

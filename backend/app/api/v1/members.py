@@ -40,6 +40,9 @@ async def update_my_origin(
     """Cả hai toạ độ `null` = xoá; chỉ một `null` = 422. Phát WS `MEMBER_UPDATED {has_origin}`."""
     ensure_room_access(current_member, room_id)
     updated = await member_service.update_origin(
-        current_member, payload.origin_lat, payload.origin_lng
+        current_member,
+        payload.origin_lat,
+        payload.origin_lng,
+        payload.origin_visibility,
     )
     return SelfMemberResponse.model_validate(updated)

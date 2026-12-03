@@ -1,11 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { FairnessMode, OmpRecommendResponse, Place, SelfMember } from '../../types';
 import { useActivityStore } from '../../store/useActivityStore';
 import { useAlgoStore } from '../../store/useAlgoStore';
 import { buildOmpStageInputs, type ActivityItem } from '../../room/activities';
 import { Button } from '../ui';
-import { ArrowRight, CaretDown, CaretUp, Check, Compass, MapPin } from '../ui/Icon';
+import { ArrowRight, Check, Compass, MapPin } from '../ui/Icon';
 
 export interface MultiStageOmpCardProps {
   roomId: string;
@@ -51,8 +51,6 @@ export const MultiStageOmpCard: React.FC<MultiStageOmpCardProps> = ({
   const activities = propActivities ?? storeActivities;
   const fairnessMode = propFairnessMode ?? storeFairnessMode;
   const result = propRecommendation !== undefined ? propRecommendation : storeResult;
-
-  const [whyOpen, setWhyOpen] = useState(false);
 
   const { stages, hasCompetingStage } = useMemo(
     () => buildOmpStageInputs(activities, places),
@@ -138,12 +136,11 @@ export const MultiStageOmpCard: React.FC<MultiStageOmpCardProps> = ({
               {sourceLabel}
             </span>
           </div>
-          <p className="mt-0.5 text-xs text-ink-2">{t('workspace.omp.subtitle')}</p>
         </div>
       </div>
 
       {/* 3 Fairness Mode Tabs (khi >= 2 người chia sẻ vị trí) */}
-      {isMultiOrigin ? (
+      {isMultiOrigin && (
         <div className="grid grid-cols-3 gap-1 rounded-field border border-line bg-surface p-1" role="tablist">
           {MODES.map((m) => {
             const active = fairnessMode === m.id;
@@ -166,10 +163,6 @@ export const MultiStageOmpCard: React.FC<MultiStageOmpCardProps> = ({
             );
           })}
         </div>
-      ) : (
-        <p className="text-xs text-ink-2 bg-surface/80 rounded-field px-2.5 py-1.5 border border-line" data-testid="omp-single-origin-hint">
-          {t('workspace.omp.singleOriginHint')}
-        </p>
       )}
 
       {/* Recommended Stop Chain */}
@@ -198,36 +191,14 @@ export const MultiStageOmpCard: React.FC<MultiStageOmpCardProps> = ({
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-ink-2">
-          <span className="font-medium text-ink tabular-nums">
-            {t('workspace.omp.farthestSummary', { minutes: result.max_minutes ?? 0 })}
-            {result.saved_minutes_vs_minsum > 0 && (
-              <span className="ml-1.5 text-success font-semibold">
-                · {t('workspace.omp.savedSummary', { minutes: result.saved_minutes_vs_minsum })}
-              </span>
-            )}
-          </span>
-          {result.pruned_combinations > 0 && (
-            <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-ink-3 tabular-nums">
-              {t('workspace.omp.prunedSummary', { count: result.pruned_combinations })}
-            </span>
-          )}
-        </div>
+        <p className="text-caption font-medium text-ink-2" data-testid="omp-fairness-summary">
+          {t('workspace.omp.optimizedForMembers', { count: result.origin_count })}
+        </p>
       </div>
 
-      {/* Why details + Lock CTA */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => setWhyOpen((v) => !v)}
-          data-testid="omp-why-toggle"
-          className="inline-flex items-center gap-1 text-caption font-semibold text-accent-text hover:underline"
-        >
-          <span>{whyOpen ? t('workspace.omp.whyHide') : t('workspace.omp.whyToggle')}</span>
-          {whyOpen ? <CaretUp size={13} aria-hidden="true" /> : <CaretDown size={13} aria-hidden="true" />}
-        </button>
-
-        {isHost && (
+      {/* Lock CTA */}
+      {isHost && (
+        <div className="flex justify-end">
           <Button
             variant="primary"
             size="md"
@@ -239,22 +210,6 @@ export const MultiStageOmpCard: React.FC<MultiStageOmpCardProps> = ({
           >
             {t('workspace.omp.lockChain')}
           </Button>
-        )}
-      </div>
-
-      {whyOpen && (
-        <div className="rounded-field border border-line bg-surface p-2.5 space-y-2 text-caption" data-testid="omp-why-panel">
-          <p className="font-semibold text-ink">{t('workspace.omp.memberBreakdown')}</p>
-          <ul className="space-y-1.5">
-            {result.member_round_trips.map((m) => (
-              <li key={m.member_id} className="flex items-center justify-between gap-2 text-ink-2">
-                <span className="truncate font-medium text-ink">{m.nickname}</span>
-                <span className="shrink-0 tabular-nums">
-                  {m.minutes}&apos; · {m.km} km
-                </span>
-              </li>
-            ))}
-          </ul>
         </div>
       )}
     </section>

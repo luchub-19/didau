@@ -28,7 +28,12 @@ import {
   CENTER_RADIUS_SOURCE,
   syncCenterRadius,
 } from '../components/algo/CenterRadiusLayer';
-import { OriginRow } from '../components/algo/OriginSetting';
+import {
+  buildMemberOriginFeatures,
+  collectExactMemberMarkers,
+  collectGroupFitPoints,
+} from '../components/algo/MemberOriginsLayer';
+import { OriginRow, OriginSetting } from '../components/algo/OriginSetting';
 import { MemberList } from '../components/room/MemberList';
 import { DiscoveryCard } from '../components/places/DiscoveryCard';
 import { DiscoveryRails } from '../components/places/DiscoveryRails';
@@ -733,5 +738,78 @@ describe('i18n algo.*', () => {
   it('lỗi PLACE_LIMIT_REACHED có câu dịch VI và EN', () => {
     expect(vi.errors.PLACE_LIMIT_REACHED).toBeTruthy();
     expect(en.errors.PLACE_LIMIT_REACHED).toBeTruthy();
+  });
+});
+
+/* ---------- 3-tier member origin visibility ---------- */
+
+describe('member origin visibility (HIDDEN / AREA / EXACT)', () => {
+  const mkMember = (id: string, nickname: string, over: Partial<Member> = {}): Member =>
+    ({
+      id,
+      room_id: mockRoom.id,
+      nickname,
+      role: 'MEMBER',
+      is_active: true,
+      has_origin: true,
+      origin_visibility: 'HIDDEN',
+      public_origin_lat: null,
+      public_origin_lng: null,
+      joined_at: '',
+      ...over,
+    }) as Member;
+
+  it('buildMemberOriginFeatures: emits only AREA circles without permanent labels, excluding self/HIDDEN/EXACT', () => {
+    const members: Member[] = [
+      mkMember('self', 'Me', { origin_visibility: 'AREA', public_origin_lat: 10.77, public_origin_lng: 106.7 }),
+      mkMember('hidden', 'An', { origin_visibility: 'HIDDEN', public_origin_lat: null, public_origin_lng: null }),
+      mkMember('area', 'Binh', { origin_visibility: 'AREA', public_origin_lat: 10.78, public_origin_lng: 106.68 }),
+      mkMember('exact', 'Chi', { origin_visibility: 'EXACT', public_origin_lat: 10.76, public_origin_lng: 106.66 }),
+    ];
+
+    const fc = buildMemberOriginFeatures(members, 'self');
+    expect(fc.features).toHaveLength(1);
+    expect(fc.features[0]?.geometry.type).toBe('Polygon');
+    expect(fc.features[0]?.properties?.kind).toBe('area');
+    expect(fc.features[0]?.properties?.nickname).toBe('Binh');
+  });
+
+  it('collectExactMemberMarkers & collectGroupFitPoints gather EXACT friends, self, AREA rings, and room places', () => {
+    const members: Member[] = [
+      mkMember('self', 'Me', { origin_visibility: 'EXACT' }),
+      mkMember('hidden', 'An', { origin_visibility: 'HIDDEN', public_origin_lat: null, public_origin_lng: null }),
+      mkMember('area', 'Binh', { origin_visibility: 'AREA', public_origin_lat: 10.78, public_origin_lng: 106.68 }),
+      mkMember('exact', 'Chi', { origin_visibility: 'EXACT', public_origin_lat: 10.76, public_origin_lng: 106.66 }),
+    ];
+    const me = {
+      ...mkMember('self', 'Me'),
+      origin_lat: 10.77,
+      origin_lng: 106.7,
+    };
+
+    const exact = collectExactMemberMarkers(members, me);
+    expect(exact).toHaveLength(2);
+    expect(exact[0]).toMatchObject({ id: 'exact', nickname: 'Chi', isSelf: false });
+    expect(exact[1]).toMatchObject({ id: 'self', nickname: 'Me', isSelf: true });
+
+    const fit = collectGroupFitPoints(members, me, [
+      place('p1', 'self', { latitude: 10.775, longitude: 106.695 }),
+    ]);
+    // 1 self + 1 exact + 4 AREA extremes + 1 place = 7 points
+    expect(fit).toHaveLength(7);
+  });
+
+  it('OriginSetting renders 3 visibility options (HIDDEN / AREA / EXACT)', () => {
+    const html = renderToStaticMarkup(
+      <OriginSetting
+        room={{ id: mockRoom.id, origin_lat: null, origin_lng: null, city: 'HCM' }}
+        isOpen
+        onClose={() => {}}
+      />,
+    );
+    expect(html).toContain('origin-visibility-hidden');
+    expect(html).toContain('origin-visibility-area');
+    expect(html).toContain('origin-visibility-exact');
+    expect(html).toContain('origin-visibility-desc');
   });
 });

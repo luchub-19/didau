@@ -99,7 +99,6 @@ export function updateRoomPlacesSource(map: MapLibreMap, places: Place[]): void 
  * Cập nhật màu các layer quán trong phòng theo CSS variables khi đổi giao diện sáng/tối.
  */
 export function updateRoomPlacesLayerTheme(map: MapLibreMap): void {
-  if (!map.isStyleLoaded()) return;
   const accentColor = getCssColor('--color-accent', '#0D9488');
   const successColor = getCssColor('--color-success', '#047857');
   const inkColor = getCssColor('--color-ink', '#1C1917');

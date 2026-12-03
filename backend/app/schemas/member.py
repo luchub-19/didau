@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Self
+from typing import Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -7,9 +7,11 @@ from pydantic_core import PydanticCustomError
 
 from app.domain.enums import MemberRole
 
+OriginVisibility = Literal["HIDDEN", "AREA", "EXACT"]
+
 
 class MemberResponse(BaseModel):
-    """Thành viên ở dạng CÔNG KHAI: người khác chỉ thấy `has_origin`, không có toạ độ (CR-11)."""
+    """Thành viên ở dạng CÔNG KHAI: người khác chỉ thấy `has_origin` và toạ độ hiển thị tuỳ theo `origin_visibility`."""
 
     id: UUID
     room_id: UUID
@@ -18,6 +20,9 @@ class MemberResponse(BaseModel):
     role: MemberRole | str = Field(default=MemberRole.MEMBER)
     is_active: bool = True
     has_origin: bool = False
+    origin_visibility: OriginVisibility = "HIDDEN"
+    public_origin_lat: float | None = None
+    public_origin_lng: float | None = None
     joined_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -43,6 +48,9 @@ class RoomDetailMemberResponse(BaseModel):
     role: MemberRole | str = Field(default=MemberRole.MEMBER)
     is_active: bool = True
     has_origin: bool = False
+    origin_visibility: OriginVisibility = "HIDDEN"
+    public_origin_lat: float | None = None
+    public_origin_lng: float | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -50,11 +58,15 @@ class RoomDetailMemberResponse(BaseModel):
 class UpdateMyOriginRequest(BaseModel):
     """Payload `PATCH /rooms/{room_id}/members/me` (CR-11).
 
-    Cả hai phải có mặt trong body: cả hai `null` = xoá vị trí; chỉ một `null` hoặc thiếu = 422.
+    Cả hai phải có mặt trong body: cả hai `null` = xoá; chỉ một `null` hoặc thiếu = 422.
     """
 
     origin_lat: float | None = Field(..., ge=-90.0, le=90.0, description="Vĩ độ xuất phát")
     origin_lng: float | None = Field(..., ge=-180.0, le=180.0, description="Kinh độ xuất phát")
+    origin_visibility: OriginVisibility | None = Field(
+        default=None,
+        description="Mức hiển thị trên bản đồ bạn bè: HIDDEN | AREA | EXACT",
+    )
 
     @model_validator(mode="after")
     def _both_or_none(self) -> Self:

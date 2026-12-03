@@ -23,6 +23,7 @@ import {
 } from './RoomPlacesLayer';
 import { getCssColor } from './PoiLayer';
 import { installRouteLayer, updateRouteLayerTheme, updateRouteSource } from './RouteLayer';
+import { applyBasemapTheme } from './basemapTheme';
 import { useTheme } from '../../theme/useTheme';
 import { registerMapFlyer } from './flyToPlace';
 import { OriginPin } from './OriginPin';
@@ -31,6 +32,8 @@ import { usePinPickStore } from '../../store/usePinPickStore';
 import { MapSearchBox } from './MapSearchBox';
 import { GroupCenterWidget } from '../algo/GroupCenterWidget';
 import { syncCenterRadius } from '../algo/CenterRadiusLayer';
+import { collectGroupFitPoints } from '../algo/MemberOriginsLayer';
+import { MemberOriginMarkers } from '../algo/MemberOriginMarkers';
 import { buildRouteFeatures, syncAlgoRoutes } from '../algo/RouteLayer';
 import { useAlgoRoutes } from '../algo/useAlgoRoutes';
 import { OriginSetting } from '../algo/OriginSetting';
@@ -45,7 +48,7 @@ import { PlaceDetail } from '../places/PlaceDetail';
 import { useWorkspaceLayout } from '../shell/workspace';
 import { usePlaceUrlSync } from '../shell/useRoomTab';
 import { Button, EmptyState, Skeleton, toast } from '../ui';
-import { MapPin, Moped, WarningCircle } from '../ui/Icon';
+import { MapPin, Moped, Users, WarningCircle } from '../ui/Icon';
 
 /** Ghi công dữ liệu quán (Overture Maps Places, CDLA-Permissive-2.0) — tên riêng, không dịch. */
 const POI_ATTRIBUTION = '© <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a>';
@@ -80,6 +83,8 @@ export function MapView({
 }: MapViewProps) {
   const { t } = useTranslation();
   const { resolvedTheme } = useTheme();
+  const resolvedThemeRef = useRef(resolvedTheme);
+  resolvedThemeRef.current = resolvedTheme;
   const containerRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [mapReady, setMapReady] = useState(false);
@@ -94,6 +99,7 @@ export function MapView({
   const layout = useWorkspaceLayout();
   const { lang } = useLanguage();
   const currentMember = useRoomStore((s) => s.currentMember) as SelfMember | null;
+  const members = useRoomStore((s) => s.members);
   const groupCenter = useAlgoStore((s) => s.groupCenter);
   const showRadius = useAlgoStore((s) => s.showRadius);
   const radiusCenter = showRadius && centerVisible(groupCenter) ? groupCenter.center : null;
@@ -131,6 +137,7 @@ export function MapView({
     let styleTimeout: ReturnType<typeof setTimeout>;
 
     const build = (style: string | typeof FALLBACK_MAP_STYLE, isFallback: boolean) => {
+      let styleHasLoaded = false;
       const m = new maplibregl.Map({
         container,
         style: style as string,
@@ -158,25 +165,30 @@ export function MapView({
       };
 
       const switchToFallback = () => {
-        if (disposed || isFallback) return;
+        if (disposed || isFallback || styleHasLoaded) return;
         clearTimeout(styleTimeout);
         m.remove();
         build(FALLBACK_MAP_STYLE, true);
       };
 
       m.on('load', () => {
+        styleHasLoaded = true;
         clearTimeout(styleTimeout);
         try {
           // Ẩn POI nền nhóm mình thay thế + 3 lớp symbol quán (T-101); bấm trúng ghim quán của phòng thì nhường
           // Đang ghim vị trí quán tự thêm (T4.2): bấm quán không mở trang chi tiết
           const pinning = () => usePinPickStore.getState().active;
+          const initialTheme = resolvedThemeRef.current;
           installPoiLayer(m, (id) => !pinning() && useMapStore.getState().selectPoi(id), {
             yieldTo: [ROOM_PLACES_LAYER],
             city: initialCity.current,
+            theme: initialTheme,
           });
           attachNationwidePoiSync(m, initialCity.current);
           installRoomPlacesLayer(m, (id) => !pinning() && useMapStore.getState().selectPlace(id));
           installRouteLayer(m);
+          applyBasemapTheme(m, initialTheme);
+          updatePoiLayerTheme(m, initialTheme);
         } catch (err) {
           console.error('[MapView] loi dung lop du lieu', err);
         }
@@ -188,11 +200,11 @@ export function MapView({
       m.on('error', (e) => {
         const err = e.error as (Error & { status?: number }) | undefined;
         console.warn('[MapView] map error', err);
-        if (!m.isStyleLoaded() && !m.loaded()) switchToFallback();
+        if (!styleHasLoaded && !m.isStyleLoaded() && !m.loaded()) switchToFallback();
       });
-      if (!isFallback) styleTimeout = setTimeout(() => !m.loaded() && switchToFallback(), 8000);
+      if (!isFallback) styleTimeout = setTimeout(() => !styleHasLoaded && !m.loaded() && switchToFallback(), 8000);
       else styleTimeout = setTimeout(() => {
-        if (!m.loaded()) setMapError(t('map.error.loadStyle'));
+        if (!styleHasLoaded && !m.loaded()) setMapError(t('map.error.loadStyle'));
       }, 15000);
     };
 
@@ -274,11 +286,12 @@ export function MapView({
     });
   }, [map, mapReady]);
 
-  // Cap nhat mau layer pin/route tren ban do khi doi theme sang/toi
+  // Cap nhat mau layer pin/route/basemap tren ban do khi doi theme sang/toi
   useEffect(() => {
     if (!map || !mapReady) return;
     try {
-      updatePoiLayerTheme(map);
+      applyBasemapTheme(map, resolvedTheme);
+      updatePoiLayerTheme(map, resolvedTheme);
       updateRoomPlacesLayerTheme(map);
       updateRouteLayerTheme(map);
     } catch (err) {
@@ -297,6 +310,31 @@ export function MapView({
       console.warn('[MapView] loi ve vong tron tam nhom', err);
     }
   }, [map, mapReady, radiusLat, radiusLng, resolvedTheme]);
+
+  const fitPoints = useMemo(
+    () => collectGroupFitPoints(members, currentMember, places),
+    [members, currentMember, places],
+  );
+
+  const fitGroupOnMap = useCallback(() => {
+    if (!map || fitPoints.length === 0) return;
+    const reduce =
+      typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (fitPoints.length === 1) {
+      map.flyTo({ center: fitPoints[0], zoom: 14.5, duration: reduce ? 0 : 700, essential: true });
+      return;
+    }
+    const bounds = fitPoints.reduce(
+      (b, p) => b.extend(p),
+      new maplibregl.LngLatBounds(fitPoints[0], fitPoints[0]),
+    );
+    const h = map.getContainer().clientHeight;
+    map.fitBounds(bounds, {
+      padding: { top: 88, left: 48, right: 48, bottom: layout === 'mobile' ? Math.round(h * 0.5) : 72 },
+      maxZoom: 15,
+      duration: reduce ? 0 : 700,
+    });
+  }, [map, fitPoints, layout]);
 
   const scheduleItems = useScheduleStore((s) => s.items);
   const autoPlanPreview = useScheduleStore((s) => s.autoPlanPreview);
@@ -513,6 +551,29 @@ export function MapView({
         onChange={onOriginChange}
         onPermissionError={() => toast.error(t('map.onlyHostCanChangeOrigin'))}
       />
+
+      {/* Avatar vi tri thanh vien (EXACT / ban than) + vong khu vuc (AREA) + popup khi click */}
+      <MemberOriginMarkers
+        map={map}
+        mapReady={mapReady}
+        members={members}
+        currentMember={currentMember}
+        resolvedTheme={resolvedTheme}
+      />
+
+      {/* Nut thu phong xem toan nhom (dat ngay tren cum +/- goc phai duoi) */}
+      {mapReady && fitPoints.length > 0 && !pinActive && !(selectedPoi || selectedPlace) && (
+        <button
+          type="button"
+          onClick={fitGroupOnMap}
+          title={t('map.fitGroup')}
+          aria-label={t('map.fitGroup')}
+          data-testid="map-fit-group"
+          className="absolute right-[10px] bottom-[96px] z-10 inline-flex h-[29px] w-[29px] items-center justify-center rounded-[4px] border border-line bg-surface text-ink shadow-float transition-colors hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
+        >
+          <Users size={15} weight="bold" aria-hidden="true" />
+        </button>
+      )}
 
       {/* Widget tam nhom (desktop); tren mobile chip nam o dinh tab Kham pha (GatherPanel) */}
       {layout !== 'mobile' && <GroupCenterWidget variant="map" aboveHostButton={isHost} />}

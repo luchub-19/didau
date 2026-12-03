@@ -214,7 +214,8 @@ describe('Kho Quan -> Chuoi Hoat Dong -> OMP + Layered DP', () => {
         },
       }),
     );
-    expect(htmlSingle).toContain('omp-single-origin-hint');
+    expect(htmlSingle).not.toContain('omp-single-origin-hint');
+    expect(htmlSingle).toContain('omp-fairness-summary');
     expect(htmlSingle).not.toContain('omp-mode-minsum');
 
     // 3) >=2 nguoi chia se vi tri -> hien du 3 che do cong bang
@@ -259,6 +260,11 @@ describe('Kho Quan -> Chuoi Hoat Dong -> OMP + Layered DP', () => {
     expect(htmlMulti).toContain('omp-mode-balanced');
     expect(htmlMulti).toContain('omp-mode-minmax');
     expect(htmlMulti).toContain('Quan Q1');
+    expect(htmlMulti).toContain('omp-fairness-summary');
+    expect(htmlMulti).not.toContain('omp-why-toggle');
+    expect(htmlMulti).not.toContain('omp-why-panel');
+    expect(htmlMulti).not.toContain('10 km');
+    expect(htmlMulti).not.toContain('~32');
   });
 
   it('useActivityStore quan ly so ghi chu theo tung quan va luu tru sach', () => {

@@ -76,10 +76,11 @@ class MemberService:
         member: Member,
         origin_lat: float | None,
         origin_lng: float | None,
+        origin_visibility: str | None = None,
     ) -> Member:
-        """Đặt/xoá vị trí xuất phát riêng của chính thành viên và phát MEMBER_UPDATED (CR-11).
+        """Đặt/xoá vị trí xuất phát riêng và mức hiển thị của thành viên, phát MEMBER_UPDATED (CR-11).
 
-        Cả hai `None` = xoá; chỉ một `None` = lỗi 422. Sự kiện WS chỉ mang `has_origin`.
+        Cả hai `None` = xoá; chỉ một `None` = lỗi 422. Sự kiện WS chỉ gửi toạ độ công khai khi != HIDDEN.
         """
         if (origin_lat is None) != (origin_lng is None):
             raise ValidationError(
@@ -88,7 +89,9 @@ class MemberService:
             )
 
         had_center = await self._center_available(member.room_id)
-        updated = await self.member_repo.set_origin(member.id, origin_lat, origin_lng)
+        updated = await self.member_repo.set_origin(
+            member.id, origin_lat, origin_lng, origin_visibility
+        )
         if updated is None:
             raise MemberNotFoundError(details={"member_id": str(member.id)})
 
@@ -100,6 +103,9 @@ class MemberService:
                     room_id=updated.room_id,
                     member_id=updated.id,
                     has_origin=updated.has_origin,
+                    origin_visibility=updated.origin_visibility,
+                    public_origin_lat=updated.public_origin_lat,
+                    public_origin_lng=updated.public_origin_lng,
                 ),
             )
             await self._publish_group_center(updated.room_id, had_center)

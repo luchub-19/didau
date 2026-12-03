@@ -21,8 +21,23 @@ export const FALLBACK_MAP_STYLE = {
       maxzoom: 19,
       attribution: "© OpenStreetMap contributors",
     },
+    "osm-dark": {
+      type: "raster" as const,
+      tiles: [
+        "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
+        "https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
+        "https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
+        "https://d.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
+      ],
+      tileSize: 256,
+      maxzoom: 19,
+      attribution: "© OpenStreetMap contributors © CARTO",
+    },
   },
-  layers: [{ id: "osm", type: "raster" as const, source: "osm" }],
+  layers: [
+    { id: "osm", type: "raster" as const, source: "osm", layout: { visibility: "visible" as const } },
+    { id: "osm-dark", type: "raster" as const, source: "osm-dark", layout: { visibility: "none" as const } },
+  ],
 };
 export const CITY_CENTER: Record<string, { lat: number; lng: number }> = {
   HCM: { lat: 10.7769, lng: 106.7009 },

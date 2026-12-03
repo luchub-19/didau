@@ -7,6 +7,7 @@ import type {
   JoinRoomRequest,
   JoinRoomResponse,
   Member,
+  OriginVisibility,
   Room,
   SelfMember,
   UpdateRoomRequest,
@@ -32,9 +33,21 @@ interface RoomState {
   removeMember: (memberId: string) => void;
   setCurrentMember: (member: Member | null) => void;
   /** CR-11: đặt (lat/lng) hoặc xoá (null) vị trí xuất phát của MÌNH; trả thành viên đã cập nhật. */
-  updateMyOrigin: (roomId: string, origin: { lat: number; lng: number } | null) => Promise<SelfMember>;
-  /** WS `MEMBER_UPDATED`: cờ "đã chia sẻ" của một thành viên (không bao giờ có toạ độ). */
-  applyMemberUpdated: (memberId: string, hasOrigin: boolean) => void;
+  updateMyOrigin: (
+    roomId: string,
+    origin: { lat: number; lng: number } | null,
+    visibility?: OriginVisibility,
+  ) => Promise<SelfMember>;
+  /** WS `MEMBER_UPDATED`: cờ "đã chia sẻ" và toạ độ hiển thị công khai (khi != HIDDEN). */
+  applyMemberUpdated: (
+    memberId: string,
+    hasOrigin: boolean,
+    publicOrigin?: {
+      origin_visibility?: OriginVisibility;
+      public_origin_lat?: number | null;
+      public_origin_lng?: number | null;
+    },
+  ) => void;
   reset: () => void;
 }
 
@@ -145,30 +158,61 @@ export const useRoomStore = create<RoomState>((set) => ({
       members: state.members.filter((m) => m.id !== memberId),
     })),
   setCurrentMember: (currentMember) => set({ currentMember }),
-  updateMyOrigin: async (roomId, origin) => {
+  updateMyOrigin: async (roomId, origin, visibility) => {
     const me = await roomApi.updateMyOrigin(roomId, {
       origin_lat: origin ? origin.lat : null,
       origin_lng: origin ? origin.lng : null,
+      ...(visibility ? { origin_visibility: visibility } : {}),
     });
     set((state) => ({
       currentMember: state.currentMember ? { ...state.currentMember, ...me } : me,
-      members: state.members.map((m) => (m.id === me.id ? { ...m, has_origin: Boolean(me.has_origin) } : m)),
+      members: state.members.map((m) =>
+        m.id === me.id
+          ? {
+              ...m,
+              has_origin: Boolean(me.has_origin),
+              origin_visibility: me.origin_visibility ?? 'HIDDEN',
+              public_origin_lat: me.public_origin_lat ?? null,
+              public_origin_lng: me.public_origin_lng ?? null,
+            }
+          : m,
+      ),
     }));
     return me;
   },
-  applyMemberUpdated: (memberId, hasOrigin) =>
+  applyMemberUpdated: (memberId, hasOrigin, publicOrigin) => {
+    const visibility: OriginVisibility =
+      hasOrigin && publicOrigin?.origin_visibility && publicOrigin.origin_visibility !== 'HIDDEN'
+        ? publicOrigin.origin_visibility
+        : 'HIDDEN';
+    const pubLat = visibility === 'HIDDEN' ? null : (publicOrigin?.public_origin_lat ?? null);
+    const pubLng = visibility === 'HIDDEN' ? null : (publicOrigin?.public_origin_lng ?? null);
     set((state) => ({
-      members: state.members.map((m) => (m.id === memberId ? { ...m, has_origin: hasOrigin } : m)),
+      members: state.members.map((m) =>
+        m.id === memberId
+          ? {
+              ...m,
+              has_origin: hasOrigin,
+              origin_visibility: visibility,
+              public_origin_lat: pubLat,
+              public_origin_lng: pubLng,
+            }
+          : m,
+      ),
       currentMember:
         state.currentMember && state.currentMember.id === memberId
           ? {
               ...state.currentMember,
               has_origin: hasOrigin,
+              origin_visibility: visibility,
+              public_origin_lat: pubLat,
+              public_origin_lng: pubLng,
               // Xoá ở máy khác (cùng người) thì bỏ luôn toạ độ đang giữ
               ...(hasOrigin ? {} : { origin_lat: null, origin_lng: null }),
             }
           : state.currentMember,
-    })),
+    }));
+  },
   reset: () =>
     set({
       room: null,

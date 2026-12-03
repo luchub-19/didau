@@ -10,6 +10,7 @@ import type {
   GoogleMatchRequest,
   JoinRoomRequest,
   Member,
+  OriginVisibility,
   FeasibilityLeg,
   OmpMemberTrip,
   OmpRecommendRequest,
@@ -56,6 +57,7 @@ const googleLinks: Map<string, string | null> = new Map();
 let stateVersion = 0;
 // CR-11: vị trí xuất phát riêng của từng thành viên (chỉ chính chủ đọc được toạ độ)
 const memberOrigins: Map<string, { lat: number; lng: number }> = new Map();
+const memberVisibility: Map<string, OriginVisibility> = new Map();
 // Ánh xạ token động (phòng tạo mới / thành viên mới tham gia) -> member.id
 const tokenToMemberId: Map<string, string> = new Map();
 
@@ -88,11 +90,30 @@ function isHostToken(token: string | null): boolean {
   return memberForToken(token).role === 'HOST';
 }
 
+function mockPublicOrigin(memberId: string, origin: LatLngPoint | undefined, vis: OriginVisibility) {
+  if (!origin || vis === 'HIDDEN') return { public_origin_lat: null, public_origin_lng: null };
+  if (vis === 'EXACT') return { public_origin_lat: origin.lat, public_origin_lng: origin.lng };
+  let hash = 0;
+  for (let i = 0; i < memberId.length; i++) hash = (hash * 31 + memberId.charCodeAt(i)) >>> 0;
+  const angle = ((hash % 360) * Math.PI) / 180;
+  const distKm = 0.6;
+  const dlat = (distKm * Math.cos(angle)) / 111.32;
+  const dlng = (distKm * Math.sin(angle)) / (111.32 * Math.max(0.2, Math.cos((origin.lat * Math.PI) / 180)));
+  return {
+    public_origin_lat: Number((origin.lat + dlat).toFixed(4)),
+    public_origin_lng: Number((origin.lng + dlng).toFixed(4)),
+  };
+}
+
 function toSelfMember(member: Member): SelfMember {
   const origin = memberOrigins.get(member.id);
+  const vis: OriginVisibility = memberVisibility.get(member.id) ?? member.origin_visibility ?? 'HIDDEN';
+  const pub = mockPublicOrigin(member.id, origin, vis);
   return {
     ...member,
     has_origin: origin !== undefined,
+    origin_visibility: vis,
+    ...pub,
     origin_lat: origin?.lat ?? null,
     origin_lng: origin?.lng ?? null,
   };
@@ -726,11 +747,20 @@ export const handlers = [
     } else {
       memberOrigins.set(member.id, { lat, lng });
     }
+    if (body.origin_visibility) {
+      memberVisibility.set(member.id, body.origin_visibility);
+    }
+    const nextVis: OriginVisibility = memberVisibility.get(member.id) ?? 'HIDDEN';
+    const nextOrigin = memberOrigins.get(member.id);
+    const pub = mockPublicOrigin(member.id, nextOrigin, nextVis);
     membersList = membersList.map((m) =>
-      m.id === member.id ? { ...m, has_origin: memberOrigins.has(m.id) } : m,
+      m.id === member.id
+        ? { ...m, has_origin: memberOrigins.has(member.id), origin_visibility: nextVis, ...pub }
+        : m,
     );
     bumpStateVersion();
-    return HttpResponse.json(toSelfMember(member), { headers: versionHeaders() });
+    const updated = membersList.find((m) => m.id === member.id) ?? member;
+    return HttpResponse.json(toSelfMember(updated), { headers: versionHeaders() });
   }),
 
   // 5. Lấy danh sách địa điểm (sắp xếp theo điểm vote)

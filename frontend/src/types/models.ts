@@ -32,6 +32,8 @@ export interface Room {
   updated_at: string;
 }
 
+export type OriginVisibility = 'HIDDEN' | 'AREA' | 'EXACT';
+
 export interface Member {
   id: string;
   room_id: string;
@@ -41,6 +43,11 @@ export interface Member {
   is_active: boolean;
   /** CR-11: thành viên này đã đặt vị trí xuất phát riêng chưa (người khác chỉ thấy cờ, không thấy toạ độ). */
   has_origin?: boolean;
+  /** Mức hiển thị trên bản đồ nhóm: HIDDEN (mặc định) | AREA | EXACT. */
+  origin_visibility?: OriginVisibility;
+  /** Toạ độ hiển thị công khai trên bản đồ nhóm (null nếu HIDDEN). */
+  public_origin_lat?: number | null;
+  public_origin_lng?: number | null;
   joined_at: string;
   last_active_at?: string;
 }

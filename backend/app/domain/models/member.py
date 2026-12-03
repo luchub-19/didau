@@ -1,3 +1,5 @@
+import hashlib
+import math
 from datetime import datetime
 from typing import TYPE_CHECKING
 from uuid import UUID
@@ -27,6 +29,16 @@ if TYPE_CHECKING:
     from app.domain.models.vote import Vote
 
 
+def _blurred_origin(room_id: UUID, member_id: UUID, lat: float, lng: float) -> tuple[float, float]:
+    """Dịch tâm vòng khu vực lệch ổn định 0.45–0.90 km khỏi nhà thật (để nhà thật nằm trong vòng nhưng không ở tâm)."""
+    digest = hashlib.sha256(f"{room_id}:{member_id}:area".encode()).digest()
+    angle = (int.from_bytes(digest[:4], "big") / 2**32) * 2.0 * math.pi
+    dist_km = 0.45 + (int.from_bytes(digest[4:8], "big") / 2**32) * 0.45
+    dlat = (dist_km * math.cos(angle)) / 111.32
+    dlng = (dist_km * math.sin(angle)) / (111.32 * max(0.2, math.cos(math.radians(lat))))
+    return round(lat + dlat, 4), round(lng + dlng, 4)
+
+
 class Member(Base):
     """Bảng members: Thành viên trong phòng theo CONTRACTS.md."""
 
@@ -41,6 +53,10 @@ class Member(Base):
         CheckConstraint(
             "(origin_lat IS NULL) = (origin_lng IS NULL)",
             name="chk_members_origin_pair",
+        ),
+        CheckConstraint(
+            "origin_visibility IN ('HIDDEN', 'AREA', 'EXACT')",
+            name="chk_members_origin_visibility",
         ),
         Index("idx_members_room_id", "room_id"),
         Index("idx_members_token", "token"),
@@ -90,6 +106,12 @@ class Member(Base):
         Float,
         nullable=True,
     )
+    origin_visibility: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="HIDDEN",
+        server_default="HIDDEN",
+    )
     joined_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -108,6 +130,26 @@ class Member(Base):
     def has_origin(self) -> bool:
         """Đã đặt vị trí xuất phát riêng chưa (CR-11); schema công khai chỉ lộ cờ này."""
         return self.origin_lat is not None and self.origin_lng is not None
+
+    @property
+    def public_origin_lat(self) -> float | None:
+        """Vĩ độ công khai trên bản đồ nhóm (None nếu HIDDEN hoặc chưa có toạ độ)."""
+        if not self.has_origin or self.origin_visibility == "HIDDEN":
+            return None
+        assert self.origin_lat is not None and self.origin_lng is not None
+        if self.origin_visibility == "EXACT":
+            return float(self.origin_lat)
+        return _blurred_origin(self.room_id, self.id, float(self.origin_lat), float(self.origin_lng))[0]
+
+    @property
+    def public_origin_lng(self) -> float | None:
+        """Kinh độ công khai trên bản đồ nhóm (None nếu HIDDEN hoặc chưa có toạ độ)."""
+        if not self.has_origin or self.origin_visibility == "HIDDEN":
+            return None
+        assert self.origin_lat is not None and self.origin_lng is not None
+        if self.origin_visibility == "EXACT":
+            return float(self.origin_lng)
+        return _blurred_origin(self.room_id, self.id, float(self.origin_lat), float(self.origin_lng))[1]
 
     # Relationships
     room: Mapped["Room"] = relationship(

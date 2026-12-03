@@ -9,6 +9,7 @@ import type {
   ConflictAlert,
   FeasibilityRisk,
   Member,
+  OriginVisibility,
   Place,
   PlannedSlot,
   Poi,
@@ -69,6 +70,7 @@ export interface UpdateRoomRequest {
 export interface UpdateMyOriginRequest {
   origin_lat: number | null;
   origin_lng: number | null;
+  origin_visibility?: OriginVisibility;
 }
 
 /** CR-14: `details` của lỗi 409 `PLACE_LIMIT_REACHED`. */

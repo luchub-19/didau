@@ -56,3 +56,83 @@ button.bg-accent {
 h1, h2, h3 {
   text-wrap: balance;
 }
+
+/* Compact name pill popup above clicked member origin avatars & area rings */
+.member-origin-pill-popup .maplibregl-popup-content {
+  background: transparent !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+}
+
+.member-origin-pill-popup .maplibregl-popup-tip {
+  display: none !important;
+}
+
+/* MapLibre GL controls & attribution in Dark Mode (Light Mode remains 100% default) */
+:root[data-theme="dark"] .maplibregl-ctrl-group {
+  background: rgb(var(--color-surface)) !important;
+  border: 1px solid rgb(var(--color-line)) !important;
+  box-shadow: var(--shadow-float) !important;
+}
+
+:root[data-theme="dark"] .maplibregl-ctrl-group button {
+  background-color: transparent !important;
+}
+
+:root[data-theme="dark"] .maplibregl-ctrl-group button + button {
+  border-top: 1px solid rgb(var(--color-line)) !important;
+}
+
+:root[data-theme="dark"] .maplibregl-ctrl-group button:hover {
+  background-color: rgb(var(--color-surface-2)) !important;
+}
+
+:root[data-theme="dark"] .maplibregl-ctrl-icon,
+:root[data-theme="dark"] .maplibregl-ctrl-attrib-button {
+  filter: invert(0.92);
+}
+
+:root[data-theme="dark"] .maplibregl-ctrl-attrib {
+  background: rgb(var(--color-surface) / 0.85) !important;
+  color: rgb(var(--color-ink-2)) !important;
+  backdrop-filter: blur(4px);
+}
+
+:root[data-theme="dark"] .maplibregl-ctrl-attrib a {
+  color: rgb(var(--color-ink)) !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .maplibregl-ctrl-group {
+    background: rgb(var(--color-surface)) !important;
+    border: 1px solid rgb(var(--color-line)) !important;
+    box-shadow: var(--shadow-float) !important;
+  }
+
+  :root:not([data-theme="light"]) .maplibregl-ctrl-group button {
+    background-color: transparent !important;
+  }
+
+  :root:not([data-theme="light"]) .maplibregl-ctrl-group button + button {
+    border-top: 1px solid rgb(var(--color-line)) !important;
+  }
+
+  :root:not([data-theme="light"]) .maplibregl-ctrl-group button:hover {
+    background-color: rgb(var(--color-surface-2)) !important;
+  }
+
+  :root:not([data-theme="light"]) .maplibregl-ctrl-icon,
+  :root:not([data-theme="light"]) .maplibregl-ctrl-attrib-button {
+    filter: invert(0.92);
+  }
+
+  :root:not([data-theme="light"]) .maplibregl-ctrl-attrib {
+    background: rgb(var(--color-surface) / 0.85) !important;
+    color: rgb(var(--color-ink-2)) !important;
+    backdrop-filter: blur(4px);
+  }
+
+  :root:not([data-theme="light"]) .maplibregl-ctrl-attrib a {
+    color: rgb(var(--color-ink)) !important;
+  }
+}
