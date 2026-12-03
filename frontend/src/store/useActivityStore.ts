@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import type { Place } from '../types';
+import { roomApi } from '../services/api/roomApi';
+import { tokenStorage } from '../services/storage/tokenStorage';
 import {
   assignPlaceToActivity,
   autoAssignPlaceToActivities,
@@ -30,7 +32,8 @@ interface ActivityState {
   knownPlaceIds: string[];
   pendingTargetActivityId: string | null;
 
-  initForRoom: (roomId: string, places: readonly Place[]) => void;
+  initForRoom: (roomId: string, places: readonly Place[], remoteActivities?: readonly ActivityItem[] | null) => void;
+  applyRemoteActivities: (roomId: string, activities: readonly ActivityItem[]) => void;
   setPendingTargetActivity: (activityId: string | null) => void;
   addActivity: (opts: { presetKey?: ActivityPresetKey; customTitle?: string }) => ActivityItem;
   renameActivity: (activityId: string, customTitle: string) => void;
@@ -114,6 +117,32 @@ function persistState(state: ActivityState): void {
   });
 }
 
+/** Đồng bộ danh sách chặng lên backend để phát WebSocket realtime tới tất cả thành viên khác trong phòng. */
+function syncActivitiesToServer(roomId: string | null, activities: ActivityItem[]): void {
+  if (!roomId || typeof window === 'undefined') return;
+  if (import.meta.env.VITE_ENABLE_MOCK === 'true') return;
+  if (!tokenStorage.getToken()) return;
+  void roomApi.updateActivities(roomId, activities).catch(() => {
+    // Bỏ qua lỗi mạng nền; localStorage vẫn giữ trạng thái lạc quan
+  });
+}
+
+function normalizeRemoteActivities(activities: readonly ActivityItem[]): ActivityItem[] {
+  return sortActivities(
+    activities.map((a, idx) => ({
+      id: typeof a.id === 'string' && a.id ? a.id : makeId('act'),
+      presetKey: a.presetKey,
+      customTitle: a.customTitle,
+      order: typeof a.order === 'number' ? a.order : idx,
+      placeIds: Array.isArray(a.placeIds)
+        ? a.placeIds.filter((pid): pid is string => typeof pid === 'string')
+        : [],
+      lockedPlaceId: typeof a.lockedPlaceId === 'string' ? a.lockedPlaceId : null,
+      optionalTime: typeof a.optionalTime === 'string' ? a.optionalTime : null,
+    })),
+  );
+}
+
 function activityGroupKey(act: Pick<ActivityItem, 'id' | 'presetKey' | 'customTitle'>): string {
   const custom = act.customTitle?.trim().toLowerCase();
   if (custom) return `custom:${custom}`;
@@ -190,7 +219,27 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
     set({ pendingTargetActivityId: activityId });
   },
 
-  initForRoom: (roomId, places) => {
+  applyRemoteActivities: (roomId, remoteActivities) => {
+    const current = get();
+    if (current.roomId && current.roomId !== roomId) return;
+    const normalized = normalizeRemoteActivities(remoteActivities);
+    const nextKnown = Array.from(
+      new Set([...current.knownPlaceIds, ...normalized.flatMap((a) => a.placeIds)]),
+    );
+    set({
+      roomId,
+      activities: normalized,
+      knownPlaceIds: nextKnown,
+    });
+    writePersisted(roomId, {
+      activities: normalized,
+      notes: current.notes,
+      fairnessMode: current.fairnessMode,
+      knownPlaceIds: nextKnown,
+    });
+  },
+
+  initForRoom: (roomId, places, remoteActivities = null) => {
     const existingIds = new Set(places.map((p) => p.id));
     const current = get();
     if (current.roomId === roomId) {
@@ -221,6 +270,38 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
     }
 
     const saved = readPersisted(roomId);
+    if (Array.isArray(remoteActivities)) {
+      const normalizedRemote = normalizeRemoteActivities(remoteActivities);
+      const cleaned =
+        existingIds.size > 0
+          ? normalizedRemote.map((act) => ({
+              ...act,
+              placeIds: act.placeIds.filter((id) => existingIds.has(id)),
+              lockedPlaceId:
+                act.lockedPlaceId && existingIds.has(act.lockedPlaceId) ? act.lockedPlaceId : null,
+            }))
+          : normalizedRemote;
+      const remoteKnown = new Set(cleaned.flatMap((act) => act.placeIds));
+      const nextActivities = routeUnseenPlaces(cleaned, places, remoteKnown);
+      const nextKnown = Array.from(new Set([...remoteKnown, ...places.map((p) => p.id)]));
+      const notes = saved?.notes ?? [];
+      const fairnessMode = saved?.fairnessMode ?? 'balanced';
+      set({
+        roomId,
+        activities: nextActivities,
+        notes,
+        fairnessMode,
+        knownPlaceIds: nextKnown,
+      });
+      writePersisted(roomId, {
+        activities: nextActivities,
+        notes,
+        fairnessMode,
+        knownPlaceIds: nextKnown,
+      });
+      return;
+    }
+
     if (saved) {
       const cleaned =
         existingIds.size > 0
@@ -292,6 +373,7 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
     const next = sortActivities([...state.activities, item]);
     set({ activities: next });
     persistState(get());
+    syncActivitiesToServer(state.roomId, next);
     return item;
   },
 
@@ -304,6 +386,7 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
     );
     set({ activities: next });
     persistState(get());
+    syncActivitiesToServer(state.roomId, next);
   },
 
   setActivityTime: (activityId, optionalTime) => {
@@ -314,6 +397,7 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
     );
     set({ activities: next });
     persistState(get());
+    syncActivitiesToServer(state.roomId, next);
   },
 
   deleteActivity: (activityId) => {
@@ -321,6 +405,7 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
     const next = removeActivity(state.activities, activityId);
     set({ activities: next });
     persistState(get());
+    syncActivitiesToServer(state.roomId, next);
   },
 
   moveActivity: (fromIdx, toIdx) => {
@@ -328,6 +413,7 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
     const next = reorderActivities(state.activities, fromIdx, toIdx);
     set({ activities: next });
     persistState(get());
+    syncActivitiesToServer(state.roomId, next);
   },
 
   assignPlace: (placeId, targetActivityId) => {
@@ -338,6 +424,7 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
       : [...state.knownPlaceIds, placeId];
     set({ activities: next, knownPlaceIds: nextKnown });
     persistState(get());
+    syncActivitiesToServer(state.roomId, next);
   },
 
   assignNewPlace: (place, preferredActivityId = null) => {
@@ -350,6 +437,7 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
       : [...state.knownPlaceIds, place.id];
     set({ activities: next, knownPlaceIds: nextKnown });
     persistState(get());
+    syncActivitiesToServer(state.roomId, next);
   },
 
   unassignPlace: (placeId, activityId) => {
@@ -357,6 +445,7 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
     const next = removePlaceFromActivity(state.activities, placeId, activityId);
     set({ activities: next });
     persistState(get());
+    syncActivitiesToServer(state.roomId, next);
   },
 
   lockActivity: (activityId, placeId) => {
@@ -364,6 +453,7 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
     const next = lockActivityPlace(state.activities, activityId, placeId);
     set({ activities: next });
     persistState(get());
+    syncActivitiesToServer(state.roomId, next);
   },
 
   unlockActivity: (activityId) => {
@@ -371,6 +461,7 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
     const next = unlockActivity(state.activities, activityId);
     set({ activities: next });
     persistState(get());
+    syncActivitiesToServer(state.roomId, next);
   },
 
   setFairnessMode: (mode) => {
@@ -404,6 +495,7 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
   },
 
   restoreActivities: (activities) => {
+    const state = get();
     const cloned = sortActivities(
       activities.map((a, idx) => ({
         ...a,
@@ -413,6 +505,7 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
     );
     set({ activities: cloned });
     persistState(get());
+    syncActivitiesToServer(state.roomId, cloned);
   },
 
   reset: () => {

@@ -1,4 +1,5 @@
 import apiClient from './client';
+import type { ActivityItem } from '../../room/activities';
 import type {
   CreateRoomRequest,
   CreateRoomResponse,
@@ -41,6 +42,18 @@ export const roomApi = {
   /** CR-11: đặt/xoá vị trí xuất phát riêng của mình (cả hai `null` = xoá). Phản hồi có toạ độ CHỈ của chính mình. */
   async updateMyOrigin(roomId: string, data: UpdateMyOriginRequest): Promise<SelfMember> {
     const res = await apiClient.patch<SelfMember>(`/rooms/${roomId}/members/me`, data);
+    return res.data;
+  },
+
+  /** Đồng bộ danh sách chặng (activities) của phòng lên server & phát WS tới thành viên khác. */
+  async updateActivities(
+    roomId: string,
+    activities: ActivityItem[],
+  ): Promise<{ room_id: string; activities: ActivityItem[] }> {
+    const res = await apiClient.put<{ room_id: string; activities: ActivityItem[] }>(
+      `/rooms/${roomId}/activities`,
+      { activities },
+    );
     return res.data;
   },
 };

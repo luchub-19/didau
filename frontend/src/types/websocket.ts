@@ -1,3 +1,4 @@
+import type { ActivityItem } from '../room/activities';
 import type {
   ChatMessage,
   ChatTag,
@@ -168,5 +169,10 @@ export interface HistoryAddedPayload {
     details: Record<string, unknown> | null;
     created_at: string;
   };
+}
+
+export interface ActivitiesUpdatedPayload {
+  room_id: string;
+  activities: ActivityItem[];
 }
 

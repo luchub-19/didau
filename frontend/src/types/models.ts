@@ -1,3 +1,4 @@
+import type { ActivityItem } from '../room/activities';
 import type {
   CityCode,
   ConflictLevel,
@@ -24,6 +25,8 @@ export interface Room {
   origin_lng?: number | null;
   start_minute?: number; // 0 - 1439, default 1020 (17:00)
   end_minute?: number; // 0 - 1439, default 1380 (23:00)
+  /** Danh sách chặng (activities) đồng bộ realtime của phòng. */
+  activities?: ActivityItem[] | null;
   /** CR-14: số quán tối đa mỗi người đề xuất (1–10). `null` = không giới hạn (phòng cũ). */
   max_places_per_member?: number | null;
   /** CR-13: tăng 1 ở mỗi thay đổi có phát WS; client bỏ tin có số nhỏ hơn số đã áp. */

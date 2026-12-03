@@ -1,3 +1,4 @@
+import logging
 from typing import Annotated
 from uuid import UUID
 
@@ -12,20 +13,27 @@ from app.api.deps import (
     get_db,
     get_room_service,
 )
-from app.core.exceptions import RateLimitExceededError
+from app.core.exceptions import RateLimitExceededError, RoomNotFoundError
 from app.core.rate_limiter import room_creation_limiter
+from app.core.time_utils import now_utc
 from app.core.user_sessions import resolve_session_and_user
 from app.domain.models.member import Member
+from app.domain.models.room import Room
 from app.schemas.room import (
     CreateRoomRequest,
     CreateRoomResponse,
     JoinRoomRequest,
     JoinRoomResponse,
+    RoomActivitiesResponse,
     RoomDetailResponse,
     RoomResponse,
+    UpdateRoomActivitiesRequest,
     UpdateRoomRequest,
 )
 from app.services.room_service import RoomService
+from app.services.websocket_manager import get_websocket_manager
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/rooms", tags=["Rooms"])
 
@@ -127,3 +135,46 @@ async def update_room(
     ensure_room_access(host, room_id)
     room = await room_service.update_room(room_id, payload.model_dump(exclude_unset=True))
     return RoomResponse.model_validate(room)
+
+
+@router.put(
+    "/{room_id}/activities",
+    response_model=RoomActivitiesResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Đồng bộ danh sách chặng (activities) của phòng realtime",
+)
+async def sync_room_activities(
+    room_id: UUID,
+    payload: UpdateRoomActivitiesRequest,
+    current_member: Annotated[Member, Depends(get_current_member)],
+    session: Annotated[AsyncSession, Depends(get_db)],
+) -> RoomActivitiesResponse:
+    """Lưu danh sách chặng lên phòng và phát ACTIVITIES_UPDATED tới tất cả thành viên khác."""
+    ensure_room_access(current_member, room_id)
+    room = await session.get(Room, room_id)
+    if room is None:
+        raise RoomNotFoundError(
+            message="Không tìm thấy phòng với ID yêu cầu.",
+            details={"room_id": str(room_id)},
+        )
+
+    room.activities = list(payload.activities)
+    await session.flush()
+
+    try:
+        await get_websocket_manager().broadcast_to_room(
+            room_id,
+            {
+                "type": "ACTIVITIES_UPDATED",
+                "payload": {
+                    "room_id": str(room_id),
+                    "activities": room.activities,
+                },
+                "ts": int(now_utc().timestamp() * 1000),
+            },
+            exclude_member_id=current_member.id,
+        )
+    except Exception:
+        logger.exception("Không phát được ACTIVITIES_UPDATED cho phòng %s", room_id)
+
+    return RoomActivitiesResponse(room_id=room_id, activities=room.activities)

@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -89,6 +90,7 @@ class RoomResponse(BaseModel):
     origin_lng: float | None = None
     start_minute: int = 1020
     end_minute: int = 1380
+    activities: list[dict[str, Any]] | None = None
     max_places_per_member: int | None = None
     state_version: int = 0
     created_at: datetime
@@ -137,6 +139,7 @@ class RoomDetailResponse(BaseModel):
     origin_lng: float | None = None
     start_minute: int = 1020
     end_minute: int = 1380
+    activities: list[dict[str, Any]] | None = None
     max_places_per_member: int | None = None
     state_version: int = 0
     members: list[RoomDetailMemberResponse] = Field(default_factory=list)
@@ -145,3 +148,16 @@ class RoomDetailResponse(BaseModel):
     updated_at: datetime | None = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class UpdateRoomActivitiesRequest(BaseModel):
+    """Payload đồng bộ danh sách chặng (activities) của phòng."""
+
+    activities: list[dict[str, Any]] = Field(default_factory=list, max_length=50)
+
+
+class RoomActivitiesResponse(BaseModel):
+    """Phản hồi sau khi đồng bộ danh sách chặng của phòng."""
+
+    room_id: UUID
+    activities: list[dict[str, Any]] = Field(default_factory=list)

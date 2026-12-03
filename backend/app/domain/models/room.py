@@ -1,8 +1,9 @@
 from datetime import date, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from sqlalchemy import (
+    JSON,
     BigInteger,
     CheckConstraint,
     Date,
@@ -116,6 +117,11 @@ class Room(Base):
         nullable=False,
         default=1380,
         server_default="1380",
+    )
+    activities: Mapped[list[dict[str, Any]] | None] = mapped_column(
+        JSON,
+        nullable=True,
+        default=None,
     )
     state_version: Mapped[int] = mapped_column(
         BigInteger,

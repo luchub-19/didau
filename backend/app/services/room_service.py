@@ -244,6 +244,7 @@ class RoomService:
             "origin_lng": room.origin_lng,
             "start_minute": room.start_minute,
             "end_minute": room.end_minute,
+            "activities": room.activities,
             "max_places_per_member": room.max_places_per_member,
             "state_version": room.state_version,
             "members": members,

@@ -389,4 +389,46 @@ describe('Kho Quan -> Chuoi Hoat Dong -> OMP + Layered DP', () => {
     );
     expect(lockedFormHtml).not.toContain('place-form-activity-picker');
   });
+
+  it('syncs empty activities created by another member via remoteActivities and applyRemoteActivities', () => {
+    useActivityStore.getState().reset();
+    const remoteEmpty = [
+      {
+        id: 'act-remote-1',
+        presetKey: 'dinner' as const,
+        order: 0,
+        placeIds: [],
+        lockedPlaceId: null,
+        optionalTime: null,
+      },
+      {
+        id: 'act-remote-2',
+        presetKey: 'cafe' as const,
+        order: 1,
+        placeIds: [],
+        lockedPlaceId: null,
+        optionalTime: null,
+      },
+    ];
+
+    // User B vào phòng mới (chưa có quán nào) nhận ngay 2 chặng trống từ server
+    useActivityStore.getState().initForRoom('room-sync-empty', [], remoteEmpty);
+    expect(useActivityStore.getState().activities.map((a) => a.presetKey)).toEqual(['dinner', 'cafe']);
+    expect(useActivityStore.getState().activities.every((a) => a.placeIds.length === 0)).toBe(true);
+
+    // User A thêm chặng custom mới qua WebSocket ACTIVITIES_UPDATED → User B thấy ngay lập tức
+    useActivityStore.getState().applyRemoteActivities('room-sync-empty', [
+      ...remoteEmpty,
+      {
+        id: 'act-remote-3',
+        customTitle: 'Late supper',
+        order: 2,
+        placeIds: [],
+        lockedPlaceId: null,
+        optionalTime: null,
+      },
+    ]);
+    expect(useActivityStore.getState().activities).toHaveLength(3);
+    expect(useActivityStore.getState().activities[2].customTitle).toBe('Late supper');
+  });
 });

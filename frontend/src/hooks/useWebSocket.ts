@@ -11,8 +11,10 @@ import { usePresenceStore } from '../store/usePresenceStore';
 import { useAlgoStore } from '../store/useAlgoStore';
 import { useDiscussionStore } from '../store/useDiscussionStore';
 import { useHistoryStore } from '../store/useHistoryStore';
+import { useActivityStore } from '../store/useActivityStore';
 import { attachPresenceTransport, receivePresence, receiveVote, startPresence } from '../stage/presence/channel';
 import type {
+  ActivitiesUpdatedPayload,
   ChatErrorPayload,
   ChatNewPayload,
   ChatSendPayload,
@@ -109,6 +111,9 @@ export function useWebSocket(roomId?: string, session = 0) {
       if (payload.places) setPlaces(payload.places);
       if (payload.schedule) setScheduleItems(payload.schedule);
       if (payload.conflicts) setConflicts(payload.conflicts);
+      if (payload.room && Array.isArray(payload.room.activities)) {
+        useActivityStore.getState().applyRemoteActivities(roomId, payload.room.activities);
+      }
       // CR-11: mục của chính mình trong đồng bộ có toạ độ xuất phát riêng (người khác chỉ có `has_origin`)
       const me = useRoomStore.getState().currentMember;
       const mine = me ? (payload.members?.find((m) => m.id === me.id) as SelfMember | undefined) : undefined;
@@ -223,6 +228,12 @@ export function useWebSocket(roomId?: string, session = 0) {
       }
     });
 
+    const unsubActivitiesUpdated = client.on<ActivitiesUpdatedPayload>('ACTIVITIES_UPDATED', (payload) => {
+      if (payload && Array.isArray(payload.activities)) {
+        useActivityStore.getState().applyRemoteActivities(payload.room_id || roomId, payload.activities);
+      }
+    });
+
     client.connect();
 
     return () => {
@@ -241,6 +252,7 @@ export function useWebSocket(roomId?: string, session = 0) {
       unsubScheduleUpdated();
       unsubConflictsUpdated();
       unsubHistoryAdded();
+      unsubActivitiesUpdated();
       unsubTyping();
       if (typingTimer) clearTimeout(typingTimer);
       unsubChatNew();

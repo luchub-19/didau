@@ -107,7 +107,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
 
   useEffect(() => {
     if (room) {
-      initActivityRoom(room.id, places);
+      initActivityRoom(room.id, places, room.activities);
     }
   }, [room, places, initActivityRoom]);
 
