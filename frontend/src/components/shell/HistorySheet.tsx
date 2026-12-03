@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   canRevertHistoryEntry,
@@ -41,12 +41,21 @@ export const HistoryButton: React.FC<HistoryButtonProps> = ({ roomId }) => {
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<FilterType>('all');
   const entries = useHistoryStore((s) => s.entries);
+  const unreadCount = useHistoryStore((s) => s.unreadCount);
   const revertingId = useHistoryStore((s) => s.revertingId);
   const fetchHistory = useHistoryStore((s) => s.fetchHistory);
+  const markAllRead = useHistoryStore((s) => s.markAllRead);
   const revertAction = useHistoryStore((s) => s.revertAction);
+
+  useEffect(() => {
+    if (open && unreadCount > 0) {
+      markAllRead(roomId);
+    }
+  }, [open, unreadCount, roomId, markAllRead]);
 
   const handleOpen = () => {
     setOpen(true);
+    markAllRead(roomId);
     void fetchHistory(roomId);
   };
 
@@ -105,12 +114,13 @@ export const HistoryButton: React.FC<HistoryButtonProps> = ({ roomId }) => {
           onClick={handleOpen}
           data-testid="room-history-btn"
         />
-        {entries.length > 0 && (
+        {unreadCount > 0 && (
           <span
             aria-hidden="true"
+            data-testid="room-history-unread"
             className="pointer-events-none absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-accent text-ink text-[10px] font-bold leading-4 text-center tabular-nums"
           >
-            {entries.length > 99 ? '99+' : entries.length}
+            {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
       </div>

@@ -262,7 +262,7 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
           </div>
 
           {activeRightTab === 'calendar' && (
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface p-4">
               {calendar}
             </div>
           )}
@@ -308,7 +308,7 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
         )}
         <div className={activeMobileTab === 'map' ? 'h-full w-full relative' : 'hidden'}>{map}</div>
         {activeMobileTab === 'calendar' && (
-          <div className="h-full overflow-y-auto overscroll-contain p-4 pb-6">{calendar}</div>
+          <div className="h-full overflow-y-auto overscroll-contain bg-surface p-4 pb-6">{calendar}</div>
         )}
 
         {/* Mobile Focus Discussion overlay drawer */}
