@@ -12,7 +12,8 @@ import { useRoomStore } from '../../store/useRoomStore';
 import { useMapStore } from '../../store/useMapStore';
 import { usePresenceStore } from '../../store/usePresenceStore';
 import { useActivityStore } from '../../store/useActivityStore';
-import { activityOfPlace, sortActivities } from '../../room/activities';
+import { activityOfPlace, resolveActivityTitle, sortActivities } from '../../room/activities';
+import { ActivityTargetPicker } from '../activities/ActivityTargetPicker';
 import { PlaceNotesSection } from './PlaceNotesSection';
 import { useSharedTransitionName } from '../../motion/viewTransition';
 import { getMotionTier } from '../../motion/useMotionTier';
@@ -261,17 +262,53 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
 
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
+  const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
+  const [activityError, setActivityError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSelectedActivityId(null);
+    setActivityError(null);
+  }, [poi?.external_id]);
+
+  useEffect(() => {
+    if (selectedActivityId && !sortActivities(activities).some((a) => a.id === selectedActivityId)) {
+      setSelectedActivityId(null);
+    }
+  }, [activities, selectedActivityId]);
+
   const add = async () => {
     if (!poi) return;
+    if (!selectedActivityId) {
+      setActivityError(t('workspace.activities.pickActivityRequired'));
+      return;
+    }
     setAdding(true);
     setAddError(null);
+    setActivityError(null);
+    useActivityStore.getState().setPendingTargetActivity(selectedActivityId);
     try {
-      await addPlaceFromPoi(room.id, poi);
+      const created = await addPlaceFromPoi(room.id, poi);
+      useActivityStore.getState().assignNewPlace(created, selectedActivityId);
+      const targetAct = useActivityStore
+        .getState()
+        .activities.find((a) => a.id === selectedActivityId);
+      if (targetAct) {
+        toast.success(
+          t('workspace.activities.addedToActivity', {
+            place: created.name,
+            activity: resolveActivityTitle(targetAct, t),
+          }),
+        );
+      }
+      setSelectedActivityId(null);
     } catch (err: unknown) {
       if ((err as { code?: string })?.code !== 'PLACE_ALREADY_ADDED') {
         setAddError(describeApiError(err, t) || t('map.place.addError'));
       }
     } finally {
+      if (useActivityStore.getState().pendingTargetActivityId === selectedActivityId) {
+        useActivityStore.getState().setPendingTargetActivity(null);
+      }
       setAdding(false);
     }
   };
@@ -568,9 +605,21 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
         data-testid="detail-bar"
       >
         {!existing ? (
-          <Button variant="primary" size="lg" className="w-full" loading={adding} onClick={add}>
-            {t('map.place.add')}
-          </Button>
+          <div className="space-y-2.5">
+            <ActivityTargetPicker
+              selectedId={selectedActivityId}
+              onSelect={(actId) => {
+                setSelectedActivityId(actId);
+                setActivityError(null);
+              }}
+              error={activityError}
+              compact
+              testId="detail-activity-picker"
+            />
+            <Button variant="primary" size="lg" className="w-full" loading={adding} onClick={add}>
+              {t('map.place.add')}
+            </Button>
+          </div>
         ) : inPoolOnly ? (
           <div className="space-y-2" data-testid="detail-pool-bar">
             <p className="text-caption text-ink-2">{t('workspace.detail.inPoolNotice')}</p>

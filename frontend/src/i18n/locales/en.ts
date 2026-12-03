@@ -1240,6 +1240,12 @@ export const en: Messages = {
   },
   landing: {
     you: 'You',
+    cast: {
+      cat: 'Cat',
+      bear: 'Bear',
+      fox: 'Fox',
+      bunny: 'Bunny',
+    },
     nav: {
       label: 'Home page top bar',
       home: 'Tripper, back to top',
@@ -1504,7 +1510,7 @@ export const en: Messages = {
     },
     activities: {
       title: 'Outing flow',
-      subtitle: 'New spots auto-group by activity; add stops, reorder, or drag options between them.',
+      subtitle: 'Create stops for your outing, choose where each spot goes, and reorder anytime.',
       addPlaceholder: 'Custom activity (e.g. Late supper)',
       addButton: 'Add',
       emptyTitle: 'No activities yet',
@@ -1518,6 +1524,12 @@ export const en: Messages = {
       unassignedHint: 'Pick an activity below or drag onto a stop to vote.',
       formActivityLabel: 'Activity stop',
       formActivityAuto: 'Auto-group by place type',
+      pickActivityLabel: 'Add to activity',
+      pickActivityHint: 'Pick an activity before adding spots',
+      pickActivityRequired: 'Please choose an activity before adding this spot.',
+      pickActivityForPlace: 'Choose an activity for "{{name}}"',
+      newActivityTrigger: 'New activity',
+      addedToActivity: 'Added "{{place}}" to {{activity}}',
       moveUp: 'Move up',
       moveDown: 'Move down',
       deleteActivity: 'Remove activity',

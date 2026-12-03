@@ -61,7 +61,7 @@ export const RoomPanel: React.FC<RoomPanelProps> = ({
         </div>
         <div className="hero-locked-badge">{t('landing.room.locked')}</div>
         <div className="hero-locked-name">{best.name}</div>
-        <div className="hero-locked-sub">{t('landing.room.lockedSub', { host: HOST.id })}</div>
+        <div className="hero-locked-sub">{t('landing.room.lockedSub', { host: t(`landing.cast.${HOST.id}`) })}</div>
         <button type="button" className="hero-linkbtn" data-undo onClick={onUndo}>
           {t('landing.room.undo')}
         </button>

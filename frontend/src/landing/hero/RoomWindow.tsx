@@ -1,7 +1,7 @@
 // Cửa sổ phòng mẫu ở hero (PLAN §4.1 dòng 1): luôn SÁNG dù landing tối (ép token sáng trong hero.css `.hero-app`).
-// Thanh trên (ô logo, tên phòng, nhãn "Phòng mẫu", 3 avatar đang xem → Xeko vào đúng một lần + toast), panel trái
+// Thanh trên (ô logo, tên phòng, nhãn "Phòng mẫu", 3 avatar đang xem → thành viên thứ 4 (Thỏ) vào đúng một lần + toast), panel trái
 // (RoomPanel), bản đồ thật bên phải (HeroMiniMap, chỉ màn > 960px). Không gọi backend; âm `tick`/`chime` qua engine
-// app (tắt sẵn). Xeko vào phòng 3,6 s sau khi mount (static: 1,2 s, không pop).
+// app (tắt sẵn). Thỏ vào phòng 3,6 s sau khi mount (static: 1,2 s, không pop).
 import { forwardRef, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MapPin } from '../../components/ui/Icon';
@@ -167,7 +167,7 @@ export const RoomWindow = forwardRef<HTMLDivElement, RoomWindowProps>(({ tier },
         {state.joined ? (
           <>
             <img src={avatarFor(JOINER)} alt="" width={22} height={22} />
-            <span>{t('landing.room.joined', { name: JOINER })}</span>
+            <span>{t('landing.room.joined', { name: t(`landing.cast.${JOINER}`) })}</span>
           </>
         ) : null}
       </div>

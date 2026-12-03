@@ -3,7 +3,7 @@
  "source": "Valhalla self-host, costing motor_scooter; km va phut = di + ve (khu hoi); expected = ordered_median backend (lambda=1, k=2)",
  "members": [
   {
-   "id": "Nobita",
+   "id": "cat",
    "district": "q1",
    "ll": [
     106.698,
@@ -11,7 +11,7 @@
    ]
   },
   {
-   "id": "Doraemon",
+   "id": "bear",
    "district": "bt",
    "ll": [
     106.7091,
@@ -19,7 +19,7 @@
    ]
   },
   {
-   "id": "Xuka",
+   "id": "fox",
    "district": "td",
    "ll": [
     106.7537,
@@ -27,7 +27,7 @@
    ]
   },
   {
-   "id": "Xeko",
+   "id": "bunny",
    "district": "q7",
    "ll": [
     106.718,
@@ -68,7 +68,7 @@
   }
  ],
  "trips": {
-  "Nobita": {
+  "cat": {
    "pizza": {
     "km": 10.401,
     "min": 26
@@ -82,7 +82,7 @@
     "min": 30
    }
   },
-  "Doraemon": {
+  "bear": {
    "pizza": {
     "km": 11.288,
     "min": 28
@@ -96,7 +96,7 @@
     "min": 62
    }
   },
-  "Xuka": {
+  "fox": {
    "pizza": {
     "km": 24.699,
     "min": 60
@@ -110,7 +110,7 @@
     "min": 94
    }
   },
-  "Xeko": {
+  "bunny": {
    "pizza": {
     "km": 21.819,
     "min": 54

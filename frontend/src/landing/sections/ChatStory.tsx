@@ -72,7 +72,7 @@ export const ChatStory: React.FC = () => {
     >
       <img className="chat-av" src={avatarFor(m.who)} alt="" width={32} height={32} />
       <div className="chat-bub">
-        <div className="chat-who">{m.who}</div>
+        <div className="chat-who">{t(`landing.cast.${m.who}`)}</div>
         <div className="chat-txt">{t(`landing.chat.${m.key}`)}</div>
       </div>
     </div>
@@ -103,7 +103,7 @@ export const ChatStory: React.FC = () => {
           <div className="chat-last">
             {typing ? (
               <div className="chat-msg chat-typing-row">
-                <img className="chat-av" src={avatarFor('Nobita')} alt="" width={32} height={32} />
+                <img className="chat-av" src={avatarFor(CHAT_LAST.who)} alt="" width={32} height={32} />
                 <div className="chat-bub chat-typing" aria-hidden="true">
                   <i />
                   <i />

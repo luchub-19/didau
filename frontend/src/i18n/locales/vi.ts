@@ -1239,6 +1239,12 @@ export const vi = {
   // Landing "Sài Gòn về đêm" (gđ11, docs/phase11/PLAN.md §4.1). Tên quán, tên nhân vật, tên đường giữ nguyên.
   landing: {
     you: 'Bạn',
+    cast: {
+      cat: 'Mèo',
+      bear: 'Gấu',
+      fox: 'Cáo',
+      bunny: 'Thỏ',
+    },
     nav: {
       label: 'Thanh đỉnh trang chủ',
       home: 'Tripper, về đầu trang',
@@ -1503,7 +1509,7 @@ export const vi = {
     },
     activities: {
       title: 'Chuỗi hoạt động',
-      subtitle: 'Thêm quán là tự xếp đúng chặng; có thể tạo thêm chặng hoặc kéo đổi thứ tự tùy ý.',
+      subtitle: 'Tạo các chặng đi chơi, chọn chặng khi thêm quán, hoặc kéo đổi thứ tự tùy ý.',
       addPlaceholder: 'Tên hoạt động khác (VD: Ăn khuya)',
       addButton: 'Thêm',
       emptyTitle: 'Chưa có hoạt động nào',
@@ -1517,6 +1523,12 @@ export const vi = {
       unassignedHint: 'Chọn chặng hoặc kéo lên hoạt động để bình chọn.',
       formActivityLabel: 'Thuộc hoạt động',
       formActivityAuto: 'Tự động theo chức năng quán',
+      pickActivityLabel: 'Thêm vào hoạt động',
+      pickActivityHint: 'Chọn chặng trước khi bấm + trên quán',
+      pickActivityRequired: 'Hãy chọn một hoạt động trước khi thêm quán.',
+      pickActivityForPlace: 'Chọn hoạt động cho "{{name}}"',
+      newActivityTrigger: 'Chặng mới',
+      addedToActivity: 'Đã thêm "{{place}}" vào {{activity}}',
       moveUp: 'Đưa lên trước',
       moveDown: 'Đưa xuống sau',
       deleteActivity: 'Xoá hoạt động',

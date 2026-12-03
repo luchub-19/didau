@@ -9,6 +9,7 @@ import { LandingPage } from '../../LandingPage';
 import { DISTRICT_CODES } from '../../cast';
 import { DISTRICT_CENTERS, evaluate, type ExploreMode } from '../../logic/explore';
 import { DEMO, ExploreTie, GRID } from '../ExploreTie';
+import type { WhoId } from '../../logic/types';
 import { ModeSwitch } from '../ModeSwitch';
 import { YouMarker } from '../YouMarker';
 import {
@@ -47,8 +48,10 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
+const whoLabel = (w: WhoId) => (w === 'you' ? i18n.t('landing.tie.youInline') : i18n.t(`landing.cast.${w}`));
+
 describe('T-128 tie: district chips drive the proposal (real Valhalla grid, same pairs as T-123)', () => {
-  it('Go Vap chip flips the proposal to haidilao; Xeko stays farthest; no diff sentence', () => {
+  it('Go Vap chip flips the proposal to haidilao; bunny stays farthest; no diff sentence', () => {
     const s = run({ type: 'chip', area: 'gv' });
     expect(s.you).toEqual(DISTRICT_CENTERS.gv);
     expect(s.area).toBe('gv');
@@ -58,12 +61,12 @@ describe('T-128 tie: district chips drive the proposal (real Valhalla grid, same
     const v = verdictModel(r, s.mode);
     expect(v.pick).toEqual({ key: 'farPick', vars: { name: name('haidilao') } });
     expect(v.why.key).toBe('farOther');
-    expect(v.why.vars).toMatchObject({ who: 'Xeko', min: 74 });
+    expect(v.why.vars).toMatchObject({ who: 'bunny', min: 74 });
     expect(v.diff).toBeUndefined();
     const out = stripTags(html(s));
     expect(out).toContain(esc(i18n.t('landing.tie.verdict.farPick', { name: name('haidilao') })));
-    expect(out).toContain(plain('farOther', { who: 'Xeko', min: 74, yours: v.why.vars.yours }));
-    expect(out).not.toContain(esc(i18n.t('landing.tie.verdict.diff', { name: name('pizza'), who: 'Xuka', min: 60 })));
+    expect(out).toContain(plain('farOther', { who: whoLabel('bunny'), min: 74, yours: v.why.vars.yours }));
+    expect(out).not.toContain(esc(i18n.t('landing.tie.verdict.diff', { name: name('pizza'), who: whoLabel('fox'), min: 60 })));
   });
 
   it('Binh Tan chip: pizza stays, the viewer becomes the farthest (farYou) and the diff names haidilao', () => {
@@ -78,7 +81,7 @@ describe('T-128 tie: district chips drive the proposal (real Valhalla grid, same
     expect(out).toContain(
       plain('diff', {
         name: name('haidilao'),
-        who: v.diff!.vars.who === 'you' ? i18n.t('landing.tie.youInline') : v.diff!.vars.who,
+        who: whoLabel(v.diff!.vars.who!),
         min: v.diff!.vars.min,
       }),
     );
@@ -108,31 +111,31 @@ describe('T-128 tie: district chips drive the proposal (real Valhalla grid, same
 });
 
 describe('T-128 tie: before the viewer joins and mode switch', () => {
-  it('empty room in far mode: waiting sentence names pizza and Xuka 60, no source note', () => {
+  it('empty room in far mode: waiting sentence names pizza and fox 60, no source note', () => {
     const s = initialTie();
     const r = evaluate(DEMO, GRID, s.you, s.mode);
     const v = verdictModel(r, s.mode);
     expect(v.pick).toEqual({ key: 'waitPick', vars: { name: name('pizza') } });
-    expect(v.why).toEqual({ key: 'waitWhy', vars: { who: 'Xuka', min: 60 } });
+    expect(v.why).toEqual({ key: 'waitWhy', vars: { who: 'fox', min: 60 } });
     expect(v.diff).toBeUndefined();
     const out = stripTags(html(s));
-    expect(out).toContain(plain('waitWhy', { who: 'Xuka', min: 60 }));
+    expect(out).toContain(plain('waitWhy', { who: whoLabel('fox'), min: 60 }));
     expect(out).not.toContain(esc(i18n.t('landing.tie.noteGrid')));
     expect(out).not.toContain(esc(i18n.t('landing.tie.noteEstimate')));
   });
 
-  it('empty room in sum mode: haidilao, Xeko 74, and the diff back to pizza', () => {
+  it('empty room in sum mode: haidilao, bunny 74, and the diff back to pizza', () => {
     const s = tieReducer(initialTie(), { type: 'mode', mode: 'sum' });
     const v = verdictModel(evaluate(DEMO, GRID, null, 'sum'), 'sum');
     expect(v.pick.vars.name).toBe(name('haidilao'));
-    expect(v.why).toEqual({ key: 'sumWhy', vars: { km: 63.5, who: 'Xeko', min: 74 } });
-    expect(v.diff?.vars).toEqual({ name: name('pizza'), who: 'Xuka', min: 60 });
+    expect(v.why).toEqual({ key: 'sumWhy', vars: { km: 63.5, who: 'bunny', min: 74 } });
+    expect(v.diff?.vars).toEqual({ name: name('pizza'), who: 'fox', min: 60 });
     // In sum mode the extra line tells what the OTHER mode would do (not "if it only added up total km", which it already does)
     expect(v.diff?.key).toBe('diffFar');
     const out = stripTags(html(s));
-    expect(out).toContain(plain('sumWhy', { km: '63,5', who: 'Xeko', min: 74 }));
-    expect(out).toContain(plain('diffFar', { name: name('pizza'), who: 'Xuka', min: 60 }));
-    expect(out).not.toContain(plain('diff', { name: name('pizza'), who: 'Xuka', min: 60 }));
+    expect(out).toContain(plain('sumWhy', { km: '63,5', who: whoLabel('bunny'), min: 74 }));
+    expect(out).toContain(plain('diffFar', { name: name('pizza'), who: whoLabel('fox'), min: 60 }));
+    expect(out).not.toContain(plain('diff', { name: name('pizza'), who: whoLabel('fox'), min: 60 }));
   });
 
   it('mode switch: same mode is a no-op, arrow keys map left=sum right=far, buttons expose aria-pressed', () => {
@@ -164,7 +167,7 @@ describe('T-128 tie: before the viewer joins and mode switch', () => {
         const diffText = v.diff
           ? plain(v.diff.key, {
               name: v.diff.vars.name,
-              who: v.diff.vars.who === 'you' ? i18n.t('landing.tie.youInline') : v.diff.vars.who,
+              who: whoLabel(v.diff.vars.who!),
               min: v.diff.vars.min,
             })
           : null;
@@ -178,7 +181,7 @@ describe('T-128 tie: before the viewer joins and mode switch', () => {
   it('English: same structure, km uses a decimal point', async () => {
     await i18n.changeLanguage('en');
     const out = stripTags(html(tieReducer(initialTie(), { type: 'mode', mode: 'sum' })));
-    expect(out).toContain(plain('sumWhy', { km: '63.5', who: 'Xeko', min: 74 }));
+    expect(out).toContain(plain('sumWhy', { km: '63.5', who: whoLabel('bunny'), min: 74 }));
     expect(out).toContain(esc(i18n.t('landing.tie.total', { km: '68.2' })));
   });
 });
@@ -280,7 +283,9 @@ describe('T-128 tie: board, source note, projection, privacy', () => {
     expect(out).toContain(esc(i18n.t('landing.tie.privacy')));
     expect(out).toContain(`aria-label="${esc(i18n.t('landing.tie.mapLabel'))}"`);
     expect(out).toContain('aria-live="polite"');
-    for (const m of DEMO.members) expect(out).toContain(`${m.id} · ${esc(i18n.t(`landing.district.${m.district}`))}`);
+    for (const m of DEMO.members) {
+      expect(out).toContain(`${esc(i18n.t(`landing.cast.${m.id}`))} · ${esc(i18n.t(`landing.district.${m.district}`))}`);
+    }
   });
 
   it('no network request besides map tiles: rendering and evaluating never call fetch', () => {
@@ -318,7 +323,7 @@ describe('T-128 tie: board, source note, projection, privacy', () => {
 });
 
 describe('T-128 tie: map overlay layout', () => {
-  it('place labels point away from the nearest friend (pizza/haidilao right, dookki left of Xeko)', () => {
+  it('place labels point away from the nearest friend (pizza/haidilao right, dookki left of bunny)', () => {
     const friends = DEMO.members.map((m) => m.ll);
     const side = (id: string) => labelSide(DEMO.places.find((p) => p.id === id)!.ll, friends);
     expect(side('pizza')).toBe('right');

@@ -86,7 +86,7 @@ describe('T-125: sample room, integrated reducer + panel', () => {
     const html = panel(s);
     expect(html).toContain('hero-stamp');
     expect(html).toContain(esc(i18n.t('landing.room.locked')));
-    expect(html).toContain(esc(i18n.t('landing.room.lockedSub', { host: 'Nobita' })));
+    expect(html).toContain(esc(i18n.t('landing.room.lockedSub', { host: i18n.t('landing.cast.cat') })));
     expect(html).toContain('data-undo="true"');
     expect(html.match(/<button[^>]*data-vote="[^"]+"[^>]*disabled=""/g)).toHaveLength(3);
     expect(html.match(/data-tone="faded"/g)).toHaveLength(2);
@@ -123,20 +123,20 @@ describe('T-125: sample room, integrated reducer + panel', () => {
 });
 
 describe('T-125: presence (the fourth friend joins once)', () => {
-  it('3 present at start; join adds Xeko once with a toast; repeated join is a no-op', () => {
+  it('3 present at start; join adds bunny once with a toast; repeated join is a no-op', () => {
     const s0 = initialHero();
-    expect(presentCast(s0)).toEqual(['Nobita', 'Doraemon', 'Xuka']);
+    expect(presentCast(s0)).toEqual(['cat', 'bear', 'fox']);
     expect(PRESENT_AT_START).toBe(3);
     const s1 = heroReducer(s0, { type: 'join' });
     expect(s1.joined).toBe(true);
     expect(s1.toast).toBe(true);
-    expect(presentCast(s1)).toEqual(['Nobita', 'Doraemon', 'Xuka', JOINER]);
-    expect(JOINER).toBe('Xeko');
+    expect(presentCast(s1)).toEqual(['cat', 'bear', 'fox', JOINER]);
+    expect(JOINER).toBe('bunny');
     const s2 = heroReducer(s1, { type: 'toastDone' });
     expect(s2.toast).toBe(false);
     const s3 = heroReducer(s2, { type: 'join' });
     expect(s3).toBe(s2);
-    expect(presentCast(s3).filter((id) => id === 'Xeko')).toHaveLength(1);
+    expect(presentCast(s3).filter((id) => id === 'bunny')).toHaveLength(1);
   });
 
   it('room actions keep presence; presence actions keep the room', () => {
@@ -228,7 +228,9 @@ describe('T-125: hero markup', () => {
     expect(html).toContain(`aria-label="${esc(i18n.t('landing.room.online', { n: 3 }))}"`);
     expect(html).toMatch(/<div class="hero-street" data-lit="false" aria-hidden="true">/);
     expect(html.match(/class="hero-rider"/g)).toHaveLength(4);
-    for (const id of ['Nobita', 'Doraemon', 'Xuka', 'Xeko']) expect(html).toContain(`<span class="hero-rider-tag">${id}</span>`);
+    for (const id of ['cat', 'bear', 'fox', 'bunny'] as const) {
+      expect(html).toContain(`<span class="hero-rider-tag">${esc(i18n.t(`landing.cast.${id}`))}</span>`);
+    }
     for (const [text] of SIGNS) expect(html).toContain(text);
     // the mini map is decorative for screen readers; the panel is the interactive part
     expect(html).toContain('class="hero-map" aria-hidden="true"');

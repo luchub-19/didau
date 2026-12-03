@@ -1,4 +1,4 @@
-// Trạng thái cửa sổ phòng mẫu ở hero: bọc reducer thuần `roomSim` (T-123) + hiện diện (Xeko vào phòng đúng một lần)
+// Trạng thái cửa sổ phòng mẫu ở hero: bọc reducer thuần `roomSim` (T-123) + hiện diện (Thỏ vào phòng đúng một lần)
 // + toast. Thuần, không DOM, để test "reducer tích hợp" (T-125) chạy trên node.
 import demoJson from '../data/demoCase.json';
 import { CAST } from '../cast';
@@ -8,7 +8,7 @@ import type { DemoCaseData, DemoPlace, PlaceId } from '../logic/types';
 
 export const DEMO = demoJson as unknown as DemoCaseData;
 
-/** Ba người đang xem lúc tải; người thứ tư (Xeko) vào sau JOIN_AT_MS. */
+/** Ba người đang xem lúc tải; người thứ tư (Thỏ) vào sau JOIN_AT_MS. */
 export const PRESENT_AT_START = 3;
 export const JOINER: CastId = CAST[PRESENT_AT_START].id;
 
@@ -17,9 +17,9 @@ export const PRESENCE_TIMING = { joinAtMs: 3600, joinAtStaticMs: 1200, toastMs: 
 
 export interface HeroState {
   room: RoomState;
-  /** Xeko đã vào phòng (chỉ một lần). */
+  /** Thỏ đã vào phòng (chỉ một lần). */
   joined: boolean;
-  /** Toast "Xeko vừa vào phòng" đang hiện. */
+  /** Toast "Thỏ vừa vào phòng" đang hiện. */
   toast: boolean;
 }
 

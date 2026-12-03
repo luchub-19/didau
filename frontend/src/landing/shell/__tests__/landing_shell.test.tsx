@@ -56,15 +56,15 @@ describe('T-124: CTA paths (create / join / resume)', () => {
     expect(html).not.toContain('NN64S8');
   });
 
-  it('top-bar Create is visible only when the hero CTA is gone and the end CTA is not in view', () => {
+  it('top-bar Create and Join are visible only when the hero CTA is gone and the end CTA is not in view', () => {
     expect(showTopCreate(true, false)).toBe(false);
     expect(showTopCreate(false, true)).toBe(false);
     expect(showTopCreate(true, true)).toBe(false);
     expect(showTopCreate(false, false)).toBe(true);
     const hidden = renderToStaticMarkup(<LandingHeader showCreate={false} onCreate={noop} onJoin={noop} />);
-    expect(hidden).toMatch(/data-show="false"[^>]*aria-hidden="true"[^>]*tabindex="-1"/);
+    expect(hidden.match(/data-show="false"[^>]*aria-hidden="true"[^>]*tabindex="-1"/g)).toHaveLength(2);
     const shown = renderToStaticMarkup(<LandingHeader showCreate onCreate={noop} onJoin={noop} />);
-    expect(shown).toMatch(/data-show="true"[^>]*aria-hidden="false"[^>]*tabindex="0"/);
+    expect(shown.match(/data-show="true"[^>]*aria-hidden="false"[^>]*tabindex="0"/g)).toHaveLength(2);
   });
 });
 
@@ -166,27 +166,29 @@ describe('T-124: hidden-until-in-view rule', () => {
 });
 
 describe('T-124: cast', () => {
-  it('4 friends from the gd8 demo at district level, Nobita hosts, plus the viewer', () => {
+  it('4 friends from the gd8 demo at district level, cat hosts, plus the viewer', () => {
     expect(CAST.map((c) => [c.id, c.district])).toEqual([
-      ['Nobita', 'q1'],
-      ['Doraemon', 'bt'],
-      ['Xuka', 'td'],
-      ['Xeko', 'q7'],
+      ['cat', 'q1'],
+      ['bear', 'bt'],
+      ['fox', 'td'],
+      ['bunny', 'q7'],
     ]);
-    expect(HOST.id).toBe('Nobita');
+    expect(HOST.id).toBe('cat');
     for (const c of CAST) {
       expect(DISTRICT_CODES).toContain(c.district);
       expect(Object.keys(c).sort()).toEqual(c.host ? ['district', 'host', 'id', 'rideColor'] : ['district', 'id', 'rideColor']);
+      expect(i18n.t(`landing.cast.${c.id}`, { lng: 'vi' })).not.toContain('landing.');
+      expect(i18n.t(`landing.cast.${c.id}`, { lng: 'en' })).not.toContain('landing.');
     }
     expect(YOU_SEED).toBe('B\u1EA1n');
-    expect(castMember('Xuka').district).toBe('td');
+    expect(castMember('fox').district).toBe('td');
   });
 
   it('avatarFor is the deterministic DiceBear data URI, distinct per character', () => {
     const uris = [...CAST.map((c) => avatarFor(c.id)), avatarFor(YOU_SEED)];
     for (const u of uris) expect(u.startsWith('data:image/svg+xml')).toBe(true);
     expect(new Set(uris).size).toBe(5);
-    expect(avatarFor('Nobita')).toBe(avatarFor('Nobita'));
+    expect(avatarFor('cat')).toBe(avatarFor('cat'));
   });
 
   it('every district code has a VI and EN label', () => {

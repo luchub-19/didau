@@ -2,6 +2,7 @@
 // Vị trí đặt bằng style.left sau khi bố cục xong (đo cửa sổ app); resize/font tải xong chỉ đặt lại vị trí,
 // không chạy lại. Mở màn chạy một lần mỗi lượt tải trang (cờ cấp module), mức static đứng sẵn.
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { MotionTier } from '../../motion/useMotionTier';
 import { CAST, avatarFor } from '../cast';
 import { ARRIVAL, arrival, riderSlots, runArrival } from './riderAnimation';
@@ -30,6 +31,7 @@ export interface RidersProps {
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 export const Riders: React.FC<RidersProps> = ({ anchorRef, tier }) => {
+  const { t } = useTranslation();
   const layerRef = useRef<HTMLDivElement>(null);
   const riderRefs = useRef<(HTMLDivElement | null)[]>([]);
   // Đã chạy ở lần mount trước (về lại trang chủ) hoặc mức static → nhãn tên hiện ngay
@@ -98,7 +100,7 @@ export const Riders: React.FC<RidersProps> = ({ anchorRef, tier }) => {
         >
           <Scooter color={c.rideColor} />
           <img className="hero-rider-av" src={avatarFor(c.id)} alt="" width={38} height={38} />
-          <span className="hero-rider-tag">{c.id}</span>
+          <span className="hero-rider-tag">{t(`landing.cast.${c.id}`)}</span>
         </div>
       ))}
     </div>

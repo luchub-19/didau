@@ -17,6 +17,8 @@ import {
   type ActivityItem,
 } from '../room/activities';
 import { MultiStageOmpCard } from '../components/activities/MultiStageOmpCard';
+import { ActivityTargetPicker } from '../components/activities/ActivityTargetPicker';
+import { PlaceForm } from '../components/places/PlaceForm';
 import { useActivityStore } from '../store/useActivityStore';
 import { useAlgoStore } from '../store/useAlgoStore';
 import type { Place, SelfMember } from '../types';
@@ -315,5 +317,70 @@ describe('Kho Quan -> Chuoi Hoat Dong -> OMP + Layered DP', () => {
     // Genuinely new place (e.g. from Map POI) still auto-routes to its matching activity
     useActivityStore.getState().initForRoom('room-autoroute', [foodA, cafeA, stayA]);
     expect(useActivityStore.getState().activities.map((a) => a.presetKey)).toEqual(['dinner', 'stay']);
+  });
+
+  it('uu tien hoat dong nguoi dung chon (preferredActivityId) ke ca khi WS da auto-xep truoc do', () => {
+    const foodA: Place = { ...places[0], id: 'f-explicit', category: 'FOOD' };
+    let acts: ActivityItem[] = [
+      { id: 'a-dinner', presetKey: 'dinner', order: 0, placeIds: [], lockedPlaceId: null, optionalTime: null },
+      { id: 'a-cafe', presetKey: 'cafe', order: 1, placeIds: [], lockedPlaceId: null, optionalTime: null },
+    ];
+
+    // Simulate WS PLACE_ADDED racing ahead and auto-assigning FOOD -> dinner
+    acts = autoAssignPlaceToActivities(acts, foodA);
+    expect(acts.find((a) => a.id === 'a-dinner')?.placeIds).toEqual(['f-explicit']);
+    expect(acts.find((a) => a.id === 'a-cafe')?.placeIds).toEqual([]);
+
+    // Explicit user choice for Cafe must move it out of dinner and into cafe
+    acts = autoAssignPlaceToActivities(acts, foodA, 'a-cafe');
+    expect(acts.find((a) => a.id === 'a-dinner')?.placeIds).toEqual([]);
+    expect(acts.find((a) => a.id === 'a-cafe')?.placeIds).toEqual(['f-explicit']);
+
+    // Pending target activity prevents WS initForRoom race from creating a ghost guessed activity
+    useActivityStore.getState().initForRoom('room-race', []);
+    const customCafe = useActivityStore.getState().addActivity({ presetKey: 'cafe' });
+    useActivityStore.getState().setPendingTargetActivity(customCafe.id);
+    useActivityStore.getState().initForRoom('room-race', [foodA]);
+    expect(useActivityStore.getState().activities.map((a) => a.presetKey)).toEqual(['cafe']);
+    expect(useActivityStore.getState().activities[0].placeIds).toEqual(['f-explicit']);
+    useActivityStore.getState().setPendingTargetActivity(null);
+
+    // ActivityTargetPicker renders quick-create presets, custom input, and error alert cleanly
+    const html = renderToStaticMarkup(
+      React.createElement(ActivityTargetPicker, {
+        selectedId: null,
+        onSelect: () => {},
+        error: 'Pick an activity first',
+      }),
+    );
+    expect(html).toContain('activity-target-picker');
+    expect(html).toContain('activity-pick-preset-dinner');
+    expect(html).toContain('activity-pick-preset-cafe');
+    expect(html).toContain('activity-pick-custom-input');
+    expect(html).toContain('Pick an activity first');
+
+    // PlaceForm opened from global "+ Add place" shows Activity stop picker with nothing pre-selected
+    const globalFormHtml = renderToStaticMarkup(
+      React.createElement(PlaceForm, {
+        isOpen: true,
+        onClose: () => {},
+        roomId: 'room-race',
+        initialActivityId: null,
+      }),
+    );
+    expect(globalFormHtml).toContain('place-form-activity-picker');
+    expect(globalFormHtml).not.toContain('aria-checked="true"');
+    expect(globalFormHtml).not.toContain('place-category-select');
+
+    // PlaceForm opened from per-activity "+ Add spot" hides the Activity stop picker completely
+    const lockedFormHtml = renderToStaticMarkup(
+      React.createElement(PlaceForm, {
+        isOpen: true,
+        onClose: () => {},
+        roomId: 'room-race',
+        initialActivityId: customCafe.id,
+      }),
+    );
+    expect(lockedFormHtml).not.toContain('place-form-activity-picker');
   });
 });

@@ -4,7 +4,7 @@ from uuid import UUID
 
 from app.core.exceptions import NicknameTakenError, RoomNotFoundError, ValidationError
 from app.core.id_generator import generate_room_code
-from app.domain.enums import MemberRole, RoomStatus, TieBreakStrategyName
+from app.domain.enums import CityCode, MemberRole, RoomStatus, TieBreakStrategyName
 from app.domain.patterns.event_bus import IEventBus, MemberJoinedEvent, RoomUpdatedEvent
 from app.repositories import IMemberRepository, IPlaceRepository, IRoomRepository
 from app.services.state_version import publish_versioned
@@ -71,6 +71,21 @@ class RoomService:
         else:
             tie_break_strategy_val = str(tie_break_strategy)
 
+        city = data.get("city", CityCode.HCM)
+        city_val = city.value if isinstance(city, CityCode) else str(city)
+
+        start_minute = data.get("start_minute", 1020)
+        end_minute = data.get("end_minute", 1380)
+        if start_minute is None:
+            start_minute = 1020
+        if end_minute is None:
+            end_minute = 1380
+        if start_minute >= end_minute:
+            raise ValidationError(
+                "Giờ bắt đầu phải nhỏ hơn giờ kết thúc.",
+                details={"start_minute": start_minute, "end_minute": end_minute},
+            )
+
         # 1. Tạo bản ghi Room
         room_dict = {
             "code": room_code,
@@ -80,6 +95,11 @@ class RoomService:
             "status": RoomStatus.PLANNING.value,
             "tie_break_strategy": tie_break_strategy_val,
             "budget_limit": data.get("budget_limit"),
+            "city": city_val,
+            "origin_lat": data.get("origin_lat"),
+            "origin_lng": data.get("origin_lng"),
+            "start_minute": start_minute,
+            "end_minute": end_minute,
             # CR-14: phòng mới mặc định 2 quán/người; null tường minh = không giới hạn
             "max_places_per_member": data.get("max_places_per_member", 2),
         }

@@ -130,14 +130,13 @@
   --color-ink: var(--night-moon);
 }
 
-.landing-top-create {
-  transition:
-    opacity var(--landing-t-bar) var(--landing-ease),
-    transform var(--landing-t-bar) var(--landing-ease),
-    background-color var(--t-hover) var(--landing-ease);
+.landing .landing-top-create {
+  transition-property: opacity, transform, background-color, border-color;
+  transition-duration: var(--landing-t-bar), var(--landing-t-bar), var(--t-hover), var(--t-hover);
+  transition-timing-function: var(--landing-ease);
 }
 
-.landing-top-create[data-show='false'] {
+.landing .landing-top-create[data-show='false'] {
   opacity: 0;
   transform: translateY(-6px);
   pointer-events: none;
@@ -195,7 +194,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .landing-top-create,
+  .landing .landing-top-create,
   .landing-lang-knob {
     transition-duration: 1ms;
   }

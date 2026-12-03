@@ -26,7 +26,7 @@ export const FarthestBoard: React.FC<FarthestBoardProps> = ({ board, note }) => 
         <ol>
           {board.rows.map((r) => {
             const isYou = r.farWho === 'you';
-            const whoName = r.farWho === 'you' ? t('landing.you') : r.farWho;
+            const whoName = r.farWho === 'you' ? t('landing.you') : t(`landing.cast.${r.farWho}`);
             const seed = r.farWho === 'you' ? YOU_SEED : r.farWho;
             return (
               <li key={r.placeId} className="tie-row" data-id={r.placeId} data-sel={r.selected ? 'true' : undefined}>

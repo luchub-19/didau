@@ -178,7 +178,7 @@ export function insideView(
 
 /**
  * Nhãn quán chìa về phía nào: ngược phía người bạn gần nhất, để ghim quán không đè avatar của bạn ấy
- * (Pizza sát Nobita, Dookki sát Xeko ở ca demo).
+ * (Pizza sát Mèo, Dookki sát Thỏ ở ca demo).
  */
 export function labelSide(place: LngLat, friends: readonly LngLat[]): 'left' | 'right' {
   let best: LngLat | null = null;

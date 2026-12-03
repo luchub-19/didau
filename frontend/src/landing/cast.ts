@@ -1,5 +1,5 @@
-// Dàn nhân vật của landing (gđ11, PLAN §3 mục 10): đúng ca demo gđ8. Tên nhân vật chỉ nằm ở file này
-// (và chuỗi i18n dùng chung tên) để đổi một lần là xong nếu bị hỏi bản quyền.
+// Dàn nhân vật của landing (gđ11, PLAN §3 mục 10): đúng ca demo gđ8. Mã nhân vật nằm ở file này;
+// tên hiển thị theo ngôn ngữ lấy qua i18n `landing.cast.*` (VI: Mèo/Gấu/Cáo/Thỏ, EN: Cat/Bear/Fox/Bunny).
 // CR-11: bốn bạn chỉ gắn với MÃ QUẬN, không bao giờ có toạ độ nhà; toạ độ quận đại diện nằm ở data/demoCase.json (T-122).
 import { characterDataUri } from '../components/ui/characterAvatarUtils';
 
@@ -7,10 +7,10 @@ import { characterDataUri } from '../components/ui/characterAvatarUtils';
 export const DISTRICT_CODES = ['q1', 'q3', 'q5', 'q7', 'bt', 'pn', 'tb', 'gv', 'td', 'q12', 'btn', 'nb'] as const;
 export type DistrictCode = (typeof DISTRICT_CODES)[number];
 
-export type CastId = 'Nobita' | 'Doraemon' | 'Xuka' | 'Xeko';
+export type CastId = 'cat' | 'bear' | 'fox' | 'bunny';
 
 export interface CastMember {
-  /** Tên hiển thị kiêm seed avatar (không dịch). */
+  /** Mã nhân vật kiêm seed avatar (tên hiển thị dịch qua `landing.cast.<id>`). */
   id: CastId;
   /** Quận xuất phát, chỉ cấp quận (CR-11). */
   district: DistrictCode;
@@ -22,10 +22,10 @@ export interface CastMember {
 
 /** Thứ tự cố định: chủ phòng trước, rồi theo thứ tự xuất hiện ở mock v3. */
 export const CAST: readonly CastMember[] = [
-  { id: 'Nobita', district: 'q1', rideColor: '#F2B544', host: true },
-  { id: 'Doraemon', district: 'bt', rideColor: '#7CC4E8' },
-  { id: 'Xuka', district: 'td', rideColor: '#F29BB8' },
-  { id: 'Xeko', district: 'q7', rideColor: '#9AD1B9' },
+  { id: 'cat', district: 'q1', rideColor: '#F2B544', host: true },
+  { id: 'bear', district: 'bt', rideColor: '#7CC4E8' },
+  { id: 'fox', district: 'td', rideColor: '#F29BB8' },
+  { id: 'bunny', district: 'q7', rideColor: '#9AD1B9' },
 ];
 
 export const HOST: CastMember = CAST.find((m) => m.host) ?? CAST[0];

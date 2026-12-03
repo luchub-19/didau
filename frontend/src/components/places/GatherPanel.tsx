@@ -1,9 +1,11 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Member, Place, Poi, Room } from '../../types';
+import { useActivityStore } from '../../store/useActivityStore';
 import { useMapStore } from '../../store/useMapStore';
 import { usePlaceStore } from '../../store/usePlaceStore';
 import { useRoomStore } from '../../store/useRoomStore';
+import { resolveActivityTitle, sortActivities } from '../../room/activities';
 import { searchCenter } from '../../room/origin';
 import { describeApiError } from '../../i18n/serverText';
 import { MapSearchBox } from '../map/MapSearchBox';
@@ -13,6 +15,7 @@ import { getMotionTier } from '../../motion/useMotionTier';
 import { duration } from '../../motion/tokens';
 import { railOrigin, type DiscoveryItem } from '../../room/discovery';
 import { parseLimitError, placeQuota } from '../../room/placeLimit';
+import { ActivityTargetPicker } from '../activities/ActivityTargetPicker';
 import { GroupCenterWidget } from '../algo/GroupCenterWidget';
 import { useWorkspaceLayout } from '../shell/workspace';
 import { DiscoveryRails } from './DiscoveryRails';
@@ -25,8 +28,8 @@ export interface GatherPanelProps {
   isHost: boolean;
   /** Mở quán đã trong danh sách (thẻ ở dải "Nhóm đang để ý"). */
   onOpenPlace: (place: Place) => void;
-  /** Thêm quán tự nhập (form thủ công). */
-  onOpenAddModal: () => void;
+  /** Thêm quán tự nhập (form thủ công), truyền kèm chặng đang chọn nếu có. */
+  onOpenAddModal: (targetActivityId?: string | null) => void;
   /** Host đặt điểm hẹn (PATCH phòng). */
   onOriginChange?: (lat: number, lng: number) => void;
   /** Danh sách quán của nhóm (PlaceList); thiếu hoặc rỗng thì chỉ có ô trống. */
@@ -78,11 +81,22 @@ export const GatherPanel: React.FC<GatherPanelProps> = ({
 }) => {
   const { t } = useTranslation();
   const searchRef = useRef<HTMLInputElement>(null);
+  const pickerRef = useRef<HTMLDivElement>(null);
   const [addingKeys, setAddingKeys] = useState<ReadonlySet<string>>(new Set());
+  const activities = useActivityStore((s) => s.activities);
+  const orderedActivities = useMemo(() => sortActivities(activities), [activities]);
+  const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
+  const [pendingItem, setPendingItem] = useState<DiscoveryItem | null>(null);
   const { origin } = railOrigin(room);
   const layout = useWorkspaceLayout();
   // CR-14: hạn mức đề xuất của mình
   const quota = placeQuota(room, places, currentMemberId);
+
+  useEffect(() => {
+    if (selectedActivityId && !orderedActivities.some((a) => a.id === selectedActivityId)) {
+      setSelectedActivityId(null);
+    }
+  }, [orderedActivities, selectedActivityId]);
 
   // CR-18: nơi xuất phát của mình → điểm hẹn → tâm bản đồ → tâm thành phố
   const getCenter = useCallback(
@@ -95,19 +109,21 @@ export const GatherPanel: React.FC<GatherPanelProps> = ({
     onNavigate?.();
   };
 
-  const addItem = async (item: DiscoveryItem) => {
+  const performAddItem = async (item: DiscoveryItem, targetActivityId: string) => {
     if (addingKeys.has(item.key)) return;
     if (quota.reached) {
       toast.error(t('algo.limit.reached', { limit: quota.limit }));
       return;
     }
     setAddingKeys((s) => new Set(s).add(item.key));
+    useActivityStore.getState().setPendingTargetActivity(targetActivityId);
     try {
       const { addPlace, addPlaceFromPoi } = usePlaceStore.getState();
+      let created: Place;
       if (item.priceVnd) {
         // Mang theo giá tuyển chọn để ngân sách (T-73) tính được ngay; payload giống addPlaceFromPoi
         const poi = item.poi;
-        await addPlace(room.id, {
+        created = await addPlace(room.id, {
           name: poi.name,
           address: poi.address ?? undefined,
           latitude: poi.lat,
@@ -124,23 +140,62 @@ export const GatherPanel: React.FC<GatherPanelProps> = ({
           coords_source: 'osm',
         }).catch(async (err: unknown) => {
           // Đã có (người khác thêm trước): để addPlaceFromPoi nhận lại quán cũ
-          if ((err as { code?: string })?.code === 'PLACE_ALREADY_ADDED') await addPlaceFromPoi(room.id, poi);
-          else throw err;
+          if ((err as { code?: string })?.code === 'PLACE_ALREADY_ADDED') {
+            return addPlaceFromPoi(room.id, poi);
+          }
+          throw err;
         });
       } else {
-        await addPlaceFromPoi(room.id, item.poi);
+        created = await addPlaceFromPoi(room.id, item.poi);
       }
+      useActivityStore.getState().assignNewPlace(created, targetActivityId);
+      const targetAct = useActivityStore
+        .getState()
+        .activities.find((a) => a.id === targetActivityId);
+      if (targetAct) {
+        toast.success(
+          t('workspace.activities.addedToActivity', {
+            place: created.name,
+            activity: resolveActivityTitle(targetAct, t),
+          }),
+        );
+      }
+      // Always clear target after adding so the next spot requires choosing an activity again
+      setSelectedActivityId(null);
     } catch (err: unknown) {
       // 409 PLACE_LIMIT_REACHED: danh sách ở máy này đã cũ → tải lại để nút khoá đúng
       if (parseLimitError(err)) void usePlaceStore.getState().fetchPlaces(room.id).catch(() => undefined);
       toast.error(describeApiError(err, t, 'ADD_PLACE_FAILED'));
     } finally {
+      if (useActivityStore.getState().pendingTargetActivityId === targetActivityId) {
+        useActivityStore.getState().setPendingTargetActivity(null);
+      }
       setAddingKeys((s) => {
         const next = new Set(s);
         next.delete(item.key);
         return next;
       });
     }
+  };
+
+  const addItem = async (item: DiscoveryItem) => {
+    if (!selectedActivityId) {
+      setPendingItem(item);
+      pickerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    await performAddItem(item, selectedActivityId);
+  };
+
+  const handleSelectTargetActivity = (activityId: string) => {
+    if (pendingItem) {
+      const toAdd = pendingItem;
+      setPendingItem(null);
+      setSelectedActivityId(null);
+      void performAddItem(toAdd, activityId);
+      return;
+    }
+    setSelectedActivityId(activityId);
   };
 
   const setOriginHere = () => {
@@ -154,20 +209,37 @@ export const GatherPanel: React.FC<GatherPanelProps> = ({
 
   return (
     <div className="flex flex-col gap-6" data-testid="gather-panel" data-variant={variant}>
-      <header>
+      <header className="space-y-3">
         {isColumn && (
-          <>
+          <div>
             <h2 className="text-[26px] font-bold leading-8 text-ink">{t('discovery.title')}</h2>
             <p className="mt-1 text-[14px] text-ink-2">{t('discovery.desc')}</p>
-          </>
+          </div>
         )}
+
+        <div ref={pickerRef}>
+          <ActivityTargetPicker
+            selectedId={selectedActivityId}
+            onSelect={handleSelectTargetActivity}
+            label={
+              pendingItem
+                ? t('workspace.activities.pickActivityForPlace', { name: pendingItem.poi.name })
+                : t('workspace.activities.pickActivityLabel')
+            }
+            hint={!selectedActivityId && !pendingItem ? t('workspace.activities.pickActivityHint') : null}
+            highlight={Boolean(pendingItem)}
+            onCancelHighlight={() => setPendingItem(null)}
+            compact
+            testId="browse-activity-picker"
+          />
+        </div>
+
         <MapSearchBox
           size="large"
           inputRef={searchRef}
           getCenter={getCenter}
           city={room.city}
           onPick={openPoi}
-          className={isColumn ? 'mt-4' : ''}
         />
         {quota.limit !== null && (
           <p
@@ -224,7 +296,7 @@ export const GatherPanel: React.FC<GatherPanelProps> = ({
       <div className="flex justify-center">
         <button
           type="button"
-          onClick={onOpenAddModal}
+          onClick={() => onOpenAddModal(null)}
           disabled={quota.reached}
           className="min-h-[44px] rounded-field px-3 text-label font-semibold text-accent-text underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline"
         >

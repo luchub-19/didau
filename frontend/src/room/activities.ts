@@ -56,7 +56,7 @@ export function sortActivities(activities: readonly ActivityItem[]): ActivityIte
 
 export function resolveActivityTitle(
   activity: Pick<ActivityItem, 'presetKey' | 'customTitle'>,
-  t: (key: string) => string,
+  t: (key: `workspace.activities.presets.${ActivityPresetKey}`) => string,
 ): string {
   if (activity.customTitle && activity.customTitle.trim()) {
     return activity.customTitle.trim();
@@ -174,12 +174,12 @@ export function autoAssignPlaceToActivities(
   makeActivityId: (preset: ActivityPresetKey) => string = (preset) => `act-auto-${preset}`,
 ): ActivityItem[] {
   const ordered = sortActivities(activities);
-  if (ordered.some((act) => act.placeIds.includes(place.id))) {
-    return ordered;
-  }
-
   if (preferredActivityId && ordered.some((act) => act.id === preferredActivityId)) {
     return assignPlaceToActivity(ordered, place.id, preferredActivityId);
+  }
+
+  if (ordered.some((act) => act.placeIds.includes(place.id))) {
+    return ordered;
   }
 
   const preset = defaultPresetForCategory(place.category);

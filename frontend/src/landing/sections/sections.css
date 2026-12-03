@@ -74,7 +74,7 @@
   color: rgb(var(--night-moon));
 }
 
-/* Người im lặng (Xeko): mờ avatar, bong bóng chỉ còn khung viền. Không dùng opacity cho chữ — opacity 0,55 kéo chữ 12px
+/* Người im lặng (Thỏ): mờ avatar, bong bóng chỉ còn khung viền. Không dùng opacity cho chữ — opacity 0,55 kéo chữ 12px
    xuống 2,39:1 (axe, T-130); giữ chữ đủ 4,5:1 mà vẫn "nhạt hơn" nhờ nền tối hơn + viền. */
 .chat-msg.is-dim .chat-av {
   opacity: 0.55;

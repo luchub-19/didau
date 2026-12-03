@@ -122,7 +122,7 @@ describe('T-127: screens', () => {
     const h = html(0);
     expect(h).toContain('>pizza<');
     expect(h).toContain(esc(i18n.t('landing.flow.cafe')));
-    for (const r of FIND_ROWS) expect(h).toContain(esc(i18n.t('landing.flow.added', { name: r.who })));
+    for (const r of FIND_ROWS) expect(h).toContain(esc(i18n.t('landing.flow.added', { name: i18n.t(`landing.cast.${r.who}`) })));
     expect(h.match(/class="fs-place /g)).toHaveLength(4);
   });
 
@@ -146,7 +146,7 @@ describe('T-127: screens', () => {
     const h = html(2);
     expect(h).toContain('fs-stamp');
     expect(h).toContain(esc(placeName('pizza')));
-    expect(h).toContain(esc(i18n.t('landing.flow.lockedBy', { host: 'Nobita' })));
+    expect(h).toContain(esc(i18n.t('landing.flow.lockedBy', { host: i18n.t('landing.cast.cat') })));
     expect(h).toContain(esc(i18n.t('landing.hero.minutes', { min: 60 })));
   });
 

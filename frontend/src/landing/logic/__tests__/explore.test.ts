@@ -25,31 +25,31 @@ describe('T-123 explore: before the viewer joins', () => {
     expect(r.pickId).toBe('haidilao');
     expect(r.otherPickId).toBe('pizza');
     expect(r.sentence.key).toBe('sum');
-    expect(r.sentence.vars).toMatchObject({ who: 'Xeko', min: 74, km: 63.5 });
-    expect(r.sentence.diff).toEqual({ place: demo.places[0].name, who: 'Xuka', min: 60 });
+    expect(r.sentence.vars).toMatchObject({ who: 'bunny', min: 74, km: 63.5 });
+    expect(r.sentence.diff).toEqual({ place: demo.places[0].name, who: 'fox', min: 60 });
   });
 
   it('rows carry the demo numbers: far 60 / 74 / 94 minutes, totals 68.2 / 63.5 / 81.5 km', () => {
     const r = evaluate(demo, grid, null, 'far');
     expect(r.rows.map((x) => [x.placeId, x.far, x.farWho, x.yourMin])).toEqual([
-      ['pizza', 60, 'Xuka', null],
-      ['haidilao', 74, 'Xeko', null],
-      ['dookki', 94, 'Xuka', null],
+      ['pizza', 60, 'fox', null],
+      ['haidilao', 74, 'bunny', null],
+      ['dookki', 94, 'fox', null],
     ]);
     expect(r.rows.map((x) => Math.round(x.total * 10) / 10)).toEqual([68.2, 63.5, 81.5]);
   });
 
   it('farOfPlace reads the farthest member by minutes', () => {
-    expect(farOfPlace(demo, 'haidilao')).toEqual({ far: 74, farWho: 'Xeko' });
+    expect(farOfPlace(demo, 'haidilao')).toEqual({ far: 74, farWho: 'bunny' });
   });
 });
 
 describe('T-123 explore: viewer placed (real grid)', () => {
-  it('Go Vap flips the proposal to haidilao and the farthest person stays Xeko', () => {
+  it('Go Vap flips the proposal to haidilao and the farthest person stays bunny', () => {
     const r = evaluate(demo, grid, DISTRICT_CENTERS.gv, 'far');
     expect(r.pickId).toBe('haidilao');
     expect(r.sentence.key).toBe('farOther');
-    expect(r.sentence.vars).toMatchObject({ who: 'Xeko', min: 74 });
+    expect(r.sentence.vars).toMatchObject({ who: 'bunny', min: 74 });
     expect(r.sentence.vars.yourMin).toBe(r.rows.find((x) => x.placeId === 'haidilao')!.yourMin);
     expect(r.sentence.diff).toBeUndefined(); // both modes agree
   });
@@ -69,7 +69,7 @@ describe('T-123 explore: viewer placed (real grid)', () => {
     const r = evaluate(demo, grid, DISTRICT_CENTERS.pn, 'far');
     expect(r.pickId).toBe('pizza');
     expect(r.sentence.key).toBe('farOther');
-    expect(r.sentence.vars.who).toBe('Xuka');
+    expect(r.sentence.vars.who).toBe('fox');
   });
 
   it('Nha Be: the viewer is the farthest at pizza, and total km would pick dookki', () => {

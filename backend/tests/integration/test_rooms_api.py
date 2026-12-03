@@ -128,6 +128,58 @@ async def test_create_room_success(client: AsyncClient, db_session: AsyncSession
 
 
 @pytest.mark.asyncio
+async def test_create_room_persists_custom_time_window_and_validates(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """Tạo phòng với khung giờ tùy chỉnh (VD: 06:00–22:00) lưu đúng vào DB; start >= end trả 422."""
+    payload = {
+        "title": "Đi chơi từ sáng sớm",
+        "event_date": "2026-10-24",
+        "creator_nickname": "EarlyBird",
+        "city": "HN",
+        "origin_lat": 21.0285,
+        "origin_lng": 105.8542,
+        "start_minute": 360,
+        "end_minute": 1320,
+    }
+    res = await client.post("/api/v1/rooms", json=payload)
+    assert res.status_code == 201
+    created = res.json()
+    room_data = created["room"]
+    assert room_data["start_minute"] == 360
+    assert room_data["end_minute"] == 1320
+    assert room_data["city"] == "HN"
+    assert room_data["origin_lat"] == 21.0285
+    assert room_data["origin_lng"] == 105.8542
+
+    detail_res = await client.get(
+        f"/api/v1/rooms/{room_data['id']}",
+        headers={"X-Member-Token": created["member_token"]},
+    )
+    assert detail_res.status_code == 200
+    detail = detail_res.json()
+    assert detail["start_minute"] == 360
+    assert detail["end_minute"] == 1320
+    assert detail["city"] == "HN"
+
+    invalid = await client.post(
+        "/api/v1/rooms",
+        json={
+            "title": "Giờ không hợp lệ",
+            "event_date": "2026-10-24",
+            "creator_nickname": "BadTime",
+            "start_minute": 1200,
+            "end_minute": 600,
+        },
+    )
+    assert invalid.status_code == 422
+    assert invalid.json()["error"]["code"] == "VALIDATION_ERROR"
+
+    await db_session.execute(delete(Room).where(Room.id == room_data["id"]))
+    await db_session.commit()
+
+
+@pytest.mark.asyncio
 async def test_create_room_validation_error_missing_fields(client: AsyncClient) -> None:
     """Tạo phòng thiếu các trường bắt buộc trả về lỗi 422 chuẩn ApiErrorEnvelope."""
     # Thiếu title và creator_nickname

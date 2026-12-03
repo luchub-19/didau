@@ -841,7 +841,7 @@
   animation: hero-pop var(--hero-t-bump) var(--landing-ease);
 }
 
-/* ---------- Toast "Xeko vừa vào phòng" ---------- */
+/* ---------- Toast thành viên thứ 4 (Thỏ) vừa vào phòng ---------- */
 .hero-toast {
   position: absolute;
   right: 12px;

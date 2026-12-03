@@ -77,10 +77,10 @@ export interface FindRow {
 }
 
 export const FIND_ROWS: readonly FindRow[] = [
-  { id: 'pizza', who: 'Nobita', district: 'td' },
-  { id: 'haidilao', who: 'Xuka', district: 'td' },
-  { id: 'dookki', who: 'Xeko', district: 'q7' },
-  { id: 'cafe', who: 'Doraemon', drink: true },
+  { id: 'pizza', who: 'cat', district: 'td' },
+  { id: 'haidilao', who: 'fox', district: 'td' },
+  { id: 'dookki', who: 'bunny', district: 'q7' },
+  { id: 'cafe', who: 'bear', drink: true },
 ];
 
 export interface VoteRow {
@@ -91,16 +91,16 @@ export interface VoteRow {
 
 /** Ba quán cùng 3 phiếu: đúng thẻ hoà ở hero (roomSim START_VOTES = 3). */
 export const VOTE_ROWS: readonly VoteRow[] = [
-  { id: 'pizza', voters: ['Nobita', 'Doraemon', 'Xeko'] },
-  { id: 'haidilao', voters: ['Nobita', 'Doraemon', 'Xuka'] },
-  { id: 'dookki', voters: ['Doraemon', 'Xuka', 'Xeko'] },
+  { id: 'pizza', voters: ['cat', 'bear', 'bunny'] },
+  { id: 'haidilao', voters: ['cat', 'bear', 'fox'] },
+  { id: 'dookki', voters: ['bear', 'fox', 'bunny'] },
 ];
 /** Hàng đầu có dòng "Muốn đi / Không" mở sẵn (người xem đang bỏ phiếu). */
 export const VOTE_OPEN_ROW: PlaceId = 'pizza';
 export const VOTED = { done: 4, of: 4 } as const;
 
 /** Màn 3: quán được chốt, người chốt, phút của người xa nhất (đo Valhalla, khớp DEMO gđ8). */
-export const LOCK = { placeId: 'pizza' as PlaceId, host: 'Nobita' as CastId };
+export const LOCK = { placeId: 'pizza' as PlaceId, host: 'cat' as CastId };
 
 export function lockFarthestMin(): number {
   const mins = DEMO.members.map((m) => DEMO.trips[m.id][LOCK.placeId].min);

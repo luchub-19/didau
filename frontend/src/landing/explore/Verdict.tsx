@@ -17,7 +17,7 @@ const strong = <strong />;
 export const Verdict: React.FC<VerdictProps> = ({ model, animate }) => {
   const { t, i18n } = useTranslation();
   const lang = i18n.language || 'vi';
-  const who = (w?: WhoId) => (w === 'you' ? t('landing.tie.youInline') : (w ?? ''));
+  const who = (w?: WhoId) => (!w ? '' : w === 'you' ? t('landing.tie.youInline') : t(`landing.cast.${w}`));
   const values = (l: VerdictLine) => ({
     name: l.vars.name ?? '',
     who: who(l.vars.who),

@@ -54,7 +54,7 @@ export const ExploreTie: React.FC<ExploreTieProps> = ({ initial }) => {
         {CAST.map((c) => (
           <li key={c.id}>
             <img src={avatarFor(c.id)} alt="" width={28} height={28} />
-            {c.id} · {t(`landing.district.${c.district}`)}
+            {t(`landing.cast.${c.id}`)} · {t(`landing.district.${c.district}`)}
           </li>
         ))}
       </ul>

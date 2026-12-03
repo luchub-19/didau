@@ -7,7 +7,7 @@ import { usePinPickStore } from '../../store/usePinPickStore';
 import { locateApi } from '../../services/api/locateApi';
 import { domainOf, looksLikeUrl, type PlaceLocation } from '../../room/placeLocation';
 import { LocationField } from './LocationField';
-import { sortActivities } from '../../room/activities';
+import { ActivityTargetPicker } from '../activities/ActivityTargetPicker';
 import { Sheet } from '../ui/Sheet';
 import { Button } from '../ui/Button';
 import { TextField } from '../ui/TextField';
@@ -15,10 +15,9 @@ import { Chip } from '../ui/Chip';
 import { PRICE_TIERS, type PriceTier } from '../../room/budget';
 import { MapTrifold, CaretDown, CaretUp } from '../ui/Icon';
 import { toast } from '../ui/toastStore';
-import { CATEGORY_METADATA } from '../common/categoryMetadata';
 import { useRoomTab } from '../shell/useRoomTab';
 import { describeApiError } from '../../i18n/serverText';
-import type { Place, PlaceCategory } from '../../types';
+import type { Place } from '../../types';
 
 export interface PlaceFormProps {
   isOpen: boolean;
@@ -45,16 +44,6 @@ function timeToMinutes(timeStr: string): number | undefined {
   return hours * 60 + mins;
 }
 
-const CATEGORY_LIST: PlaceCategory[] = [
-  'OTHER',
-  'FOOD',
-  'DRINK',
-  'ENTERTAINMENT',
-  'SIGHTSEEING',
-  'ACCOMMODATION',
-  'SHOPPING',
-];
-
 export const PlaceForm: React.FC<PlaceFormProps> = ({
   isOpen,
   onClose,
@@ -68,12 +57,11 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
   const { setTab } = useRoomTab();
   const addPlace = usePlaceStore((s) => s.addPlace);
   const isLoading = usePlaceStore((s) => s.isLoading);
-  const activities = useActivityStore((s) => s.activities);
-  const orderedActivities = sortActivities(activities);
+  const hasLockedActivity = Boolean(initialActivityId);
 
   const [nameOrUrl, setNameOrUrl] = useState('');
-  const [category, setCategory] = useState<PlaceCategory>('OTHER');
-  const [targetActivityId, setTargetActivityId] = useState<string>(initialActivityId ?? '');
+  const [targetActivityId, setTargetActivityId] = useState<string>(() => initialActivityId ?? '');
+  const [activityError, setActivityError] = useState<string | null>(null);
   const [address, setAddress] = useState('');
   const [url, setUrl] = useState('');
   const [estimatedCost, setEstimatedCost] = useState('');
@@ -97,6 +85,7 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
   useEffect(() => {
     if (isOpen) {
       setTargetActivityId(initialActivityId ?? '');
+      setActivityError(null);
     }
   }, [isOpen, initialActivityId]);
 
@@ -169,8 +158,8 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
 
   const resetForm = () => {
     setNameOrUrl('');
-    setCategory('OTHER');
     setTargetActivityId(initialActivityId ?? '');
+    setActivityError(null);
     setAddress('');
     setUrl('');
     setEstimatedCost('');
@@ -216,14 +205,20 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
       return;
     }
 
+    if (!targetActivityId) {
+      setActivityError(t('workspace.activities.pickActivityRequired'));
+      return;
+    }
+
     const isUrl = looksLikeUrl(trimmedInput);
     const finalUrl = isUrl ? trimmedInput : (url.trim() || undefined);
     const finalName = isUrl ? domainOf(trimmedInput) : trimmedInput;
 
+    useActivityStore.getState().setPendingTargetActivity(targetActivityId);
     try {
       const created = await addPlace(roomId, {
         name: finalName,
-        category,
+        category: 'OTHER',
         address: address.trim() || location.address || undefined,
         latitude: location.lat,
         longitude: location.lng,
@@ -241,6 +236,10 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
       onClose();
     } catch (err: unknown) {
       setError(describeApiError(err, t, 'place.form.errGeneric'));
+    } finally {
+      if (useActivityStore.getState().pendingTargetActivityId === targetActivityId) {
+        useActivityStore.getState().setPendingTargetActivity(null);
+      }
     }
   };
 
@@ -308,55 +307,20 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
           error={locationError}
         />
 
-        {/* Danh mục tự nhận diện */}
-        <div className="space-y-1.5">
-          <label
-            htmlFor="place-category-select"
-            className="block text-label font-medium text-ink"
-          >
-            {t('place.form.categoryLabel')}
-          </label>
-          <select
-            id="place-category-select"
-            value={category}
-            onChange={(e) => setCategory(e.target.value as PlaceCategory)}
-            className="block w-full min-h-[44px] rounded-field border border-line bg-surface px-3 py-2 text-body text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
-          >
-            {CATEGORY_LIST.map((catKey) => (
-              <option key={catKey} value={catKey}>
-                {catKey === 'OTHER'
-                  ? t('place.form.autoCategory')
-                  : CATEGORY_METADATA[catKey].label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Chặng hoạt động */}
-        <div className="space-y-1.5">
-          <label
-            htmlFor="place-activity-select"
-            className="block text-label font-medium text-ink"
-          >
-            {t('workspace.activities.formActivityLabel')}
-          </label>
-          <select
-            id="place-activity-select"
-            value={targetActivityId}
-            onChange={(e) => setTargetActivityId(e.target.value)}
-            className="block w-full min-h-[44px] rounded-field border border-line bg-surface px-3 py-2 text-body text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
-          >
-            <option value="">{t('workspace.activities.formActivityAuto')}</option>
-            {orderedActivities.map((act) => (
-              <option key={act.id} value={act.id}>
-                {act.customTitle?.trim() ||
-                  (act.presetKey
-                    ? t(`workspace.activities.presets.${act.presetKey}`)
-                    : t('workspace.activities.presets.hangout'))}
-              </option>
-            ))}
-          </select>
-        </div>
+        {/* Chặng hoạt động — chỉ hiện khi mở từ nút "Thêm quán" chung; khi bấm "+ Thêm quán" trong từng hoạt động thì đã cố định chặng đó nên ẩn đi */}
+        {!hasLockedActivity && (
+          <ActivityTargetPicker
+            selectedId={targetActivityId || null}
+            onSelect={(actId) => {
+              setTargetActivityId(actId);
+              setActivityError(null);
+            }}
+            label={t('workspace.activities.formActivityLabel')}
+            error={activityError}
+            compact
+            testId="place-form-activity-picker"
+          />
+        )}
 
         {/* Nút bật/tắt Thêm chi tiết */}
         <div className="pt-1">

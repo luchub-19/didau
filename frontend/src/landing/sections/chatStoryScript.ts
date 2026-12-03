@@ -4,18 +4,18 @@ import type { CastId } from '../cast';
 export interface ChatMsg {
   key: 'm1' | 'm2' | 'm3' | 'm4' | 'm5';
   who: CastId;
-  /** Người ở xa (Xeko) mờ hơn. */
+  /** Người ở xa (Thỏ) mờ hơn. */
   dim?: boolean;
 }
 
 /** Các tin trước mốc "Thứ Bảy" và tin chốt câu. */
 export const CHAT_BEFORE: readonly ChatMsg[] = [
-  { key: 'm1', who: 'Nobita' },
-  { key: 'm2', who: 'Doraemon' },
-  { key: 'm3', who: 'Xuka' },
-  { key: 'm4', who: 'Xeko', dim: true },
+  { key: 'm1', who: 'cat' },
+  { key: 'm2', who: 'bear' },
+  { key: 'm3', who: 'fox' },
+  { key: 'm4', who: 'bunny', dim: true },
 ];
-export const CHAT_LAST: ChatMsg = { key: 'm5', who: 'Nobita' };
+export const CHAT_LAST: ChatMsg = { key: 'm5', who: 'cat' };
 
 export const UNREAD_TOTAL = 53;
 /** Mỗi tin tới cách nhau 280 ms; "đang gõ" ≤ 1,1 s; bộ đếm chạy 900 ms (PLAN §4.5). */

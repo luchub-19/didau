@@ -281,7 +281,7 @@ export const TieMap: React.FC<TieMapProps> = ({
                 <span key={m.id} className="tie-friend" style={{ left: pt[0], top: pt[1] }}>
                   <img src={avatarFor(m.id)} alt="" width={34} height={34} />
                   <span>
-                    {m.id} · {t(`landing.district.${m.district}`)}
+                    {t(`landing.cast.${m.id}`)} · {t(`landing.district.${m.district}`)}
                   </span>
                 </span>
               );

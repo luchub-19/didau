@@ -43,7 +43,7 @@ describe('T-126: chat story', () => {
     expect(html.match(/class="chat-av"/g)).toHaveLength(5);
     expect(html.match(/<img[^>]*alt=""/g)).toHaveLength(5);
     expect(html.match(/is-dim/g)).toHaveLength(1);
-    expect(CHAT_BEFORE.find((m) => m.dim)?.who).toBe('Xeko');
+    expect(CHAT_BEFORE.find((m) => m.dim)?.who).toBe('bunny');
   });
 
   it('heading and sub are real i18n copy in both languages', async () => {

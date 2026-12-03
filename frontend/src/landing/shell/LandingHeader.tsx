@@ -13,7 +13,7 @@ export interface LandingHeaderUser {
 }
 
 export interface LandingHeaderProps {
-  /** Hiện nút "Tạo phòng" trên thanh (khi CTA hero khuất và CTA cuối chưa hiện, xem `showTopCreate`). */
+  /** Hiện cặp nút "Tạo phòng" + "Nhập mã" trên thanh (khi CTA hero khuất và CTA cuối chưa hiện, xem `showTopCreate`). */
   showCreate: boolean;
   onCreate: () => void;
   onJoin: () => void;
@@ -23,9 +23,9 @@ export interface LandingHeaderProps {
 }
 
 /**
- * Thanh đỉnh landing (PLAN §4.1 mục 0): Wordmark · Tạo phòng · Đăng nhập (tùy chọn) · Nhập mã · VI/EN.
+ * Thanh đỉnh landing (PLAN §4.1 mục 0): Wordmark · Tạo phòng · Nhập mã · Đăng nhập (tùy chọn) · Giao diện · VI/EN.
  * Dính đầu trang, trong suốt ở đỉnh, có nền khi `scrollY > 24`. Dưới 440px logo đổi sang ô "T" để các nút
- * + VI/EN vừa 360px; dưới 480px nút "Tạo phòng" trên thanh luôn ẩn (CTA hero/cuối trang vẫn có).
+ * + VI/EN vừa 360px; dưới 720px cặp nút "Tạo phòng" và "Nhập mã" trên thanh ẩn để tránh tràn thanh đỉnh (CTA hero/cuối trang vẫn có).
  */
 export const LandingHeader: React.FC<LandingHeaderProps> = ({
   showCreate,
@@ -60,9 +60,21 @@ export const LandingHeader: React.FC<LandingHeaderProps> = ({
             aria-hidden={!showCreate}
             tabIndex={showCreate ? 0 : -1}
             onClick={onCreate}
-            className="landing-top-create max-[480px]:hidden"
+            className="landing-top-create max-[720px]:hidden"
           >
             {t('landing.nav.create')}
+          </LandingButton>
+
+          <LandingButton
+            size="sm"
+            variant="ghost"
+            data-show={showCreate}
+            aria-hidden={!showCreate}
+            tabIndex={showCreate ? 0 : -1}
+            onClick={onJoin}
+            className="landing-top-create max-[720px]:hidden"
+          >
+            {t('landing.nav.join')}
           </LandingButton>
 
           {currentUser ? (
@@ -99,9 +111,6 @@ export const LandingHeader: React.FC<LandingHeaderProps> = ({
             )
           )}
 
-          <LandingButton size="sm" variant="ghost" onClick={onJoin}>
-            {t('landing.nav.join')}
-          </LandingButton>
           <ThemeSwitcher tone="landing" />
           <LandingLangSwitch />
         </nav>

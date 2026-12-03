@@ -28,8 +28,10 @@ interface ActivityState {
   notes: PlaceNote[];
   fairnessMode: FairnessMode;
   knownPlaceIds: string[];
+  pendingTargetActivityId: string | null;
 
   initForRoom: (roomId: string, places: readonly Place[]) => void;
+  setPendingTargetActivity: (activityId: string | null) => void;
   addActivity: (opts: { presetKey?: ActivityPresetKey; customTitle?: string }) => ActivityItem;
   renameActivity: (activityId: string, customTitle: string) => void;
   setActivityTime: (activityId: string, optionalTime: string | null) => void;
@@ -154,13 +156,14 @@ function routeUnseenPlaces(
   baseActivities: readonly ActivityItem[],
   places: readonly Place[],
   knownIds: ReadonlySet<string>,
+  preferredActivityId: string | null = null,
 ): ActivityItem[] {
   let next = mergeDuplicateActivities(baseActivities);
   const assigned = new Set(next.flatMap((a) => a.placeIds));
   for (const p of places) {
     if (p.status === 'REJECTED') continue;
     if (assigned.has(p.id) || knownIds.has(p.id)) continue;
-    next = autoAssignPlaceToActivities(next, p, null, () => makeId('act'));
+    next = autoAssignPlaceToActivities(next, p, preferredActivityId, () => makeId('act'));
     assigned.add(p.id);
   }
   return mergeDuplicateActivities(next);
@@ -181,6 +184,11 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
   notes: [],
   fairnessMode: 'balanced',
   knownPlaceIds: [],
+  pendingTargetActivityId: null,
+
+  setPendingTargetActivity: (activityId) => {
+    set({ pendingTargetActivityId: activityId });
+  },
 
   initForRoom: (roomId, places) => {
     const existingIds = new Set(places.map((p) => p.id));
@@ -195,7 +203,12 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
         return { ...act, placeIds: nextPlaceIds, lockedPlaceId: nextLocked };
       });
       const knownSet = new Set(current.knownPlaceIds);
-      const nextActivities = routeUnseenPlaces(cleaned, places, knownSet);
+      const nextActivities = routeUnseenPlaces(
+        cleaned,
+        places,
+        knownSet,
+        current.pendingTargetActivityId,
+      );
       const nextKnown = Array.from(new Set([...current.knownPlaceIds.filter((id) => existingIds.size === 0 || existingIds.has(id)), ...places.map((p) => p.id)]));
       set({ activities: nextActivities, knownPlaceIds: nextKnown });
       writePersisted(roomId, {
@@ -403,6 +416,13 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
   },
 
   reset: () => {
-    set({ roomId: null, activities: [], notes: [], fairnessMode: 'balanced', knownPlaceIds: [] });
+    set({
+      roomId: null,
+      activities: [],
+      notes: [],
+      fairnessMode: 'balanced',
+      knownPlaceIds: [],
+      pendingTargetActivityId: null,
+    });
   },
 }));

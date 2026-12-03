@@ -279,31 +279,33 @@ export const ActivitiesPanel: React.FC<ActivitiesPanelProps> = ({
 
       {room && (
         <Sheet isOpen={browseOpen} onClose={() => setBrowseOpen(false)} title={t('workspace.pool.browseNearby')}>
-          <GatherPanel
-            room={room}
-            places={[...places]}
-            members={[...members] as Member[]}
-            currentMemberId={currentMemberId}
-            isHost={isHost}
-            onOpenPlace={(p) => {
-              setBrowseOpen(false);
-              onViewOnMap(p);
-            }}
-            onOpenAddModal={() => {
-              setBrowseOpen(false);
-              onOpenAddModal?.(null);
-            }}
-            onOriginChange={onOriginChange}
-            variant="sheet"
-            onNavigate={() => {
-              setBrowseOpen(false);
-              onSwitchToMap?.();
-            }}
-            onSwitchToMap={() => {
-              setBrowseOpen(false);
-              onSwitchToMap?.();
-            }}
-          />
+          {browseOpen && (
+            <GatherPanel
+              room={room}
+              places={[...places]}
+              members={[...members] as Member[]}
+              currentMemberId={currentMemberId}
+              isHost={isHost}
+              onOpenPlace={(p) => {
+                setBrowseOpen(false);
+                onViewOnMap(p);
+              }}
+              onOpenAddModal={() => {
+                setBrowseOpen(false);
+                onOpenAddModal?.(null);
+              }}
+              onOriginChange={onOriginChange}
+              variant="sheet"
+              onNavigate={() => {
+                setBrowseOpen(false);
+                onSwitchToMap?.();
+              }}
+              onSwitchToMap={() => {
+                setBrowseOpen(false);
+                onSwitchToMap?.();
+              }}
+            />
+          )}
         </Sheet>
       )}
     </div>

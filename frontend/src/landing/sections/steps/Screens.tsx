@@ -97,7 +97,7 @@ export const FindScreen: React.FC<{ typeMode: TypeMode; onTyped?: () => void }> 
           right={
             <span className="fs-by">
               <Av who={r.who} />
-              {t('landing.flow.added', { name: r.who })}
+              {t('landing.flow.added', { name: t(`landing.cast.${r.who}`) })}
             </span>
           }
         />
@@ -168,7 +168,7 @@ export const LockScreen: React.FC = () => {
         </div>
         <div className="fs-done-meta fs-st" style={stagger(3)}>
           <Av who={HOST.id} />
-          {t('landing.flow.lockedBy', { host: HOST.id })}
+          {t('landing.flow.lockedBy', { host: t(`landing.cast.${HOST.id}`) })}
         </div>
       </div>
       <div className="fs-lead fs-st" style={stagger(4)}>
