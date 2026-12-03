@@ -1,0 +1,139 @@
+import { useEffect, useMemo, useState } from 'react';
+import apiClient from '../services/api/client';
+import { curatedLoaded, curatedPhotos, findCurated, loadCurated, openPhotos, type CuratedData } from '../room/curated';
+import { brandPhoto, brandPhotoByName } from '../brands/brands';
+import { useBrandData } from '../brands/useBrandData';
+
+interface LivePhotoCacheEntry {
+  url: string | null;
+  source: string | null;
+}
+
+const livePhotoCache = new Map<string, LivePhotoCacheEntry>();
+const inflightRequests = new Map<string, Promise<LivePhotoCacheEntry>>();
+
+function normalizePhotoKey(name: string): string {
+  return name.trim().toLowerCase();
+}
+
+async function fetchLiveVenuePhoto(name: string, city?: string | null): Promise<LivePhotoCacheEntry> {
+  const key = normalizePhotoKey(name);
+  if (!key) return { url: null, source: null };
+  const cached = livePhotoCache.get(key);
+  if (cached) return cached;
+
+  let pending = inflightRequests.get(key);
+  if (!pending) {
+    pending = apiClient
+      .get<{ url: string | null; source: string | null }>('/pois/photo', {
+        params: { name, ...(city ? { city } : {}) },
+      })
+      .then((res) => {
+        const entry: LivePhotoCacheEntry = {
+          url: res.data?.url ?? null,
+          source: res.data?.source ?? null,
+        };
+        livePhotoCache.set(key, entry);
+        return entry;
+      })
+      .catch(() => {
+        const empty: LivePhotoCacheEntry = { url: null, source: null };
+        livePhotoCache.set(key, empty);
+        return empty;
+      })
+      .finally(() => {
+        inflightRequests.delete(key);
+      });
+    inflightRequests.set(key, pending);
+  }
+  return pending;
+}
+
+export interface VenuePhotoInput {
+  name?: string | null;
+  address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  external_id?: string | null;
+  brand_key?: string | null;
+}
+
+/**
+ * Unified 4-tier real venue photo resolver for PlaceDetail, FocusDiscussionPanel, and CalendarItemPopover:
+ * 1. Curated venue photos
+ * 2. Open Wikimedia/OSM photos by external_id
+ * 3. Brand photo (matched by brand_key OR venue name!)
+ * 4. Live backend Wikimedia/Wikipedia venue photo lookup (cached on both BE & FE)
+ */
+export function useVenuePhoto(
+  venue: VenuePhotoInput | null | undefined,
+  city?: string | null,
+): { src: string | null; source: string | null } {
+  const [curatedData, setCuratedData] = useState<CuratedData | null>(() => curatedLoaded());
+  const brandData = useBrandData(Boolean(venue?.name || venue?.brand_key));
+  const [livePhoto, setLivePhoto] = useState<LivePhotoCacheEntry | null>(() =>
+    venue?.name ? (livePhotoCache.get(normalizePhotoKey(venue.name)) ?? null) : null,
+  );
+
+  useEffect(() => {
+    if (curatedData) return;
+    let alive = true;
+    loadCurated()
+      .then((d) => {
+        if (alive) setCuratedData(d);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [curatedData]);
+
+  const staticPhoto = useMemo(() => {
+    if (!venue) return null;
+    const curated = findCurated(
+      {
+        name: venue.name || '',
+        external_id: venue.external_id ?? null,
+        latitude: venue.latitude ?? null,
+        longitude: venue.longitude ?? null,
+      },
+      curatedData,
+    );
+    const own = curated ? curatedPhotos(curated, curatedData)[0]?.src : null;
+    if (own) return { src: own, source: 'Curated' };
+
+    const open = openPhotos(curated?.external_id || venue.external_id, curatedData)[0]?.src;
+    if (open) return { src: open, source: 'Wikimedia Commons' };
+
+    const byKey = brandPhoto(venue.brand_key, brandData);
+    if (byKey?.src) return { src: byKey.src, source: byKey.name };
+
+    const byName = brandPhotoByName(venue.name, brandData);
+    if (byName?.src) return { src: byName.src, source: byName.name };
+
+    return null;
+  }, [venue, curatedData, brandData]);
+
+  useEffect(() => {
+    if (staticPhoto || !venue?.name || typeof window === 'undefined') {
+      return;
+    }
+    const key = normalizePhotoKey(venue.name);
+    const cached = livePhotoCache.get(key);
+    if (cached) {
+      setLivePhoto(cached);
+      return;
+    }
+    let alive = true;
+    void fetchLiveVenuePhoto(venue.name, city).then((res) => {
+      if (alive) setLivePhoto(res);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [staticPhoto, venue?.name, city]);
+
+  if (staticPhoto) return staticPhoto;
+  if (livePhoto?.url) return { src: livePhoto.url, source: livePhoto.source };
+  return { src: null, source: null };
+}

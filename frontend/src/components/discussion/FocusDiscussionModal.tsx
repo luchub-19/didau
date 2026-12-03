@@ -11,8 +11,10 @@ export interface FocusDiscussionModalProps {
   members: readonly Member[];
   currentMemberId?: string;
   isConnected: boolean;
+  typingMember?: { nickname: string; isTyping: boolean } | null;
   zoomTriggerRef?: React.RefObject<HTMLButtonElement>;
   onSendMessage: (payload: ChatSendPayload) => boolean;
+  onTyping?: (isTyping: boolean, nickname: string) => void;
   onRetryHistory?: () => void;
 }
 
@@ -22,8 +24,10 @@ export const FocusDiscussionModal: React.FC<FocusDiscussionModalProps> = ({
   members,
   currentMemberId,
   isConnected,
+  typingMember,
   zoomTriggerRef,
   onSendMessage,
+  onTyping,
   onRetryHistory,
 }) => {
   const { t } = useTranslation();
@@ -83,8 +87,10 @@ export const FocusDiscussionModal: React.FC<FocusDiscussionModalProps> = ({
           members={members}
           currentMemberId={currentMemberId}
           isConnected={isConnected}
+          typingMember={typingMember}
           isModal
           onSendMessage={onSendMessage}
+          onTyping={onTyping}
           onRetryHistory={onRetryHistory}
         />
       </div>

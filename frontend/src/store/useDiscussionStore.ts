@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { discussionApi } from '../services/api/discussionApi';
+import { isHiddenEventMessage } from '../room/chatCodec';
 import type {
   ChatErrorPayload,
   ChatMessage,
@@ -95,6 +96,7 @@ function computeUnreadMap(
     const cursor = cursors[venueId] ?? 0;
     let count = 0;
     for (const msg of msgs) {
+      if (isHiddenEventMessage(msg.content)) continue;
       if (currentUserId && msg.senderId === currentUserId) continue;
       if (parseTimestampMs(msg.createdAt) > cursor) count += 1;
     }

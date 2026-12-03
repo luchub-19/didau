@@ -21,7 +21,27 @@ export interface ContextMismatchResult {
   matchedOtherVenues: VenueContext[];
   matchedTermsByVenue: Record<string, string[]>;
   reason: 'venue_keyword' | 'category_intent' | 'mixed' | null;
+  /** True khi câu đang so sánh giữa quán hiện tại và quán khác (VD "rẻ hơn KFC", "hay là GoGi"). */
+  isComparison: boolean;
+  comparisonVenue: VenueContext | null;
 }
+
+const COMPARISON_PHRASES: readonly string[] = [
+  'hon',
+  'so voi',
+  'hay la',
+  'thay vi',
+  'vs',
+  'versus',
+  'giong',
+  'khac',
+  'bang',
+  'better than',
+  'instead of',
+  'compared to',
+  'cheaper than',
+  'closer than',
+];
 
 export interface NormalizedVenueContext extends VenueContext {
   normalizedCategory: string;
@@ -130,6 +150,109 @@ export function hasWordBoundaryMatch(normalizedText: string, phrase: string): bo
   return pattern.test(normalizedText);
 }
 
+/** Khoảng cách chỉnh sửa Levenshtein tối ưu để bắt lỗi gõ sát từ (VD: piza ↔ pizza, galxy ↔ galaxy). */
+export function levenshteinDistance(a: string, b: string): number {
+  if (a === b) return 0;
+  if (!a.length) return b.length;
+  if (!b.length) return a.length;
+  const prev = new Array<number>(b.length + 1);
+  const curr = new Array<number>(b.length + 1);
+  for (let j = 0; j <= b.length; j += 1) prev[j] = j;
+  for (let i = 1; i <= a.length; i += 1) {
+    curr[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    for (let j = 0; j <= b.length; j += 1) prev[j] = curr[j];
+  }
+  return prev[b.length];
+}
+
+/** Kiểm tra chuỗi `needle` có phải chuỗi con giữ đúng thứ tự ký tự của `haystack` không (VD: pza ∈ pizza). */
+export function isOrderedSubsequence(needle: string, haystack: string): boolean {
+  if (!needle || needle.length > haystack.length) return false;
+  let ni = 0;
+  for (let hi = 0; hi < haystack.length && ni < needle.length; hi += 1) {
+    if (needle[ni] === haystack[hi]) ni += 1;
+  }
+  return ni === needle.length;
+}
+
+/**
+ * Khớp mờ một token người dùng gõ với 1 keyword đại diện của quán:
+ * - Khớp chính xác
+ * - Sai chính tả nhẹ (Levenshtein ≤ 1 cho từ 4–6 ký tự, ≤ 2 cho từ ≥ 7 ký tự, cùng ký tự đầu)
+ * - Tiền tố ≥ 3 ký tự của keyword dài ≥ 4 (VD: "piz" → "pizza", "gal" → "galaxy")
+ * - Chuỗi con giữ đúng thứ tự ký tự (cùng ký tự đầu, chiều dài ≥ 3 và ≥ 60% keyword, VD: "pza" → "pizza")
+ */
+export function isFuzzyKeywordMatch(draftWord: string, keyword: string): boolean {
+  if (draftWord === keyword) return true;
+  if (draftWord.length < 3 || keyword.length < 4) return false;
+  if (draftWord[0] !== keyword[0]) return false;
+
+  // Tiền tố viết tắt (VD "piz" cho "pizza", "haid" cho "haidilao")
+  if (keyword.startsWith(draftWord) && draftWord.length >= 3) return true;
+
+  // Sai chính tả nhẹ (VD "piza" ↔ "pizza", "galxy" ↔ "galaxy", "starbuck" ↔ "starbucks")
+  const maxDist = keyword.length >= 7 ? 2 : 1;
+  if (
+    draftWord.length >= 4 &&
+    Math.abs(draftWord.length - keyword.length) <= maxDist &&
+    levenshteinDistance(draftWord, keyword) <= maxDist
+  ) {
+    return true;
+  }
+
+  // Giữ đúng thứ tự ký tự (VD "pza" ↔ "pizza", "glxy" ↔ "galaxy")
+  if (
+    draftWord.length >= 3 &&
+    draftWord.length / keyword.length >= 0.6 &&
+    isOrderedSubsequence(draftWord, keyword)
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+/** Khớp tìm kiếm cho ô tìm quán (từ 1 ký tự trở lên: substring, ordered subsequence, hoặc typo). */
+export function fuzzyMatchVenueName(query: string, venueName: string): number {
+  const q = normalizeText(query);
+  const name = normalizeText(venueName);
+  if (!q) return 1;
+  if (name === q) return 100;
+  if (name.startsWith(q)) return 90;
+  if (name.includes(q)) return 75;
+
+  const qWords = q.split(/\s+/).filter(Boolean);
+  const nameWords = name.split(/\s+/).filter(Boolean);
+
+  // Mọi từ người dùng gõ khớp tiền tố / sai chính tả / thứ tự ký tự với một từ trong tên quán
+  if (
+    qWords.every((qw) =>
+      nameWords.some(
+        (nw) =>
+          nw.startsWith(qw) ||
+          nw.includes(qw) ||
+          isFuzzyKeywordMatch(qw, nw) ||
+          (qw.length >= 2 && isOrderedSubsequence(qw, nw)),
+      ),
+    )
+  ) {
+    return 60;
+  }
+
+  // Toàn bộ chuỗi gõ giữ đúng thứ tự ký tự trong tên quán (bỏ khoảng trắng)
+  const compactQ = q.replace(/\s+/g, '');
+  const compactName = name.replace(/\s+/g, '');
+  if (isOrderedSubsequence(compactQ, compactName)) {
+    return 40;
+  }
+
+  return 0;
+}
+
 export function normalizeCategoryIntents(
   intents: Readonly<Record<string, readonly string[]>>,
 ): Record<string, string[]> {
@@ -147,6 +270,8 @@ export function emptyMismatchResult(): ContextMismatchResult {
     matchedOtherVenues: [],
     matchedTermsByVenue: {},
     reason: null,
+    isComparison: false,
+    comparisonVenue: null,
   };
 }
 
@@ -221,7 +346,8 @@ export function detectContextMismatch(
   let matchedVenueKeyword = false;
   let matchedCategoryIntent = false;
 
-  // A. Match unique venue keywords cua quan khac
+  // A. Match unique venue keywords cua quan khac (hỗ trợ cả viết tắt & sai chính tả sát từ như piza → pizza)
+  const draftWords = normalizedDraft.split(/\s+/).filter(Boolean);
   for (const venue of keywordMap.normalizedVenues) {
     if (venue.id === currentVenueId) continue;
 
@@ -229,7 +355,10 @@ export function detectContextMismatch(
     const keywords = keywordMap.keywordsByVenue.get(venue.id);
     if (keywords) {
       for (const keyword of keywords) {
-        if (hasWordBoundaryMatch(normalizedDraft, keyword)) {
+        if (
+          hasWordBoundaryMatch(normalizedDraft, keyword) ||
+          draftWords.some((w) => isFuzzyKeywordMatch(w, keyword))
+        ) {
           matchedTerms.push(keyword);
         }
       }
@@ -275,9 +404,21 @@ export function detectContextMismatch(
   else if (matchedVenueKeyword) reason = 'venue_keyword';
   else if (matchedCategoryIntent) reason = 'category_intent';
 
+  // Nếu người dùng chủ động gõ #TênQuán thì xem như mention chủ đích, không báo nhầm
+  const hasExplicitHashMention = /#\S+/.test(text);
+  const hasComparisonCue =
+    matchedOtherVenues.length > 0 &&
+    COMPARISON_PHRASES.some((phrase) => hasWordBoundaryMatch(normalizedDraft, phrase));
+
+  if (hasExplicitHashMention && !hasComparisonCue) {
+    return emptyMismatchResult();
+  }
+
   return {
     matchedOtherVenues,
     matchedTermsByVenue,
     reason,
+    isComparison: hasComparisonCue,
+    comparisonVenue: hasComparisonCue ? (matchedOtherVenues[0] ?? null) : null,
   };
 }

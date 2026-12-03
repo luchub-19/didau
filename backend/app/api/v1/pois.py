@@ -14,6 +14,7 @@ from app.repositories.poi_repo import PoiRepository
 from app.schemas.poi import GoogleMatchRequest, GoogleMatchResponse, PoiBrandResponse, PoiResponse
 from app.services.google_places_service import GooglePlacesService
 from app.services.poi_service import Poi, PoiService, city_bbox, get_poi_service
+from app.services.venue_photo_service import resolve_venue_photo
 
 logger = logging.getLogger(__name__)
 
@@ -164,6 +165,15 @@ async def reject_google_match(
     """ "Không đúng quán?": xoá liên kết Google đã lưu."""
     await service.reject(external_id)
     return Response(status_code=204)
+
+
+@router.get("/photo")
+async def get_venue_photo(
+    name: Annotated[str, Query(min_length=2, max_length=200, description="Tên quán cần tìm ảnh đại diện")],
+    city: Annotated[CityCode | None, Query(description="Mã thành phố (tuỳ chọn)")] = None,
+) -> dict[str, str | None]:
+    """Tra ảnh chụp thật của quán/thương hiệu (Wikimedia Commons + Wikipedia, có cache)."""
+    return await resolve_venue_photo(name.strip(), city.value if city else None)
 
 
 @router.get("/{external_id:path}", response_model=PoiResponse)

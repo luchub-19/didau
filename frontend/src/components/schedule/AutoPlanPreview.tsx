@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AutoPlanPreviewResponse, Place } from '../../types';
 import { Sheet } from '../ui/Sheet';
@@ -8,12 +8,11 @@ import { CategoryIcon } from '../common/CategoryIcon';
 import {
   Clock,
   WarningCircle,
-  XCircle,
-  Info,
   Sparkle,
   CircleNotch,
 } from '../ui/Icon';
 import { useScheduleStore } from '../../store/useScheduleStore';
+import { useRoomStore } from '../../store/useRoomStore';
 import { formatTime, formatDuration } from '../../i18n/format';
 import { useLanguage } from '../../i18n/useLanguage';
 import {
@@ -52,39 +51,103 @@ export const AutoPlanPreview: React.FC<AutoPlanPreviewProps> = ({
   const previewAutoPlan = useScheduleStore((s) => s.previewAutoPlan);
   const applyAutoPlan = useScheduleStore((s) => s.applyAutoPlan);
 
+  const room = useRoomStore((s) => s.room);
   const [isApplying, setIsApplying] = useState(false);
-  const [staleWarning, setStaleWarning] = useState<string | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const lastAlertKeyRef = useRef<string | null>(null);
 
   const placeMap = useMemo(() => {
     return new Map<string, Place>(places.map((p) => [p.id, p]));
   }, [places]);
 
+  // Tính toán REALTIME khung giờ & tự động dãn các quán phía sau ngay khi người dùng bấm - / + thời lượng
+  const computedSlots = useMemo(() => {
+    if (!preview || preview.slots.length === 0) return [];
+    const out: typeof preview.slots = [];
+    for (let i = 0; i < preview.slots.length; i += 1) {
+      const slot = preview.slots[i];
+      const origDuration = Math.max(15, slot.end_minute - slot.start_minute);
+      const dur = durationOverrides[slot.place_id] ?? origDuration;
+      if (i === 0) {
+        const start = slot.start_minute;
+        out.push({ ...slot, start_minute: start, end_minute: start + dur });
+      } else {
+        const prevOrig = preview.slots[i - 1];
+        const prevComputed = out[i - 1];
+        const origGap = Math.max(slot.travel_from_prev_min ?? 0, slot.start_minute - prevOrig.end_minute);
+        const start = prevComputed.end_minute + origGap;
+        out.push({ ...slot, start_minute: start, end_minute: start + dur });
+      }
+    }
+    return out;
+  }, [preview, durationOverrides]);
+
+  // Đồng bộ cảnh báo lên hệ thống Toast trên cùng (phân biệt rõ "không kịp di chuyển" vs "vượt khung giờ hẹn")
+  useEffect(() => {
+    if (!isOpen || !preview || computedSlots.length === 0) {
+      lastAlertKeyRef.current = null;
+      return;
+    }
+    const isVi = language === 'vi';
+    let hasTravelShortage = false;
+    for (let i = 1; i < computedSlots.length; i += 1) {
+      const gap = computedSlots[i].start_minute - computedSlots[i - 1].end_minute;
+      const needed = computedSlots[i].travel_from_prev_min ?? 0;
+      if (needed > 0 && gap < needed) {
+        hasTravelShortage = true;
+        break;
+      }
+    }
+    const roomStart = room?.start_minute ?? 0;
+    let roomEnd = room?.end_minute ?? 1439;
+    if (room?.start_minute != null && room?.end_minute != null && roomEnd <= roomStart) {
+      roomEnd += 1440;
+    }
+    const lastEnd = computedSlots[computedSlots.length - 1].end_minute;
+    const hasWindowOverflow = room?.end_minute != null && lastEnd > roomEnd;
+
+    const alertKey = `${hasTravelShortage ? 'T' : ''}-${hasWindowOverflow ? 'W' : ''}-${preview.dropped.length}`;
+    if (alertKey === lastAlertKeyRef.current) return;
+    lastAlertKeyRef.current = alertKey;
+
+    if (hasTravelShortage) {
+      toast.warning(
+        isVi
+          ? 'Không kịp thời gian di chuyển giữa các quán — hãy tăng khoảng nghỉ hoặc xếp lại lịch.'
+          : 'Not enough travel time between stops — adjust durations or recalculate.',
+      );
+    }
+    if (hasWindowOverflow) {
+      toast.warning(
+        isVi
+          ? `Lịch trình kết thúc lúc ${formatTime(lastEnd, language)}, vượt quá khung giờ hẹn — không đi kịp hết các quán.`
+          : `Schedule ends at ${formatTime(lastEnd, language)}, exceeding the room time window.`,
+      );
+    }
+    if (preview.used_fallback) {
+      toast.info(t('autoplan.fallbackNotice'));
+    }
+  }, [isOpen, preview, computedSlots, room, language, t]);
+
   if (!isOpen) return null;
 
   const handleRefreshPreview = async () => {
-    setErrorMsg(null);
-    setStaleWarning(null);
     try {
       await previewAutoPlan(roomId, {
         duration_overrides: durationOverrides,
       });
     } catch (err: unknown) {
-      const message = describeApiError(err, t);
-      setErrorMsg(message);
+      toast.error(describeApiError(err, t));
     }
   };
 
   const handleApply = async () => {
     if (!preview) return;
     setIsApplying(true);
-    setErrorMsg(null);
-    setStaleWarning(null);
 
     try {
       await applyAutoPlan(roomId, {
         plan_hash: preview.plan_hash,
-        slots: preview.slots,
+        slots: computedSlots,
       });
       toast.success(t('autoplan.applySuccess'));
       onApplySuccess?.();
@@ -104,21 +167,17 @@ export const AutoPlanPreview: React.FC<AutoPlanPreviewProps> = ({
         Boolean(axiosErr?.message?.includes('STALE_PLAN'));
 
       if (is409) {
-        setStaleWarning(t('autoplan.staleWarning'));
+        toast.warning(t('autoplan.staleWarning'));
         try {
           await previewAutoPlan(roomId, {
             duration_overrides: durationOverrides,
           });
-          setStaleWarning(t('autoplan.staleShort'));
+          toast.info(t('autoplan.staleShort'));
         } catch {
-          const reloadErr = t('autoplan.staleError');
-          setErrorMsg(reloadErr);
-          toast.error(reloadErr);
+          toast.error(t('autoplan.staleError'));
         }
       } else {
-        const errorText = describeApiError(err, t);
-        setErrorMsg(errorText);
-        toast.error(errorText);
+        toast.error(describeApiError(err, t));
       }
     } finally {
       setIsApplying(false);
@@ -168,33 +227,6 @@ export const AutoPlanPreview: React.FC<AutoPlanPreviewProps> = ({
       footer={footerContent}
     >
       <div className="space-y-4">
-        {/* Cảnh báo stale plan khi dữ liệu thay đổi */}
-        {staleWarning && (
-          <div
-            className="p-3 bg-warning-soft border border-warning/30 rounded-card text-caption text-warning font-medium flex items-center gap-2"
-            data-testid="stale-plan-alert"
-          >
-            <WarningCircle size={16} weight="fill" className="shrink-0" />
-            <span>{staleWarning}</span>
-          </div>
-        )}
-
-        {/* Thông báo lỗi */}
-        {errorMsg && (
-          <div className="p-3 bg-danger-soft border border-danger/30 rounded-card text-caption text-danger font-medium flex items-center gap-2">
-            <XCircle size={16} weight="fill" className="shrink-0" />
-            <span>{errorMsg}</span>
-          </div>
-        )}
-
-        {/* Thông báo chế độ tạm (fallback) */}
-        {preview?.used_fallback && (
-          <div className="p-3 bg-info-soft border border-info/30 rounded-card text-caption text-info flex items-start gap-2">
-            <Info size={16} weight="fill" className="shrink-0 mt-0.5" />
-            <span>{t('autoplan.fallbackNotice')}</span>
-          </div>
-        )}
-
         {/* Bảng thống kê tổng quan */}
         {preview && (
           <div className="grid grid-cols-2 gap-3 p-3 bg-surface-2 border border-line rounded-card text-center">
@@ -239,7 +271,7 @@ export const AutoPlanPreview: React.FC<AutoPlanPreviewProps> = ({
             </div>
 
             <div className="space-y-2.5">
-              {preview.slots.map((slot, index) => {
+              {computedSlots.map((slot, index) => {
                 const place = placeMap.get(slot.place_id);
                 const duration = slot.end_minute - slot.start_minute;
                 const currentOverride =

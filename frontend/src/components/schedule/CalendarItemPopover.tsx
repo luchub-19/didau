@@ -20,9 +20,14 @@ import {
   curatedPhotos,
   findCurated,
   loadCurated,
+  openPhotos,
   type CuratedData,
 } from '../../room/curated';
-import { formatPriceShort } from '../../room/placeView';
+import { brandPhoto, brandPhotoByName, type BrandData } from '../../brands/brands';
+import { useBrandData } from '../../brands/useBrandData';
+import { useVenuePhoto } from '../../hooks/useVenuePhoto';
+import { formatPriceShort, mapEmbedUrl } from '../../room/placeView';
+import { GOOGLE_MAPS_BROWSER_KEY } from '../../config';
 import { directionsUrl, googleMapsPlaceUrl, type GeoPoint } from '../../stage/reveal/actions';
 import { useScheduleStore } from '../../store/useScheduleStore';
 import { useConflictStore } from '../../store/useConflictStore';
@@ -112,6 +117,7 @@ export interface ItemInfo {
   price: string | null;
   address: string | null;
   photo: string | null;
+  embedUrl: string | null;
   intro: string | null;
   submitter: { name: string; avatarUrl?: string | null; seed?: string } | null;
   wantCount: number;
@@ -128,20 +134,41 @@ export function buildItemInfo(
   curatedData: CuratedData | null,
   lang: Language,
   userOrigin?: GeoPoint | null,
+  brandData?: BrandData | null,
 ): ItemInfo {
   const name = item.place_name || place?.name || '';
   const curated = place ? findCurated(place, curatedData) : null;
-  const photo = curated ? (curatedPhotos(curated, curatedData)[0]?.src ?? null) : null;
+  const ownPhoto = curated ? (curatedPhotos(curated, curatedData)[0]?.src ?? null) : null;
+  const openPhoto = place ? (openPhotos(curated?.external_id || place.external_id, curatedData)[0]?.src ?? null) : null;
+  const bPhoto =
+    brandData
+      ? (brandPhoto(place?.brand_key, brandData)?.src ?? brandPhotoByName(name, brandData)?.src ?? null)
+      : null;
+  const photo = ownPhoto || openPhoto || bPhoto;
   const member = place ? members.find((m) => m.id === place.submitted_by_id) : undefined;
   const submitterName = member?.nickname || place?.submitted_by_nickname || '';
   const address = place?.address || item.place_address || null;
   const mapTarget = place ?? { name, address, latitude: null, longitude: null };
+  const embedUrl = GOOGLE_MAPS_BROWSER_KEY
+    ? mapEmbedUrl(
+        GOOGLE_MAPS_BROWSER_KEY,
+        {
+          name,
+          address,
+          latitude: place?.latitude ?? null,
+          longitude: place?.longitude ?? null,
+          google_place_id: place?.google_place_id ?? null,
+        },
+        lang,
+      )
+    : null;
   return {
     name,
     category: place?.category ?? 'OTHER',
     price: formatPriceShort(place?.estimated_cost || curated?.price_per_person),
     address,
     photo,
+    embedUrl,
     intro: curated ? curated.intro[lang] || null : null,
     submitter: submitterName ? { name: submitterName, avatarUrl: member?.avatar_url, seed: member?.id } : null,
     wantCount: place?.upvotes ?? 0,
@@ -153,18 +180,31 @@ export function buildItemInfo(
 
 /* ---------- Chế độ xem ---------- */
 
-const PlacePhoto: React.FC<{ src: string | null; category: PlaceCategory; alt: string }> = ({ src, category, alt }) => {
+const PlacePhoto: React.FC<{
+  src: string | null;
+  embedUrl?: string | null;
+  category: PlaceCategory;
+  alt: string;
+}> = ({ src, embedUrl, category, alt }) => {
   const [failed, setFailed] = useState(false);
   const meta = CATEGORY_METADATA[category] ?? CATEGORY_METADATA.OTHER;
   const Icon = meta.IconComponent;
   return (
     <div
       data-testid="popover-photo"
-      data-photo={src && !failed ? 'image' : 'illustration'}
+      data-photo={src && !failed ? 'image' : embedUrl ? 'embed' : 'illustration'}
       className={`flex aspect-video w-full items-center justify-center overflow-hidden rounded-field ${meta.bg} ${meta.text}`}
     >
       {src && !failed ? (
         <img src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} className="h-full w-full object-cover" />
+      ) : embedUrl ? (
+        <iframe
+          title={alt}
+          src={embedUrl}
+          loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade"
+          className="h-full w-full border-0"
+        />
       ) : (
         <Icon size={48} weight="duotone" aria-hidden="true" />
       )}
@@ -247,7 +287,12 @@ export const ItemView: React.FC<ItemViewProps> = ({
         )}
       </div>
 
-      <PlacePhoto src={info.photo} category={info.category} alt={t('calendar.pop.photoAlt', { name: info.name })} />
+      <PlacePhoto
+        src={info.photo}
+        embedUrl={info.embedUrl}
+        category={info.category}
+        alt={t('calendar.pop.photoAlt', { name: info.name })}
+      />
 
       <div>
         {showTitle ? (
@@ -590,10 +635,18 @@ export const CalendarItemPopover: React.FC<CalendarItemPopoverProps> = ({
         : null,
     [currentMember?.origin_lat, currentMember?.origin_lng],
   );
-  const info = useMemo(
-    () => buildItemInfo(item, place, members, curatedData, lang, userOrigin),
-    [item, place, members, curatedData, lang, userOrigin],
+  const brandData = useBrandData(Boolean(place?.brand_key || item.place_name));
+  const livePhoto = useVenuePhoto(
+    place ?? { name: item.place_name, address: item.place_address },
+    room?.city,
   );
+  const info = useMemo(() => {
+    const base = buildItemInfo(item, place, members, curatedData, lang, userOrigin, brandData);
+    if (!base.photo && livePhoto.src) {
+      return { ...base, photo: livePhoto.src };
+    }
+    return base;
+  }, [item, place, members, curatedData, lang, userOrigin, brandData, livePhoto.src]);
 
   const roomWindow = {
     start_minute: room?.start_minute ?? DEFAULT_WINDOW.start,
@@ -898,7 +951,10 @@ export const CalendarItemLayer: React.FC<CalendarItemLayerProps> = ({
   onClose,
 }) => {
   const { t } = useTranslation();
-  const [removed, setRemoved] = useState<{ item: ScheduleItem; unlockedActivityIds: string[] } | null>(null);
+  const [removed, setRemoved] = useState<{
+    item: ScheduleItem;
+    unlockedActivities: { activityId: string; prevLockedPlaceId: string }[];
+  } | null>(null);
   const item = popup ? items.find((i) => i.id === popup.id) : undefined;
   const popupId = popup?.id;
 
@@ -933,29 +989,30 @@ export const CalendarItemLayer: React.FC<CalendarItemLayerProps> = ({
     const store = useScheduleStore.getState();
     onClose();
     store.removeItem(snapshot.id); // xoá ngay trên màn, server theo sau
-    const stillScheduled = useScheduleStore
-      .getState()
-      .items.some((it) => it.place_id === snapshot.place_id);
+
+    // Mở lại bình chọn cho MỌI hoạt động (category) chứa quán vừa xoá khỏi lịch
     const activityStore = useActivityStore.getState();
-    const unlockedIds = stillScheduled
-      ? []
-      : activityStore.activities
-          .filter((a) => a.lockedPlaceId === snapshot.place_id)
-          .map((a) => a.id);
+    const unlockedActivities = activityStore.activities
+      .filter(
+        (a) =>
+          Boolean(a.lockedPlaceId) &&
+          (a.lockedPlaceId === snapshot.place_id || a.placeIds.includes(snapshot.place_id)),
+      )
+      .map((a) => ({ activityId: a.id, prevLockedPlaceId: a.lockedPlaceId as string }));
 
     try {
       await scheduleApi.deleteScheduleItem(roomId, snapshot.id);
-      if (unlockedIds.length > 0) {
-        for (const actId of unlockedIds) {
-          useActivityStore.getState().unlockActivity(actId);
-        }
-        try {
-          await usePlaceStore.getState().updatePlace(roomId, snapshot.place_id, { status: 'VOTING' });
-        } catch {
-          // Giữ trạng thái mở lại bình chọn phía hoạt động
+      if (unlockedActivities.length > 0) {
+        for (const entry of unlockedActivities) {
+          useActivityStore.getState().unlockActivity(entry.activityId);
         }
       }
-      setRemoved({ item: snapshot, unlockedActivityIds: unlockedIds });
+      try {
+        await usePlaceStore.getState().updatePlace(roomId, snapshot.place_id, { status: 'VOTING' });
+      } catch {
+        // Giữ trạng thái mở lại bình chọn phía hoạt động
+      }
+      setRemoved({ item: snapshot, unlockedActivities });
       evaluate();
     } catch {
       useScheduleStore.getState().upsertItem(snapshot);
@@ -967,7 +1024,7 @@ export const CalendarItemLayer: React.FC<CalendarItemLayerProps> = ({
     const entry = removed;
     setRemoved(null);
     if (!entry) return;
-    const { item: snapshot, unlockedActivityIds } = entry;
+    const { item: snapshot, unlockedActivities } = entry;
     try {
       const created = await scheduleApi.createScheduleItem(roomId, {
         place_id: snapshot.place_id,
@@ -977,13 +1034,12 @@ export const CalendarItemLayer: React.FC<CalendarItemLayerProps> = ({
         ...(snapshot.note ? { note: snapshot.note } : null),
       });
       const store = useScheduleStore.getState();
-      store.upsertItem(created); // trùng id với bản WS tới trước thì thay, không nhân đôi
-      // Mục mới nhận `order_index` cuối: sắp lại theo giờ; ghi chú server không nhận ở POST thì bù lại
+      store.upsertItem(created);
       const fix = (created.note ?? null) !== (snapshot.note ?? null) ? [{ id: created.id, note: snapshot.note ?? null }] : [];
       await store.moveItems(roomId, fix).catch(() => {});
-      if (unlockedActivityIds.length > 0) {
-        for (const actId of unlockedActivityIds) {
-          useActivityStore.getState().lockActivity(actId, snapshot.place_id);
+      if (unlockedActivities.length > 0) {
+        for (const act of unlockedActivities) {
+          useActivityStore.getState().lockActivity(act.activityId, act.prevLockedPlaceId);
         }
         try {
           await usePlaceStore.getState().updatePlace(roomId, snapshot.place_id, { status: 'ACCEPTED' });

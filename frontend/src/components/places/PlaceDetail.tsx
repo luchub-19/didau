@@ -47,8 +47,9 @@ import { InternalReviews, reviewKeyFor } from '../reviews';
 import { GooglePlaceCard } from '../map/GooglePlaceCard';
 import { MapEmbed } from '../map/MapEmbed';
 import { flyToPlace } from '../map/flyToPlace';
-import { brandPhoto, matchBrandKeyByName } from '../../brands/brands';
+import { brandPhoto, brandPhotoByName, matchBrandKeyByName } from '../../brands/brands';
 import { useBrandData } from '../../brands/useBrandData';
+import { useVenuePhoto } from '../../hooks/useVenuePhoto';
 import { PhotoGallery, type GalleryPhoto } from './PhotoGallery';
 
 export interface PlaceDetailProps {
@@ -152,6 +153,17 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
   // Tầng 3 (T-118): không có ảnh tuyển chọn mà quán thuộc thương hiệu có ảnh hợp lệ → một ảnh thương hiệu kèm ghi công
   const brandKey = existing?.brand_key || poi?.brand_key || null;
   const brandData = useBrandData(true);
+  const liveVenuePhoto = useVenuePhoto(
+    {
+      name,
+      address,
+      latitude: lat,
+      longitude: lng,
+      external_id: externalId,
+      brand_key: brandKey,
+    },
+    room.city,
+  );
   const photos = useMemo<GalleryPhoto[]>(() => {
     const own = curated
       ? curatedPhotos(curated, curatedData).map((p) => ({
@@ -169,17 +181,29 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
     }));
     if (open.length > 0) return open;
     const resolvedBrandKey = brandKey || matchBrandKeyByName(name, brandData);
-    const brand = brandPhoto(resolvedBrandKey, brandData);
-    return brand
-      ? [
-          {
-            src: brand.src,
-            alt: t('place.detail.brandPhotoAlt', { brand: brand.name }),
-            brand: { name: brand.name, author: brand.author, license: brand.license, href: brand.href },
-          },
-        ]
-      : [];
-  }, [curated, curatedData, externalId, brandKey, brandData, name, t]);
+    const brand = brandPhoto(resolvedBrandKey, brandData) ?? brandPhotoByName(name, brandData);
+    if (brand) {
+      return [
+        {
+          src: brand.src,
+          alt: t('place.detail.brandPhotoAlt', { brand: brand.name }),
+          brand: { name: brand.name, author: brand.author, license: brand.license, href: brand.href },
+        },
+      ];
+    }
+    if (liveVenuePhoto.src) {
+      return [
+        {
+          src: liveVenuePhoto.src,
+          alt: name,
+          ...(liveVenuePhoto.source
+            ? { credit: { author: liveVenuePhoto.source, license: 'CC / Open', href: null } }
+            : {}),
+        },
+      ];
+    }
+    return [];
+  }, [curated, curatedData, externalId, brandKey, brandData, liveVenuePhoto.src, liveVenuePhoto.source, name, t]);
 
   // Tầng 2 → 3: UI Kit thử trước, hỏng/quá 4 s thì iframe Embed
   const hasKey = Boolean(GOOGLE_MAPS_BROWSER_KEY);

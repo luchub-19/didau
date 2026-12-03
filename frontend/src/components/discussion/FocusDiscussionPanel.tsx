@@ -1,76 +1,113 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ChatMessage, ChatSendPayload, ChatTag, Member, Place } from '../../types';
+import type { ChatMessage, ChatSendPayload, Member, Place } from '../../types';
 import {
   buildVenueKeywordMap,
   detectContextMismatch,
   emptyMismatchResult,
+  fuzzyMatchVenueName,
+  normalizeText,
   type ContextMismatchResult,
 } from '../../room/contextDetector';
+import { mapEmbedUrl } from '../../room/placeView';
+import { googleMapsPlaceUrl } from '../../stage/reveal/actions';
+import { GOOGLE_MAPS_BROWSER_KEY } from '../../config';
+import { VoteButtons } from '../voting/VoteButtons';
+import { InternalReviews, reviewKeyFor } from '../reviews';
+import {
+  CHAT_THEMES,
+  EMOJI_PICKER_LIST,
+  OPINION_MOODS,
+  QUICK_REACTIONS,
+  compressImageFileToDataUrl,
+  decodeRichPayload,
+  encodeRichPayload,
+  extractLinkPreview,
+  extractMentionedTimeMinute,
+  extractVisibleText,
+  foldVenueMessages,
+  getIcebreakers,
+  type ChatThemeId,
+  type ReplyPreview,
+} from '../../room/chatCodec';
+import { useVenuePhoto } from '../../hooks/useVenuePhoto';
+import { useRoomStore } from '../../store/useRoomStore';
 import { useDiscussionStore } from '../../store/useDiscussionStore';
+import { useScheduleStore } from '../../store/useScheduleStore';
+import { useLanguage } from '../../i18n/useLanguage';
 import { CATEGORY_METADATA } from '../common/categoryMetadata';
 import { CharacterAvatar } from '../ui/CharacterAvatar';
+import { toast } from '../ui/toastStore';
 import {
+  ArrowRight,
+  ArrowUUpLeft,
   ArrowsInSimple,
   ArrowsOutSimple,
   CaretDown,
+  ChartBar,
   ChatCircleText,
   Check,
   Clock,
-  CurrencyCircleDollar,
-  FilmSlate,
-  ForkKnife,
-  Moped,
+  ImageSquare,
+  LinkSimple,
+  ListChecks,
+  MagnifyingGlass,
+  MapPin,
   PaperPlaneTilt,
   PencilSimple,
+  Plus,
   PushPin,
-  WarningCircle,
+  ShareNetwork,
+  Trash,
   X,
 } from '../ui/Icon';
 
 const MAX_MSG_CHARS = 4000;
 const MAX_NOTE_CHARS = 400;
-const MISMATCH_DEBOUNCE_MS = 300;
+const MISMATCH_DEBOUNCE_MS = 280;
 const NEAR_BOTTOM_PX = 80;
+const GROUP_WINDOW_MS = 2 * 60 * 1000;
+const CHAT_THEME_STORAGE_KEY = 'tripper.chat.theme.v1';
+const VOTE_CHART_MODE_KEY = 'tripper.chat.voteChartMode.v1';
+type VoteChartMode = 'bar' | 'pie' | 'numbers';
 
-const TAG_ORDER: readonly ChatTag[] = [
-  'food_drink',
-  'parking',
-  'price_promo',
-  'booking_time',
-  'warning',
+function loadSavedVoteChartMode(): VoteChartMode {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 'bar';
+    const raw = window.localStorage.getItem(VOTE_CHART_MODE_KEY);
+    if (raw === 'bar' || raw === 'pie' || raw === 'numbers') return raw;
+  } catch {
+    // ignore
+  }
+  return 'bar';
+}
+
+const NAME_PALETTE_DARK = [
+  'text-emerald-400',
+  'text-sky-400',
+  'text-amber-400',
+  'text-violet-400',
+  'text-rose-400',
+  'text-teal-400',
 ];
 
-const TAG_STYLES: Record<
-  ChatTag,
-  { Icon: typeof ForkKnife; badgeClass: string; chipActiveClass: string }
-> = {
-  food_drink: {
-    Icon: ForkKnife,
-    badgeClass: 'bg-cat-food-soft text-cat-food border-cat-food/25',
-    chipActiveClass: 'border-cat-food bg-cat-food-soft text-cat-food font-semibold',
-  },
-  parking: {
-    Icon: Moped,
-    badgeClass: 'bg-info-soft text-info border-info/25',
-    chipActiveClass: 'border-info bg-info-soft text-info font-semibold',
-  },
-  price_promo: {
-    Icon: CurrencyCircleDollar,
-    badgeClass: 'bg-success-soft text-success border-success/25',
-    chipActiveClass: 'border-success bg-success-soft text-success font-semibold',
-  },
-  booking_time: {
-    Icon: Clock,
-    badgeClass: 'bg-cat-entertainment-soft text-cat-entertainment border-cat-entertainment/25',
-    chipActiveClass: 'border-cat-entertainment bg-cat-entertainment-soft text-cat-entertainment font-semibold',
-  },
-  warning: {
-    Icon: WarningCircle,
-    badgeClass: 'bg-danger-soft text-danger border-danger/25',
-    chipActiveClass: 'border-danger bg-danger-soft text-danger font-semibold',
-  },
-};
+const NAME_PALETTE_LIGHT = [
+  'text-emerald-700',
+  'text-blue-700',
+  'text-amber-700',
+  'text-purple-700',
+  'text-rose-700',
+  'text-teal-700',
+];
+
+function senderColorClass(seed: string, lightSurface: boolean): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) | 0;
+  }
+  const palette = lightSurface ? NAME_PALETTE_LIGHT : NAME_PALETTE_DARK;
+  return palette[Math.abs(hash) % palette.length];
+}
 
 function unicodeLength(str: string): number {
   return Array.from(str).length;
@@ -93,15 +130,32 @@ function isCinemaVenue(place: Place): boolean {
   return lower.includes('cinema') || lower.includes('cgv') || lower.includes('lotte') || lower.includes('bhd');
 }
 
+function makeClientId(): string {
+  return `tmp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function loadSavedChatTheme(): ChatThemeId {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 'webui';
+    const raw = window.localStorage.getItem(CHAT_THEME_STORAGE_KEY);
+    if (raw && raw in CHAT_THEMES) return raw as ChatThemeId;
+  } catch {
+    // ignore
+  }
+  return 'webui';
+}
+
 export interface FocusDiscussionPanelProps {
   roomId: string;
   places: readonly Place[];
   members: readonly Member[];
   currentMemberId?: string;
   isConnected: boolean;
+  typingMember?: { nickname: string; isTyping: boolean } | null;
   isModal?: boolean;
   zoomTriggerRef?: React.RefObject<HTMLButtonElement>;
   onSendMessage: (payload: ChatSendPayload) => boolean;
+  onTyping?: (isTyping: boolean, nickname: string) => void;
   onRetryHistory?: () => void;
 }
 
@@ -111,18 +165,22 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
   members,
   currentMemberId,
   isConnected,
+  typingMember = null,
   isModal = false,
   zoomTriggerRef,
   onSendMessage,
+  onTyping,
   onRetryHistory,
 }) => {
   const { t } = useTranslation();
+  const { lang } = useLanguage();
+  const isVi = lang === 'vi';
 
   const activeChatVenueId = useDiscussionStore((s) => s.activeChatVenueId);
   const messagesByVenue = useDiscussionStore((s) => s.messagesByVenue);
   const notesByVenue = useDiscussionStore((s) => s.notesByVenue);
   const draftByVenue = useDiscussionStore((s) => s.draftByVenue);
-  const selectedTagByVenue = useDiscussionStore((s) => s.selectedTagByVenue);
+  const unreadCountsByVenue = useDiscussionStore((s) => s.unreadCountsByVenue);
   const isHistoryLoading = useDiscussionStore((s) => s.isHistoryLoading);
   const historyError = useDiscussionStore((s) => s.historyError);
   const sendCooldownUntil = useDiscussionStore((s) => s.sendCooldownUntil);
@@ -133,16 +191,22 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
   const closePanel = useDiscussionStore((s) => s.closePanel);
   const setZoomed = useDiscussionStore((s) => s.setZoomed);
   const setDraft = useDiscussionStore((s) => s.setDraft);
-  const setSelectedTag = useDiscussionStore((s) => s.setSelectedTag);
   const markSendStarted = useDiscussionStore((s) => s.markSendStarted);
   const saveVenueNote = useDiscussionStore((s) => s.saveVenueNote);
+
+  const scheduleItems = useScheduleStore((s) => s.items);
+  const moveScheduleItems = useScheduleStore((s) => s.moveItems);
 
   const activeVenue = useMemo(
     () => places.find((p) => p.id === activeChatVenueId) ?? null,
     [places, activeChatVenueId],
   );
 
-  // Build Keyword Map 1 lan khi danh sach quan thay doi (Spec 3.5)
+  const currentMember = useMemo(
+    () => members.find((m) => m.id === currentMemberId) ?? null,
+    [members, currentMemberId],
+  );
+
   const roomKeywordMap = useMemo(
     () =>
       buildVenueKeywordMap(
@@ -161,25 +225,74 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
     return map;
   }, [members]);
 
-  // Switch venue dropdown
-  const [switchOpen, setSwitchOpen] = useState(false);
-  const switchRef = useRef<HTMLDivElement | null>(null);
+  // Chat Theme (Web UI / Tối / Sáng)
+  const [chatThemeId, setChatThemeId] = useState<ChatThemeId>(() => loadSavedChatTheme());
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const [voteChartMode, setVoteChartMode] = useState<VoteChartMode>(() => loadSavedVoteChartMode());
+  const theme = CHAT_THEMES[chatThemeId] ?? CHAT_THEMES.webui;
+  const isLightChatSurface = chatThemeId === 'light';
 
-  useEffect(() => {
-    if (!switchOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (switchRef.current && !switchRef.current.contains(e.target as Node)) {
-        setSwitchOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [switchOpen]);
+  const handleSelectVoteChartMode = (mode: VoteChartMode) => {
+    setVoteChartMode(mode);
+    try {
+      window.localStorage.setItem(VOTE_CHART_MODE_KEY, mode);
+    } catch {
+      // ignore
+    }
+  };
 
-  // Pinned Note editing state
+  const handleSelectChatTheme = (id: ChatThemeId) => {
+    setChatThemeId(id);
+    setThemeMenuOpen(false);
+    try {
+      window.localStorage.setItem(CHAT_THEME_STORAGE_KEY, id);
+    } catch {
+      // ignore
+    }
+  };
+
+  // Pinned Note state
   const [isEditingNote, setIsEditingNote] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
   const [noteError, setNoteError] = useState<string | null>(null);
+
+  // Interactive composer & feed states
+  const [replyTo, setReplyTo] = useState<ReplyPreview | null>(null);
+  const [dismissedMismatchDraft, setDismissedMismatchDraft] = useState<string | null>(null);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [pollOpen, setPollOpen] = useState(false);
+  const [pollQuestion, setPollQuestion] = useState('');
+  const [pollOptions, setPollOptions] = useState<string[]>(['', '']);
+  const [activePanelTab, setActivePanelTab] = useState<'chat' | 'notes'>('chat');
+  const [forwardMenuMsgId, setForwardMenuMsgId] = useState<string | null>(null);
+  const [mentionQuery, setMentionQuery] = useState<{ trigger: '@' | '#'; term: string; startIdx: number } | null>(null);
+  const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+
+  // Searchable Venue Switcher Dropdown (replaces horizontal scrolling pills)
+  const [venueSwitcherOpen, setVenueSwitcherOpen] = useState(false);
+  const [venueSearchQuery, setVenueSearchQuery] = useState('');
+  const venueSwitcherRef = useRef<HTMLDivElement | null>(null);
+
+  // Unified 4-tier real venue cover photo (curated -> openPhotos -> brandPhoto/byName -> live Wikimedia/Wikipedia)
+  const roomCity = useRoomStore((s) => s.room?.city);
+  const { src: venueCoverPhoto } = useVenuePhoto(activeVenue, roomCity);
+  const [coverPhotoFailed, setCoverPhotoFailed] = useState(false);
+
+  useEffect(() => {
+    if (!venueSwitcherOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (venueSwitcherRef.current && !venueSwitcherRef.current.contains(e.target as Node)) {
+        setVenueSwitcherOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [venueSwitcherOpen]);
+
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const typingStopTimerRef = useRef<number | null>(null);
 
   const activeNote = activeVenue ? notesByVenue[activeVenue.id] : undefined;
   const isSavingNote = activeVenue ? Boolean(isSavingNoteByVenue[activeVenue.id]) : false;
@@ -187,7 +300,16 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
   useEffect(() => {
     setIsEditingNote(false);
     setNoteError(null);
-    setSwitchOpen(false);
+    setReplyTo(null);
+    setDismissedMismatchDraft(null);
+    setEmojiOpen(false);
+    setPollOpen(false);
+    setForwardMenuMsgId(null);
+    setMentionQuery(null);
+    setThemeMenuOpen(false);
+    setVenueSwitcherOpen(false);
+    setVenueSearchQuery('');
+    setCoverPhotoFailed(false);
   }, [activeChatVenueId]);
 
   const startEditingNote = () => {
@@ -196,26 +318,44 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
     setIsEditingNote(true);
   };
 
-  const handleSaveNote = async () => {
+  const handleSaveNote = async (explicitContent?: string) => {
     if (!activeVenue) return;
-    const clean = sliceUnicode(noteDraft, MAX_NOTE_CHARS);
+    const raw = explicitContent !== undefined ? explicitContent : noteDraft;
+    const clean = sliceUnicode(raw.trim(), MAX_NOTE_CHARS);
     const ok = await saveVenueNote(roomId, activeVenue.id, clean);
     if (ok) {
       setIsEditingNote(false);
       setNoteError(null);
+      if (explicitContent !== undefined) {
+        toast.success(isVi ? 'Đã ghim tin nhắn lên đầu khung chat' : 'Pinned message to top');
+      }
     } else {
       setNoteError(t('workspace.discussion.pinnedNoteSaveError'));
     }
   };
 
-  const handleClearNote = async () => {
+  const handleClearNote = async (silent = false) => {
     if (!activeVenue) return;
     const ok = await saveVenueNote(roomId, activeVenue.id, '');
     if (ok) {
       setIsEditingNote(false);
       setNoteError(null);
+      if (!silent) {
+        toast.info(isVi ? 'Đã tắt ghim trên cùng' : 'Unpinned message');
+      }
     } else {
       setNoteError(t('workspace.discussion.pinnedNoteSaveError'));
+    }
+  };
+
+  const handleTogglePinMessage = async (text: string) => {
+    const clean = sliceUnicode(text.trim(), MAX_NOTE_CHARS);
+    if (!clean) return;
+    const currentlyPinned = (activeNote?.content ?? '').trim();
+    if (currentlyPinned && currentlyPinned === clean) {
+      await handleClearNote(false);
+    } else {
+      await handleSaveNote(clean);
     }
   };
 
@@ -229,21 +369,17 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
     const interval = window.setInterval(() => {
       const now = Date.now();
       setNowTick(now);
-      if (now >= sendCooldownUntil) {
-        window.clearInterval(interval);
-      }
+      if (now >= sendCooldownUntil) window.clearInterval(interval);
     }, 150);
     return () => window.clearInterval(interval);
   }, [sendCooldownUntil]);
 
   const cooldownRemainingMs = sendCooldownUntil ? Math.max(0, sendCooldownUntil - nowTick) : 0;
 
-  // Draft & Tag for active venue
   const draft = activeVenue ? (draftByVenue[activeVenue.id] ?? '') : '';
-  const selectedTag = activeVenue ? (selectedTagByVenue[activeVenue.id] ?? null) : null;
   const draftLen = unicodeLength(draft);
 
-  // Context Mismatch Detector with 300ms debounce & stale-venue guard (Spec 3.8)
+  // Smart Context Mismatch Detector (Comparison vs Mismatch)
   const [mismatchResult, setMismatchResult] = useState<ContextMismatchResult>(emptyMismatchResult);
   const activeVenueIdRef = useRef<string | null>(activeChatVenueId);
   activeVenueIdRef.current = activeChatVenueId;
@@ -260,39 +396,43 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
     return () => window.clearTimeout(timer);
   }, [draft, activeChatVenueId, roomKeywordMap]);
 
-  // Smart scroll & per-venue scroll position preservation (Spec 2.3 & 2.9)
+  // Fold raw messages into visible messages + reactions + polls + recalled + member opinions
+  const rawMessages: ChatMessage[] = useMemo(
+    () => (activeVenue ? (messagesByVenue[activeVenue.id] ?? []) : []),
+    [activeVenue, messagesByVenue],
+  );
+
+  const folded = useMemo(() => foldVenueMessages(rawMessages), [rawMessages]);
+
+  // Smart scroll
   const feedRef = useRef<HTMLDivElement | null>(null);
   const scrollPosByVenueRef = useRef<Record<string, number>>({});
   const initializedVenueRef = useRef<Set<string>>(new Set());
   const [showNewMsgJump, setShowNewMsgJump] = useState(false);
+  const prevMsgCountRef = useRef<number>(folded.visibleMessages.length);
 
-  const messages: ChatMessage[] = useMemo(
-    () => (activeVenue ? (messagesByVenue[activeVenue.id] ?? []) : []),
-    [activeVenue, messagesByVenue],
-  );
-  const prevMsgCountRef = useRef<number>(messages.length);
-
-  // Restore scroll position or scroll to bottom on first open of venue
   useEffect(() => {
     if (!activeVenue || !feedRef.current) return;
     const el = feedRef.current;
     setShowNewMsgJump(false);
-    if (initializedVenueRef.current.has(activeVenue.id) && scrollPosByVenueRef.current[activeVenue.id] !== undefined) {
+    if (
+      initializedVenueRef.current.has(activeVenue.id) &&
+      scrollPosByVenueRef.current[activeVenue.id] !== undefined
+    ) {
       el.scrollTop = scrollPosByVenueRef.current[activeVenue.id];
     } else {
       el.scrollTop = el.scrollHeight;
       initializedVenueRef.current.add(activeVenue.id);
     }
-    prevMsgCountRef.current = messages.length;
+    prevMsgCountRef.current = folded.visibleMessages.length;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeVenue?.id]);
 
-  // Smart auto-scroll when new messages arrive
   useEffect(() => {
     if (!activeVenue || !feedRef.current) return;
     const el = feedRef.current;
-    if (messages.length > prevMsgCountRef.current) {
-      const lastMsg = messages[messages.length - 1];
+    if (folded.visibleMessages.length > prevMsgCountRef.current) {
+      const lastMsg = folded.visibleMessages[folded.visibleMessages.length - 1];
       const isOwn = Boolean(currentMemberId && lastMsg?.senderId === currentMemberId);
       const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
       if (isOwn || distanceFromBottom <= NEAR_BOTTOM_PX) {
@@ -302,8 +442,8 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
         setShowNewMsgJump(true);
       }
     }
-    prevMsgCountRef.current = messages.length;
-  }, [messages, activeVenue, currentMemberId]);
+    prevMsgCountRef.current = folded.visibleMessages.length;
+  }, [folded.visibleMessages, activeVenue, currentMemberId]);
 
   const handleFeedScroll = () => {
     if (!activeVenue || !feedRef.current) return;
@@ -315,540 +455,1863 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
     }
   };
 
+  // Mention candidates when typing @ or #
+  const mentionItems = useMemo(() => {
+    if (!mentionQuery || !activeVenue) return [];
+    const term = normalizeText(mentionQuery.term);
+    const results: { kind: 'member' | 'venue'; id: string; label: string; insert: string }[] = [];
+
+    if (mentionQuery.trigger === '@') {
+      for (const m of members) {
+        if (!term || normalizeText(m.nickname).includes(term)) {
+          results.push({
+            kind: 'member',
+            id: m.id,
+            label: m.nickname,
+            insert: `@${m.nickname} `,
+          });
+        }
+      }
+    }
+    for (const p of places) {
+      if (p.id === activeVenue.id) continue;
+      if (!term || fuzzyMatchVenueName(mentionQuery.term, p.name) > 0) {
+        results.push({
+          kind: 'venue',
+          id: p.id,
+          label: p.name,
+          insert: `#${p.name} `,
+        });
+      }
+    }
+    return results.slice(0, 6);
+  }, [mentionQuery, members, places, activeVenue]);
+
+  // Filtered venues for searchable header switcher dropdown
+  const filteredSwitcherVenues = useMemo(() => {
+    const q = venueSearchQuery.trim();
+    if (!q) return places;
+    return [...places]
+      .map((p) => ({ place: p, score: fuzzyMatchVenueName(q, p.name) }))
+      .filter((item) => item.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .map((item) => item.place);
+  }, [places, venueSearchQuery]);
+
+  const venueEmbedUrl = useMemo(() => {
+    if (!activeVenue || !GOOGLE_MAPS_BROWSER_KEY) return null;
+    return mapEmbedUrl(
+      GOOGLE_MAPS_BROWSER_KEY,
+      {
+        name: activeVenue.name,
+        address: activeVenue.address,
+        latitude: activeVenue.latitude,
+        longitude: activeVenue.longitude,
+        google_place_id: activeVenue.google_place_id,
+      },
+      lang,
+    );
+  }, [activeVenue, lang]);
+
+  const totalOtherUnread = useMemo(() => {
+    if (!activeVenue) return 0;
+    let sum = 0;
+    for (const p of places) {
+      if (p.id === activeVenue.id) continue;
+      sum += unreadCountsByVenue[p.id] ?? 0;
+    }
+    return sum;
+  }, [places, activeVenue, unreadCountsByVenue]);
+
+  const activeReviewKey = useMemo(
+    () => (activeVenue ? reviewKeyFor(activeVenue, null) : null),
+    [activeVenue],
+  );
+
   if (!activeVenue) return null;
 
   const cinemaMode = isCinemaVenue(activeVenue);
+  const activeMeta = CATEGORY_METADATA[activeVenue.category] ?? CATEGORY_METADATA.OTHER;
+  const activeScheduleItem = scheduleItems.find((it) => it.place_id === activeVenue.id) ?? null;
 
-  const getTagLabel = (tag: ChatTag): string => {
-    if (tag === 'food_drink' && cinemaMode) return t('workspace.discussion.tags.food_drink_cinema');
-    if (tag === 'booking_time' && cinemaMode) return t('workspace.discussion.tags.booking_time_cinema');
-    return t(`workspace.discussion.tags.${tag}`);
+  const sendRawToVenue = (targetVenueId: string, content: string): boolean => {
+    return onSendMessage({
+      targetId: targetVenueId,
+      clientMessageId: makeClientId(),
+      tag: null,
+      content,
+    });
   };
 
-  const renderTagIcon = (tag: ChatTag) => {
-    const TagIcon = tag === 'food_drink' && cinemaMode ? FilmSlate : TAG_STYLES[tag].Icon;
-    return <TagIcon size={12} className="shrink-0" aria-hidden />;
-  };
-
-  const canSend =
-    Boolean(activeVenue) &&
-    draft.trim().length > 0 &&
-    draftLen <= MAX_MSG_CHARS &&
-    cooldownRemainingMs <= 0;
+  const hasDraft = draft.trim().length > 0;
+  const canSend = Boolean(activeVenue) && hasDraft && draftLen <= MAX_MSG_CHARS && cooldownRemainingMs <= 0;
 
   const handleSubmitMessage = () => {
     if (!canSend || !activeVenue) return;
     const trimmed = draft.trim();
     if (!trimmed) return;
-    const clientMessageId = `tmp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    markSendStarted(activeVenue.id, clientMessageId, draft, selectedTag);
+
+    const finalContent = replyTo
+      ? encodeRichPayload({ t: 'reply', replyTo, text: trimmed })
+      : trimmed;
+
+    const clientMessageId = makeClientId();
+    markSendStarted(activeVenue.id, clientMessageId, draft, null);
     const sent = onSendMessage({
       targetId: activeVenue.id,
       clientMessageId,
-      tag: selectedTag,
-      content: trimmed,
+      tag: null,
+      content: finalContent,
     });
-    if (!sent) {
+    if (sent) {
+      setReplyTo(null);
+      setDismissedMismatchDraft(null);
+      setEmojiOpen(false);
+      setMentionQuery(null);
+      if (onTyping && currentMember) onTyping(false, currentMember.nickname);
+    } else {
       useDiscussionStore.getState().handleChatError({
-        code: 'INTERNAL_ERROR',
-        message: t('workspace.discussion.errorFeed'),
+        code: 'CONNECTION_LOST',
+        message: isVi ? 'Mất kết nối, chưa gửi được tin nhắn.' : 'Connection lost, message not sent.',
         clientMessageId,
       });
     }
   };
 
-  const handleRetryHistory = () => {
-    if (onRetryHistory) {
-      onRetryHistory();
+  const handleQuickThumb = () => {
+    if (cooldownRemainingMs > 0) return;
+    sendRawToVenue(activeVenue.id, '👍');
+  };
+
+  const handleSendIcebreaker = (text: string) => {
+    sendRawToVenue(activeVenue.id, text);
+  };
+
+  // Chuyển sang quán khác CHỈ mang theo bản nháp — KHÔNG tự động gửi liền
+  const handleSwitchCarryDraft = (targetVenueId: string, targetVenueName: string) => {
+    const trimmed = draft.trim();
+    if (trimmed) {
+      setDraft(activeVenue.id, '');
+      setDraft(targetVenueId, trimmed);
+    }
+    setReplyTo(null);
+    setDismissedMismatchDraft(null);
+    openVenue(targetVenueId);
+    toast.info(
+      isVi
+        ? `Đã chuyển sang "${targetVenueName}" kèm nội dung đang soạn`
+        : `Switched to "${targetVenueName}" with your draft`,
+    );
+    window.setTimeout(() => textareaRef.current?.focus(), 60);
+  };
+
+  const handleCreateComparisonPoll = (otherVenueName: string) => {
+    const pollId = `poll-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const question = isVi
+      ? `Cả nhóm chọn ${activeVenue.name} hay ${otherVenueName}?`
+      : `Should we pick ${activeVenue.name} or ${otherVenueName}?`;
+    const payload = encodeRichPayload({
+      t: 'poll',
+      pollId,
+      question,
+      options: [
+        { id: 'opt-1', label: activeVenue.name },
+        { id: 'opt-2', label: otherVenueName },
+      ],
+    });
+    setDraft(activeVenue.id, '');
+    sendRawToVenue(activeVenue.id, payload);
+    toast.success(isVi ? 'Đã tạo bình chọn so sánh 2 quán!' : 'Created comparison poll!');
+  };
+
+  const handleCreatePoll = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = pollQuestion.trim();
+    const opts = pollOptions
+      .map((o) => o.trim())
+      .filter(Boolean)
+      .map((label, idx) => ({ id: `opt-${idx + 1}`, label }));
+    if (!q || opts.length < 2) return;
+    const pollId = `poll-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const payload = encodeRichPayload({ t: 'poll', pollId, question: q, options: opts });
+    if (sendRawToVenue(activeVenue.id, payload)) {
+      setPollOpen(false);
+      setPollQuestion('');
+      setPollOptions(['', '']);
+    }
+  };
+
+  const handleToggleReaction = (messageId: string, emoji: string) => {
+    sendRawToVenue(activeVenue.id, encodeRichPayload({ t: 'react', messageId, emoji }));
+  };
+
+  const handleVotePoll = (pollId: string, optionId: string) => {
+    sendRawToVenue(activeVenue.id, encodeRichPayload({ t: 'poll_vote', pollId, optionId }));
+  };
+
+  // Chuyển tiếp tin nhắn (giữ nguyên tin gốc, gửi bản chuyển tiếp sang quán đích)
+  const handleForwardMessage = (msg: ChatMessage, targetVenue: Place) => {
+    const text = extractVisibleText(msg.content);
+    if (!text) return;
+    const forwardPayload = encodeRichPayload({
+      t: 'forward',
+      fromVenueName: activeVenue.name,
+      text,
+    });
+    sendRawToVenue(targetVenue.id, forwardPayload);
+    setForwardMenuMsgId(null);
+    toast.success(
+      isVi
+        ? `Đã chuyển tiếp tin nhắn sang "${targetVenue.name}"`
+        : `Forwarded message to "${targetVenue.name}"`,
+    );
+  };
+
+  // Thu hồi tin nhắn của chính mình (đồng bộ realtime)
+  const handleRecallMessage = (msg: ChatMessage) => {
+    const text = extractVisibleText(msg.content).trim();
+    sendRawToVenue(activeVenue.id, encodeRichPayload({ t: 'recall', messageId: msg.id }));
+    // Nếu tin bị thu hồi cũng đang được ghim thì tự tắt ghim luôn
+    if (text && (activeNote?.content ?? '').trim() === sliceUnicode(text, MAX_NOTE_CHARS)) {
+      void handleClearNote(true);
+    }
+    toast.info(isVi ? 'Đã thu hồi tin nhắn' : 'Message unsent');
+  };
+
+  // Gửi ảnh (từ nút chọn ảnh hoặc Ctrl+V dán ảnh)
+  const handleImageFile = async (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      toast.error(isVi ? 'Vui lòng chọn tệp hình ảnh hợp lệ' : 'Please pick a valid image file');
+      return;
+    }
+    setUploadingImage(true);
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file);
+      const caption = draft.trim() || undefined;
+      const payload = encodeRichPayload({ t: 'image', src: dataUrl, caption });
+      if (sendRawToVenue(activeVenue.id, payload) && caption) {
+        setDraft(activeVenue.id, '');
+      }
+    } catch {
+      toast.error(
+        isVi
+          ? 'Ảnh quá lớn để gửi trực tiếp, bạn có thể dán link ảnh vào ô chat.'
+          : 'Image is too large — try a smaller image or paste an image link.',
+      );
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const handleApplyTimeToSchedule = async (startMinute: number, timeLabel: string) => {
+    if (!activeScheduleItem) return;
+    const duration = Math.max(30, activeScheduleItem.end_minute - activeScheduleItem.start_minute);
+    const endMinute = Math.min(1439, startMinute + duration);
+    try {
+      await moveScheduleItems(roomId, [
+        {
+          id: activeScheduleItem.id,
+          start_minute: startMinute,
+          end_minute: endMinute,
+        },
+      ]);
+      toast.success(
+        isVi
+          ? `Đã cập nhật giờ của ${activeVenue.name} sang ${timeLabel}`
+          : `Updated ${activeVenue.name} start time to ${timeLabel}`,
+      );
+    } catch {
+      toast.error(isVi ? 'Không thể cập nhật giờ lịch trình' : 'Failed to update schedule time');
+    }
+  };
+
+  const handleDraftChange = (val: string) => {
+    setDraft(activeVenue.id, val);
+    setDismissedMismatchDraft(null);
+
+    if (onTyping && currentMember) {
+      onTyping(val.trim().length > 0, currentMember.nickname);
+      if (typingStopTimerRef.current) window.clearTimeout(typingStopTimerRef.current);
+      typingStopTimerRef.current = window.setTimeout(() => {
+        onTyping(false, currentMember.nickname);
+      }, 2400);
+    }
+
+    const cursor = textareaRef.current?.selectionStart ?? val.length;
+    const beforeCursor = val.slice(0, cursor);
+    const match = beforeCursor.match(/(^|\s)([@#])([^\s@#]{0,24})$/);
+    if (match) {
+      setMentionQuery({
+        trigger: match[2] as '@' | '#',
+        term: match[3],
+        startIdx: cursor - match[3].length - 1,
+      });
     } else {
-      void useDiscussionStore.getState().initRoomHistory(roomId, currentMemberId ?? null, true);
+      setMentionQuery(null);
     }
   };
 
-  const handleDraftChange = (value: string) => {
-    const clamped = sliceUnicode(value, MAX_MSG_CHARS);
-    setDraft(activeVenue.id, clamped);
+  const insertMention = (insertText: string) => {
+    if (!mentionQuery) return;
+    const cursor = textareaRef.current?.selectionStart ?? draft.length;
+    const next = draft.slice(0, mentionQuery.startIdx) + insertText + draft.slice(cursor);
+    setDraft(activeVenue.id, next);
+    setMentionQuery(null);
+    window.setTimeout(() => textareaRef.current?.focus(), 0);
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSubmitMessage();
-    }
+  const renderRichText = (text: string, isOwn: boolean) => {
+    const otherVenuesSorted = [...places]
+      .filter((p) => p.id !== activeVenue.id)
+      .sort((a, b) => b.name.length - a.name.length);
+
+    const tokens = text.split(/(#[^\s,.!?]+(?:\s+[^\s,.!?]+)?|@[^\s,.!?]+)/g);
+    return tokens.map((part, idx) => {
+      if (part.startsWith('#')) {
+        const clean = part.slice(1).toLowerCase();
+        const matchedVenue = otherVenuesSorted.find(
+          (v) =>
+            v.name.toLowerCase() === clean ||
+            clean.startsWith(v.name.toLowerCase()) ||
+            v.name.toLowerCase().startsWith(clean),
+        );
+        if (matchedVenue) {
+          return (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => openVenue(matchedVenue.id)}
+              className={`mx-0.5 inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-bold transition-transform hover:scale-105 cursor-pointer ${
+                isOwn
+                  ? 'bg-white/20 text-white hover:bg-white/30'
+                  : 'bg-teal-600/15 text-teal-500 hover:bg-teal-600/25'
+              }`}
+              title={isVi ? `Mở thảo luận ${matchedVenue.name}` : `Open ${matchedVenue.name} discussion`}
+            >
+              <span>#{matchedVenue.name}</span>
+            </button>
+          );
+        }
+      }
+      if (part.startsWith('@') && part.length > 1) {
+        return (
+          <span
+            key={idx}
+            className={`mx-0.5 inline-block rounded px-1 font-bold ${
+              isOwn ? 'bg-white/20 text-white' : 'bg-sky-500/15 text-sky-500'
+            }`}
+          >
+            {part}
+          </span>
+        );
+      }
+      return <React.Fragment key={idx}>{part}</React.Fragment>;
+    });
   };
 
-  // Build subtitle parts dynamically without ever showing "undefined"
-  const subtitleParts: string[] = [];
-  const catMeta = CATEGORY_METADATA[activeVenue.category] ?? CATEGORY_METADATA.OTHER;
-  subtitleParts.push(t(catMeta.labelKey));
-  if (activeVenue.estimated_cost && activeVenue.estimated_cost > 0) {
-    subtitleParts.push(`~${Math.round(activeVenue.estimated_cost / 1000)}k`);
-  }
-  const voteCount = Math.max(0, activeVenue.upvotes ?? 0);
-  subtitleParts.push(t('workspace.discussion.votesCount', { count: voteCount }));
-  subtitleParts.push(
-    activeVenue.status === 'ACCEPTED'
-      ? t('workspace.discussion.statusLocked')
-      : t('workspace.discussion.statusSelected'),
-  );
+  const otherVenues = places.filter((p) => p.id !== activeVenue.id);
+  const showSmartBanner =
+    mismatchResult.matchedOtherVenues.length > 0 && dismissedMismatchDraft !== draft;
+  const primaryMismatchVenue = mismatchResult.matchedOtherVenues[0] ?? null;
+  const icebreakers = getIcebreakers(activeVenue.category, cinemaMode);
 
-  const noteAuthorName = activeNote?.updatedBy
-    ? (memberMap.get(activeNote.updatedBy)?.nickname ?? null)
-    : null;
+  const otherSeenMembers = members.filter((m) => m.id !== currentMemberId).slice(0, 4);
+  const showTyping =
+    Boolean(typingMember?.isTyping) &&
+    typingMember?.nickname &&
+    typingMember.nickname !== currentMember?.nickname;
 
-  const matchedVenues = mismatchResult.matchedOtherVenues;
-  const visibleMultiNames = matchedVenues.slice(0, 3).map((v) => v.name).join(', ');
-  const extraMultiCount = Math.max(0, matchedVenues.length - 3);
+  const pinnedTextClean = (activeNote?.content ?? '').trim();
 
   return (
     <div
-      className="flex h-full min-h-0 flex-col bg-bg text-ink"
-      aria-label={t('workspace.discussion.panelAria', { name: activeVenue.name })}
-      data-testid={isModal ? 'focus-discussion-modal-content' : 'focus-discussion-panel'}
+      className={`flex h-full min-h-0 flex-col transition-colors duration-200 ${theme.panelBg}`}
+      data-testid="focus-discussion-panel"
+      data-chat-theme={chatThemeId}
     >
-      {/* Header neo ngu canh — 2 dong gon gang, giu du chieu rong cho ten quan */}
-      <header className="shrink-0 border-b border-line bg-surface px-3.5 py-2.5 space-y-1.5">
+      {/* 1. Compact Header + Searchable Venue Switcher Dropdown + Chat Theme Picker */}
+      <header className={`shrink-0 border-b px-3.5 pt-3 pb-2.5 space-y-2 ${theme.headerBg}`}>
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5">
-            <ChatCircleText size={16} className="shrink-0 text-accent-text" aria-hidden="true" />
-            <h2
-              className="truncate text-label font-semibold text-ink"
-              title={activeVenue.name}
-              data-testid="focus-panel-title"
-            >
-              {activeVenue.name}
-            </h2>
-            {isConnected && (
-              <span className="h-2 w-2 shrink-0 rounded-full bg-success" aria-hidden="true" />
-            )}
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1">
-            {isModal ? (
-              <button
-                type="button"
-                onClick={() => setZoomed(false)}
-                data-testid="focus-exit-zoom-btn"
-                aria-label={t('workspace.discussion.exitZoom')}
-                title={t('workspace.discussion.exitZoom')}
-                className="inline-flex h-7 items-center gap-1 rounded-field border border-line bg-surface-2 px-2 text-xs font-medium text-ink transition-colors hover:bg-line/70"
-              >
-                <ArrowsInSimple size={13} aria-hidden="true" />
-                <span>{t('workspace.discussion.exitZoom')}</span>
-              </button>
-            ) : (
-              <>
-                <button
-                  ref={zoomTriggerRef}
-                  type="button"
-                  onClick={() => setZoomed(true)}
-                  data-testid="focus-zoom-btn"
-                  aria-label={t('workspace.discussion.zoomFull')}
-                  title={t('workspace.discussion.zoomFull')}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-field border border-line bg-surface-2 text-ink-2 transition-colors hover:bg-line/70 hover:text-ink"
-                >
-                  <ArrowsOutSimple size={14} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={closePanel}
-                  data-testid="focus-close-btn"
-                  aria-label={t('workspace.discussion.close')}
-                  title={t('workspace.discussion.close')}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-field border border-line bg-surface-2 text-ink-2 transition-colors hover:bg-line/70 hover:text-ink"
-                >
-                  <X size={14} aria-hidden="true" />
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* Row 2: Subtitle on left + Switch venue on right */}
-        <div className="flex items-center justify-between gap-2">
-          <p className="min-w-0 flex-1 truncate text-xs text-ink-2" data-testid="focus-panel-subtitle">
-            {subtitleParts.join(' · ')}
-          </p>
-
-          <div className="relative shrink-0" ref={switchRef}>
+          {/* Clickable Venue Title -> Opens Searchable Venue Switcher Dropdown */}
+          <div ref={venueSwitcherRef} className="relative min-w-0 flex-1">
             <button
               type="button"
-              onClick={() => setSwitchOpen((v) => !v)}
-              aria-expanded={switchOpen}
-              aria-label={t('workspace.discussion.switchVenueAria')}
-              data-testid="focus-switch-venue-btn"
-              className="inline-flex h-6 items-center gap-1 rounded-field border border-line bg-surface-2 px-2 text-xs font-medium text-ink transition-colors hover:border-ink-3/60 hover:bg-line/60"
+              onClick={() => {
+                if (places.length > 1) {
+                  setVenueSwitcherOpen((v) => !v);
+                  setThemeMenuOpen(false);
+                }
+              }}
+              data-testid="chat-venue-switcher-btn"
+              className={`group flex max-w-full items-center gap-2 rounded-xl p-1 -m-1 text-left transition-colors ${
+                places.length > 1 ? 'hover:bg-black/5 cursor-pointer' : 'cursor-default'
+              }`}
             >
-              <span>{t('workspace.discussion.switchVenue')}</span>
-              <CaretDown size={11} aria-hidden="true" />
+              <span
+                className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${activeMeta.bg} ${activeMeta.text}`}
+              >
+                <activeMeta.IconComponent size={17} weight="duotone" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <h2 className={`truncate text-body font-bold ${theme.textPrimary}`} title={activeVenue.name}>
+                    {activeVenue.name}
+                  </h2>
+                  <span
+                    className={`inline-block h-2 w-2 shrink-0 rounded-full ${
+                      isConnected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
+                    }`}
+                    title={isConnected ? 'Online' : isVi ? 'Đang kết nối lại...' : 'Reconnecting...'}
+                  />
+                  {places.length > 1 && (
+                    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-bold ${theme.borderClass} ${theme.textMuted}`}>
+                      <CaretDown size={11} weight="bold" />
+                      {totalOtherUnread > 0 && (
+                        <span className="inline-flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-bold text-white">
+                          {totalOtherUnread > 99 ? '99+' : totalOtherUnread}
+                        </span>
+                      )}
+                    </span>
+                  )}
+                </div>
+                <p className={`truncate text-[11px] ${theme.textMuted}`}>
+                  {t(activeMeta.labelKey)} · ❤️ {activeVenue.upvotes ?? 0} · 👎 {activeVenue.downvotes ?? 0} ·{' '}
+                  {activeVenue.status === 'ACCEPTED'
+                    ? t('workspace.activities.lockedBadge')
+                    : isVi
+                      ? 'Đang chọn'
+                      : 'Voting'}
+                </p>
+              </div>
             </button>
 
-            {switchOpen && (
+            {/* Searchable Dropdown List of All Room Venues */}
+            {venueSwitcherOpen && places.length > 1 && (
               <div
-                role="listbox"
-                data-testid="focus-switch-venue-menu"
-                className="absolute right-0 top-full z-30 mt-1 max-h-60 w-60 overflow-y-auto rounded-card border border-line bg-surface p-1 shadow-float"
+                data-testid="chat-venue-switcher-menu"
+                className="absolute left-0 top-12 z-30 w-72 max-w-[85vw] rounded-2xl border border-line bg-surface p-2 text-ink shadow-xl space-y-2"
               >
-                {places.map((p) => {
-                  const isCurrent = p.id === activeVenue.id;
+                <div className="flex items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-2.5 py-1.5">
+                  <MagnifyingGlass size={14} className="shrink-0 text-ink-3" />
+                  <input
+                    type="text"
+                    value={venueSearchQuery}
+                    onChange={(e) => setVenueSearchQuery(e.target.value)}
+                    placeholder={
+                      isVi ? 'Tìm quán để chuyển thảo luận...' : 'Search venues to switch...'
+                    }
+                    className="w-full bg-transparent text-xs text-ink placeholder:text-ink-3 focus:outline-none"
+                    autoFocus
+                  />
+                  {venueSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setVenueSearchQuery('')}
+                      className="text-ink-3 hover:text-ink cursor-pointer"
+                    >
+                      <X size={12} />
+                    </button>
+                  )}
+                </div>
+
+                <div className="max-h-60 overflow-y-auto space-y-0.5">
+                  {filteredSwitcherVenues.length === 0 ? (
+                    <p className="px-2 py-3 text-center text-xs text-ink-3">
+                      {isVi ? 'Không tìm thấy quán phù hợp' : 'No matching venues'}
+                    </p>
+                  ) : (
+                    filteredSwitcherVenues.map((p) => {
+                      const isActive = p.id === activeVenue.id;
+                      const unread = unreadCountsByVenue[p.id] ?? 0;
+                      const pMeta = CATEGORY_METADATA[p.category] ?? CATEGORY_METADATA.OTHER;
+                      const PIcon = pMeta.IconComponent;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => {
+                            openVenue(p.id);
+                            setVenueSwitcherOpen(false);
+                            setVenueSearchQuery('');
+                          }}
+                          className={`flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left transition-colors cursor-pointer ${
+                            isActive
+                              ? 'bg-accent-soft text-accent-text font-bold'
+                              : 'text-ink hover:bg-surface-2'
+                          }`}
+                        >
+                          <span
+                            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${pMeta.bg} ${pMeta.text}`}
+                          >
+                            <PIcon size={15} weight="duotone" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-xs font-semibold">{p.name}</p>
+                            <p className="truncate text-[10px] text-ink-3">
+                              {t(pMeta.labelKey)} · ❤️ {p.upvotes ?? 0} · 👎 {p.downvotes ?? 0}
+                            </p>
+                          </div>
+                          {unread > 0 && !isActive && (
+                            <span className="inline-flex h-4 min-w-[16px] shrink-0 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
+                              {unread > 99 ? '99+' : unread}
+                            </span>
+                          )}
+                          {isActive && <Check size={14} weight="bold" className="shrink-0" />}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="relative flex shrink-0 items-center gap-1">
+            {/* Chat Theme Switcher (Tối / Sáng / Classic / Web UI) */}
+            <button
+              type="button"
+              onClick={() => setThemeMenuOpen((v) => !v)}
+              title={isVi ? 'Đổi chủ đề khung chat' : 'Change chat theme'}
+              data-testid="chat-theme-btn"
+              className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold transition-colors cursor-pointer ${theme.borderClass} ${theme.textPrimary} hover:opacity-85`}
+            >
+              <span
+                className="inline-block h-3 w-3 rounded-full ring-1 ring-white/40"
+                style={{ backgroundColor: theme.swatch }}
+              />
+              <span className="hidden sm:inline">{isVi ? theme.labelVi : theme.labelEn}</span>
+            </button>
+
+            {themeMenuOpen && (
+              <div
+                data-testid="chat-theme-menu"
+                className="absolute right-0 top-10 z-30 w-44 rounded-card border border-line bg-surface p-1.5 text-ink shadow-xl"
+              >
+                <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-ink-3">
+                  {isVi ? 'Chủ đề khung chat' : 'Chat theme'}
+                </p>
+                {(Object.keys(CHAT_THEMES) as ChatThemeId[]).map((id) => {
+                  const cfg = CHAT_THEMES[id];
+                  const active = id === chatThemeId;
                   return (
                     <button
-                      key={p.id}
+                      key={id}
                       type="button"
-                      role="option"
-                      aria-selected={isCurrent}
-                      onClick={() => {
-                        openVenue(p.id);
-                        setSwitchOpen(false);
-                      }}
-                      className={`flex w-full items-center justify-between gap-2 rounded-field px-2.5 py-1.5 text-left text-caption transition-colors ${
-                        isCurrent
-                          ? 'bg-accent-soft font-semibold text-accent-text'
-                          : 'text-ink hover:bg-surface-2'
+                      onClick={() => handleSelectChatTheme(id)}
+                      className={`flex w-full items-center justify-between rounded-field px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                        active ? 'bg-accent-soft text-accent-text' : 'text-ink hover:bg-surface-2'
                       }`}
                     >
-                      <span className="truncate">{p.name}</span>
-                      {isCurrent && <Check size={13} className="shrink-0" aria-hidden="true" />}
+                      <span className="inline-flex items-center gap-2">
+                        <span
+                          className="h-3.5 w-3.5 rounded-full border border-black/15"
+                          style={{ backgroundColor: cfg.swatch }}
+                        />
+                        <span>{isVi ? cfg.labelVi : cfg.labelEn}</span>
+                      </span>
+                      {active && <Check size={13} weight="bold" />}
                     </button>
                   );
                 })}
               </div>
             )}
+
+            {isModal ? (
+              <button
+                type="button"
+                onClick={() => setZoomed(false)}
+                aria-label={isVi ? 'Thu gọn' : 'Exit full screen'}
+                title={isVi ? 'Thu gọn' : 'Exit full screen'}
+                data-testid="focus-zoom-exit-btn"
+                className={`inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors cursor-pointer ${theme.borderClass} ${theme.textMuted} hover:opacity-80`}
+              >
+                <ArrowsInSimple size={15} aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                ref={zoomTriggerRef}
+                type="button"
+                onClick={() => setZoomed(true)}
+                aria-label={t('workspace.discussion.zoomFull')}
+                title={t('workspace.discussion.zoomFull')}
+                data-testid="focus-zoom-btn"
+                className={`inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors cursor-pointer ${theme.borderClass} ${theme.textMuted} hover:opacity-80`}
+              >
+                <ArrowsOutSimple size={15} aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={closePanel}
+              aria-label={t('workspace.discussion.close')}
+              title={t('workspace.discussion.close')}
+              data-testid="focus-close-btn"
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors cursor-pointer ${theme.borderClass} ${theme.textMuted} hover:opacity-80`}
+            >
+              <X size={15} aria-hidden="true" />
+            </button>
           </div>
+        </div>
+
+        {/* 2-Tab Bar: 💬 Thảo luận | 📝 Ghi chú & Ý kiến */}
+        <div
+          className={`grid grid-cols-2 gap-1 rounded-xl border p-1 ${theme.borderClass} bg-black/5`}
+          role="tablist"
+          aria-label={isVi ? 'Chế độ xem thảo luận' : 'Discussion view mode'}
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activePanelTab === 'chat'}
+            data-testid="chat-tab-discussion"
+            onClick={() => setActivePanelTab('chat')}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold transition-all cursor-pointer ${
+              activePanelTab === 'chat' ? 'text-white shadow-xs' : `${theme.textMuted} hover:opacity-85`
+            }`}
+            style={activePanelTab === 'chat' ? { backgroundColor: theme.swatch } : undefined}
+          >
+            <ChatCircleText size={14} weight={activePanelTab === 'chat' ? 'fill' : 'regular'} />
+            <span>{isVi ? 'Thảo luận' : 'Discussion'}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activePanelTab === 'notes'}
+            data-testid="chat-tab-notes"
+            onClick={() => setActivePanelTab('notes')}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold transition-all cursor-pointer ${
+              activePanelTab === 'notes' ? 'text-white shadow-xs' : `${theme.textMuted} hover:opacity-85`
+            }`}
+            style={activePanelTab === 'notes' ? { backgroundColor: theme.swatch } : undefined}
+          >
+            <ListChecks size={14} weight="bold" />
+            <span>{isVi ? 'Đánh giá & Bình chọn' : 'Reviews & Votes'}</span>
+          </button>
         </div>
       </header>
 
-      {/* Body with subtle 180ms transition keyed by venue */}
-      <div
-        key={activeVenue.id}
-        className="flex min-h-0 flex-1 flex-col transition-opacity duration-200"
-      >
-        {/* Pinned Note (400 chars) */}
-        <section
-          className="shrink-0 border-b border-line px-3.5 py-2.5"
+      {/* 2. Collapsible Pinned Decision + Integrated Member Opinions Strip */}
+      <div className={`shrink-0 space-y-1.5 border-b px-3.5 py-2 ${theme.subBarBg}`}>
+        {/* Pinned Note (Compact 1-line when empty, expanded when pinned) */}
+        <div
           data-testid="focus-pinned-note"
+          className={`rounded-field border transition-all ${
+            pinnedTextClean || isEditingNote
+              ? 'border-amber-500/45 bg-amber-500/12 px-2.5 py-1.5'
+              : `border-dashed ${theme.borderClass} px-2.5 py-1 hover:border-amber-500/50`
+          }`}
         >
-          <div className="rounded-card border border-warning/30 bg-warning-soft p-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-warning">
-                <PushPin size={13} weight="fill" aria-hidden="true" />
-                <span>{t('workspace.discussion.pinnedNoteTitle')}</span>
+          {isEditingNote ? (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-bold text-amber-500">
+                <span className="inline-flex items-center gap-1">
+                  <PushPin size={12} weight="fill" aria-hidden="true" />
+                  <span>{isVi ? 'GHIM LƯU Ý NHÓM' : 'PINNED NOTE'}</span>
+                </span>
+                <span className={`tabular-nums ${theme.textMuted}`}>
+                  {unicodeLength(noteDraft)}/{MAX_NOTE_CHARS}
+                </span>
               </div>
-              {!isEditingNote && (
-                <div className="flex items-center gap-1">
+              <textarea
+                rows={2}
+                value={noteDraft}
+                onChange={(e) => setNoteDraft(sliceUnicode(e.target.value, MAX_NOTE_CHARS))}
+                placeholder={t('workspace.discussion.pinnedNotePlaceholder')}
+                className={`w-full resize-none rounded-field border px-2.5 py-1.5 text-caption focus:outline-none ${theme.composerPillBg}`}
+                autoFocus
+              />
+              {noteError && <p className="text-[11px] text-rose-500">{noteError}</p>}
+              <div className="flex items-center justify-end gap-1.5">
+                {pinnedTextClean && (
                   <button
                     type="button"
-                    onClick={startEditingNote}
-                    aria-label={t('workspace.discussion.pinnedNoteEdit')}
-                    data-testid="focus-note-edit-btn"
-                    className="inline-flex h-6 w-6 items-center justify-center rounded-field text-warning transition-colors hover:bg-warning/15"
+                    disabled={isSavingNote}
+                    onClick={() => void handleClearNote(false)}
+                    className="mr-auto text-[11px] font-semibold text-rose-500 hover:underline cursor-pointer"
                   >
-                    <PencilSimple size={13} aria-hidden="true" />
+                    {isVi ? 'Bỏ ghim' : 'Unpin'}
                   </button>
-                  {activeNote?.content && (
-                    <button
-                      type="button"
-                      onClick={handleClearNote}
-                      disabled={isSavingNote}
-                      aria-label={t('workspace.discussion.pinnedNoteClear')}
-                      data-testid="focus-note-clear-btn"
-                      className="inline-flex h-6 w-6 items-center justify-center rounded-field text-warning transition-colors hover:bg-warning/15 disabled:opacity-40"
-                    >
-                      <X size={13} aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {isEditingNote ? (
-              <div className="mt-2 space-y-2">
-                <textarea
-                  value={noteDraft}
-                  onChange={(e) => setNoteDraft(sliceUnicode(e.target.value, MAX_NOTE_CHARS))}
-                  rows={2}
-                  placeholder={t('workspace.discussion.pinnedNotePlaceholder')}
-                  data-testid="focus-note-textarea"
-                  className="w-full resize-none rounded-field border border-warning/40 bg-surface px-2.5 py-1.5 text-caption text-ink placeholder:text-ink-3 focus:border-warning focus:outline-none"
-                />
-                {noteError && <p className="text-xs text-danger">{noteError}</p>}
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-ink-3 tabular-nums">
-                    {unicodeLength(noteDraft)}/{MAX_NOTE_CHARS}
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setIsEditingNote(false)}
-                      disabled={isSavingNote}
-                      className="rounded-field border border-line bg-surface px-2.5 py-1 text-caption font-medium text-ink-2 transition-colors hover:text-ink"
-                    >
-                      {t('workspace.discussion.pinnedNoteCancel')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleSaveNote}
-                      disabled={isSavingNote}
-                      data-testid="focus-note-save-btn"
-                      className="rounded-field bg-accent px-2.5 py-1 text-caption font-semibold text-ink transition-colors hover:bg-accent-hover disabled:opacity-50"
-                    >
-                      {isSavingNote
-                        ? t('workspace.discussion.pinnedNoteSaving')
-                        : t('workspace.discussion.pinnedNoteSave')}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={startEditingNote}
-                className="mt-1.5 block w-full text-left"
-                data-testid="focus-note-display"
-              >
-                {activeNote?.content ? (
-                  <>
-                    <p className="whitespace-pre-wrap break-words text-caption font-medium text-ink">
-                      {activeNote.content}
-                    </p>
-                    {noteAuthorName && (
-                      <p className="mt-0.5 text-xs text-ink-2">
-                        {t('workspace.discussion.pinnedNoteBy', { name: noteAuthorName })}
-                      </p>
-                    )}
-                  </>
-                ) : (
-                  <p className="text-caption text-ink-2 hover:text-ink">
-                    {t('workspace.discussion.pinnedNoteEmpty')}
-                  </p>
                 )}
-              </button>
-            )}
-          </div>
-
-          {/* 5 Quick-tags */}
-          <div className="mt-2.5 flex flex-wrap gap-1.5" data-testid="focus-quick-tags">
-            {TAG_ORDER.map((tag) => {
-              const active = selectedTag === tag;
-              return (
-                <button
-                  key={tag}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setSelectedTag(activeVenue.id, active ? null : tag)}
-                  data-testid={`focus-tag-${tag}`}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
-                    active
-                      ? TAG_STYLES[tag].chipActiveClass
-                      : 'border-line bg-surface-2 text-ink-2 hover:border-ink-3/60 hover:text-ink'
-                  }`}
-                >
-                  {renderTagIcon(tag)}
-                  <span>{getTagLabel(tag)}</span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Chat Feed */}
-        <div className="relative flex min-h-0 flex-1 flex-col">
-          <div
-            ref={feedRef}
-            onScroll={handleFeedScroll}
-            data-testid="focus-chat-feed"
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 py-3 space-y-3"
-          >
-            {isHistoryLoading && messages.length === 0 ? (
-              <div className="space-y-3 py-4" data-testid="focus-feed-loading">
-                <div className="h-12 w-3/4 animate-pulse rounded-card bg-surface-2" />
-                <div className="h-12 w-2/3 animate-pulse rounded-card bg-surface-2" />
-                <p className="text-center text-caption text-ink-3">
-                  {t('workspace.discussion.loadingFeed')}
-                </p>
-              </div>
-            ) : historyError && messages.length === 0 ? (
-              <div
-                className="flex flex-col items-center justify-center gap-2 py-8 text-center"
-                data-testid="focus-feed-error"
-              >
-                <p className="text-caption text-danger">{t('workspace.discussion.errorFeed')}</p>
                 <button
                   type="button"
-                  onClick={handleRetryHistory}
-                  className="rounded-field border border-line bg-surface px-3 py-1 text-caption font-semibold text-ink transition-colors hover:bg-surface-2"
+                  disabled={isSavingNote}
+                  onClick={() => setIsEditingNote(false)}
+                  className={`rounded-field px-2 py-1 text-[11px] font-semibold ${theme.textMuted} hover:opacity-80 cursor-pointer`}
                 >
-                  {t('workspace.discussion.retry')}
+                  {t('common.cancel')}
+                </button>
+                <button
+                  type="button"
+                  disabled={isSavingNote}
+                  onClick={() => void handleSaveNote()}
+                  className="inline-flex items-center gap-1 rounded-field px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-50 cursor-pointer"
+                  style={{ backgroundColor: theme.swatch }}
+                >
+                  <Check size={12} weight="bold" aria-hidden="true" />
+                  <span>{t('common.save')}</span>
                 </button>
               </div>
-            ) : messages.length === 0 ? (
-              <div
-                className="flex h-full min-h-[140px] flex-col items-center justify-center px-4 text-center"
-                data-testid="focus-feed-empty"
-              >
-                <ChatCircleText size={28} className="mb-2 text-ink-3" aria-hidden="true" />
-                <p className="max-w-[260px] text-caption text-ink-3">
-                  {t('workspace.discussion.emptyFeed')}
+            </div>
+          ) : pinnedTextClean ? (
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-amber-500">
+                  <PushPin size={11} weight="fill" aria-hidden="true" />
+                  <span>{isVi ? 'Đã ghim' : 'Pinned'}</span>
+                </p>
+                <p className={`mt-0.5 whitespace-pre-wrap break-words text-caption font-medium ${theme.textPrimary}`}>
+                  {pinnedTextClean}
                 </p>
               </div>
-            ) : (
-              messages.map((msg) => {
-                const senderMember = memberMap.get(msg.senderId);
-                return (
-                  <div
-                    key={msg.id}
-                    className="flex items-start gap-2.5"
-                    data-testid="focus-chat-message"
-                  >
-                    <CharacterAvatar
-                      avatarUrl={senderMember?.avatar_url}
-                      fallbackSeed={msg.senderId}
-                      name={msg.senderName}
-                      size={28}
-                      className="mt-0.5 shrink-0"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline gap-2">
-                        <span className="truncate text-caption font-semibold text-ink">
-                          {msg.senderName}
-                        </span>
-                        <span className="shrink-0 text-xs text-ink-3 tabular-nums">
-                          {formatMessageTime(msg.createdAt)}
-                        </span>
-                      </div>
-                      <div className="mt-1 rounded-card border border-line/70 bg-surface-2 px-3 py-2">
-                        {msg.tag && TAG_STYLES[msg.tag] && (
-                          <span
-                            className={`mb-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${TAG_STYLES[msg.tag].badgeClass}`}
-                          >
-                            {renderTagIcon(msg.tag)}
-                            <span>{getTagLabel(msg.tag)}</span>
-                          </span>
-                        )}
-                        <p className="whitespace-pre-wrap break-words text-caption text-ink">
-                          {msg.content}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-
-          {showNewMsgJump && (
+              <div className="flex shrink-0 items-center gap-0.5">
+                <button
+                  type="button"
+                  onClick={startEditingNote}
+                  title={t('common.edit')}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-field text-amber-500 hover:bg-amber-500/20 cursor-pointer"
+                >
+                  <PencilSimple size={13} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleClearNote(false)}
+                  title={isVi ? 'Tắt ghim' : 'Unpin'}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-field text-amber-500 hover:bg-rose-500/20 hover:text-rose-500 cursor-pointer"
+                >
+                  <X size={13} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          ) : (
             <button
               type="button"
-              onClick={() => {
-                if (feedRef.current) {
-                  feedRef.current.scrollTop = feedRef.current.scrollHeight;
-                }
-                setShowNewMsgJump(false);
-              }}
-              className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-ink shadow-float transition-colors hover:bg-accent-hover"
+              onClick={startEditingNote}
+              className={`flex w-full items-center gap-1.5 text-left text-[11px] font-medium transition-colors cursor-pointer ${theme.textMuted} hover:opacity-90`}
             >
-              {t('workspace.discussion.newMessagesJump')}
+              <PushPin size={12} className="shrink-0 text-amber-500" aria-hidden="true" />
+              <span className="truncate">
+                {isVi ? 'Ghim lưu ý chung cho quán này...' : 'Pin a shared note for this place...'}
+              </span>
             </button>
           )}
         </div>
 
-        {/* Context Mismatch Soft Suggestion (Spec 3.9 — never disables Send) */}
-        {matchedVenues.length === 1 && (
-          <div
-            data-testid="focus-mismatch-single"
-            className="mx-3.5 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-field border border-warning/35 bg-warning-soft px-2.5 py-1.5 text-caption"
-          >
-            <span className="text-ink-2">
-              {t('workspace.discussion.mismatchSingleLead')}{' '}
-              <strong className="text-ink">{matchedVenues[0].name}</strong>?
-            </span>
-            <button
-              type="button"
-              onClick={() => openVenue(matchedVenues[0].id)}
-              data-testid="focus-mismatch-switch-btn"
-              className="rounded-field border border-accent/30 bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent-text transition-colors hover:bg-accent/20"
+      </div>
+
+      {/* 3. Main Body: Tab Đánh giá & Bình chọn OR Tab Thảo luận */}
+      {activePanelTab === 'notes' ? (
+        <div
+          data-testid="chat-notes-tab-body"
+          className={`flex-1 min-h-0 overflow-y-auto px-3.5 py-3 space-y-3 ${theme.feedBg}`}
+        >
+          {/* 1. Interactive 3-Mode Group Vote Chart (Bar / Pie / Numbers) synced with ActivityCard & PlaceDetail */}
+          {(() => {
+            const likes = activeVenue.upvotes ?? 0;
+            const dislikes = activeVenue.downvotes ?? 0;
+            const total = likes + dislikes;
+            const likePct = total > 0 ? Math.round((likes / total) * 100) : 0;
+            const dislikePct = total > 0 ? 100 - likePct : 0;
+            const radius = 32;
+            const circumference = 2 * Math.PI * radius;
+            const likeDash = total > 0 ? (likes / total) * circumference : 0;
+            const dislikeDash = total > 0 ? (dislikes / total) * circumference : 0;
+
+            return (
+              <div
+                data-testid="chat-notes-vote-sync"
+                className={`rounded-2xl border p-3.5 space-y-3 ${theme.pollCard}`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold">
+                      {isVi ? 'Bình chọn của nhóm' : 'Group votes'}
+                    </p>
+                    <p className={`text-[11px] tabular-nums ${theme.textMuted}`}>
+                      {total > 0
+                        ? isVi
+                          ? `${total} lượt bình chọn`
+                          : `${total} total votes`
+                        : isVi
+                          ? 'Chưa có lượt bình chọn nào'
+                          : 'No votes yet'}
+                    </p>
+                  </div>
+
+                  {/* 3-Mode Chart Switcher: Bar / Pie / Numbers */}
+                  <div
+                    className={`inline-flex items-center rounded-lg border p-0.5 text-[10px] font-bold ${theme.borderClass} bg-black/5`}
+                    role="group"
+                    aria-label={isVi ? 'Kiểu hiển thị đồ thị bình chọn' : 'Vote chart style'}
+                  >
+                    {(
+                      [
+                        { id: 'bar', label: isVi ? 'Cột' : 'Bar' },
+                        { id: 'pie', label: isVi ? 'Tròn' : 'Pie' },
+                        { id: 'numbers', label: isVi ? 'Số liệu' : 'Stats' },
+                      ] as const
+                    ).map((m) => {
+                      const active = voteChartMode === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => handleSelectVoteChartMode(m.id)}
+                          className={`rounded-md px-2 py-1 transition-all cursor-pointer ${
+                            active ? 'text-white shadow-xs' : `${theme.textMuted} hover:opacity-85`
+                          }`}
+                          style={active ? { backgroundColor: theme.swatch } : undefined}
+                        >
+                          {m.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Chart Visualization */}
+                {voteChartMode === 'bar' && (
+                  <div className="space-y-2">
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-emerald-500">
+                          ❤️ {isVi ? 'Muốn đi' : 'Want to go'}
+                        </span>
+                        <span className="font-bold tabular-nums">
+                          {likes} <span className={`font-normal ${theme.textMuted}`}>({likePct}%)</span>
+                        </span>
+                      </div>
+                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-black/10">
+                        <div
+                          className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+                          style={{ width: `${likePct}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-rose-500">
+                          👎 {isVi ? 'Không chọn' : 'Pass'}
+                        </span>
+                        <span className="font-bold tabular-nums">
+                          {dislikes} <span className={`font-normal ${theme.textMuted}`}>({dislikePct}%)</span>
+                        </span>
+                      </div>
+                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-black/10">
+                        <div
+                          className="h-full rounded-full bg-rose-500 transition-all duration-300"
+                          style={{ width: `${dislikePct}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {voteChartMode === 'pie' && (
+                  <div className="flex items-center justify-around gap-4 py-1">
+                    <div className="relative h-24 w-24 shrink-0">
+                      <svg viewBox="0 0 84 84" className="h-full w-full -rotate-90">
+                        <circle
+                          cx="42"
+                          cy="42"
+                          r={radius}
+                          fill="none"
+                          stroke="currentColor"
+                          strokeOpacity="0.12"
+                          strokeWidth="12"
+                        />
+                        {total > 0 && (
+                          <>
+                            <circle
+                              cx="42"
+                              cy="42"
+                              r={radius}
+                              fill="none"
+                              stroke="#10b981"
+                              strokeWidth="12"
+                              strokeDasharray={`${likeDash} ${circumference}`}
+                              strokeLinecap="butt"
+                            />
+                            <circle
+                              cx="42"
+                              cy="42"
+                              r={radius}
+                              fill="none"
+                              stroke="#f43f5e"
+                              strokeWidth="12"
+                              strokeDasharray={`${dislikeDash} ${circumference}`}
+                              strokeDashoffset={-likeDash}
+                              strokeLinecap="butt"
+                            />
+                          </>
+                        )}
+                      </svg>
+                      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                        <span className="text-sm font-extrabold tabular-nums">{total}</span>
+                        <span className={`text-[9px] uppercase ${theme.textMuted}`}>vote</span>
+                      </div>
+                    </div>
+                    <div className="space-y-2 text-xs">
+                      <div className="flex items-center gap-2">
+                        <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                        <span className="font-semibold">{isVi ? 'Muốn đi:' : 'Like:'}</span>
+                        <span className="font-bold tabular-nums">
+                          {likes} ({likePct}%)
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
+                        <span className="font-semibold">{isVi ? 'Không chọn:' : 'Pass:'}</span>
+                        <span className="font-bold tabular-nums">
+                          {dislikes} ({dislikePct}%)
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {voteChartMode === 'numbers' && (
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-2 py-2">
+                      <p className="text-[10px] font-semibold text-emerald-500">
+                        ❤️ {isVi ? 'Muốn đi' : 'Like'}
+                      </p>
+                      <p className="mt-0.5 text-base font-extrabold tabular-nums">{likes}</p>
+                    </div>
+                    <div className="rounded-xl border border-rose-500/25 bg-rose-500/10 px-2 py-2">
+                      <p className="text-[10px] font-semibold text-rose-500">
+                        👎 {isVi ? 'Không' : 'Pass'}
+                      </p>
+                      <p className="mt-0.5 text-base font-extrabold tabular-nums">{dislikes}</p>
+                    </div>
+                    <div className={`rounded-xl border px-2 py-2 ${theme.borderClass} bg-black/5`}>
+                      <p className={`text-[10px] font-semibold ${theme.textMuted}`}>
+                        {isVi ? 'Tỉ lệ ủng hộ' : 'Approval'}
+                      </p>
+                      <p className="mt-0.5 text-base font-extrabold tabular-nums">{likePct}%</p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Synced Interactive Like / Dislike Buttons */}
+                <div className={`flex items-center justify-between border-t pt-2.5 ${theme.borderClass}`}>
+                  <span className={`text-[11px] font-medium ${theme.textMuted}`}>
+                    {isVi ? 'Bình chọn của bạn:' : 'Your vote:'}
+                  </span>
+                  <VoteButtons
+                    variant="heart"
+                    roomId={roomId}
+                    placeId={activeVenue.id}
+                    upvotes={likes}
+                    downvotes={dislikes}
+                    score={activeVenue.score ?? 0}
+                    currentUserVote={activeVenue.current_user_vote ?? 0}
+                  />
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* 2. Live 2-Way Synced Friend Star Reviews (1 editable review per user, synced with PlaceDetail) */}
+          {activeReviewKey && (
+            <div data-testid="chat-notes-reviews-sync">
+              <InternalReviews key={activeReviewKey} externalKey={activeReviewKey} />
+            </div>
+          )}
+        </div>
+      ) : (
+      <>
+      <div
+        ref={feedRef}
+        onScroll={handleFeedScroll}
+        className={`relative flex-1 min-h-0 overflow-y-auto px-3.5 py-3 space-y-1.5 ${theme.feedBg}`}
+      >
+        {isHistoryLoading && folded.visibleMessages.length === 0 ? (
+          <div className={`space-y-3 py-6 text-center text-caption ${theme.textMuted}`}>
+            {t('workspace.discussion.loadingFeed')}
+          </div>
+        ) : historyError ? (
+          <div className="rounded-card border border-rose-500/35 bg-rose-500/10 p-3 text-center space-y-2">
+            <p className="text-caption text-rose-500">{historyError}</p>
+            {onRetryHistory && (
+              <button
+                type="button"
+                onClick={onRetryHistory}
+                className="rounded-field bg-surface px-3 py-1 text-caption font-semibold text-ink hover:bg-surface-2"
+              >
+                {t('common.retry')}
+              </button>
+            )}
+          </div>
+        ) : folded.visibleMessages.length === 0 ? (
+          /* Centered Venue Cover Photo Frame (no sparkle logo!) + Icebreakers */
+          <div className="flex h-full flex-col items-center justify-center px-2 py-4 text-center">
+            <div
+              data-testid="chat-venue-cover"
+              className={`relative mb-3 w-full max-w-[270px] aspect-[16/10] overflow-hidden rounded-2xl border shadow-sm ${theme.borderClass}`}
             >
-              {t('workspace.discussion.mismatchSingleAction', { name: matchedVenues[0].name })}
-            </button>
+              {venueCoverPhoto && !coverPhotoFailed ? (
+                <img
+                  src={venueCoverPhoto}
+                  alt={activeVenue.name}
+                  loading="lazy"
+                  onError={() => setCoverPhotoFailed(true)}
+                  className="h-full w-full object-cover"
+                />
+              ) : venueEmbedUrl ? (
+                <iframe
+                  title={activeVenue.name}
+                  src={venueEmbedUrl}
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  className="h-full w-full border-0"
+                />
+              ) : (
+                <div
+                  className={`flex h-full w-full flex-col items-center justify-center gap-1.5 px-4 text-center ${
+                    isLightChatSurface
+                      ? 'bg-gradient-to-br from-slate-100 to-slate-200/80 text-slate-600'
+                      : 'bg-gradient-to-br from-slate-800/90 to-slate-900 text-slate-300'
+                  }`}
+                >
+                  <ImageSquare size={32} weight="duotone" className="opacity-65" aria-hidden="true" />
+                  <span className="text-xs font-semibold">
+                    {isVi ? 'Chưa có ảnh chụp cho quán này' : 'No venue photo available yet'}
+                  </span>
+                  <span className="text-[10px] opacity-70">
+                    {isVi ? 'Bạn có thể xem ảnh trực tiếp trên Google Maps' : 'View photos directly on Google Maps'}
+                  </span>
+                </div>
+              )}
+              <a
+                href={googleMapsPlaceUrl(activeVenue)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur-sm transition-colors hover:bg-black/80"
+              >
+                <MapPin size={11} weight="fill" />
+                <span>{isVi ? 'Ảnh trên Google Maps ↗' : 'Photos on Google Maps ↗'}</span>
+              </a>
+            </div>
+            <p className={`text-body font-bold ${theme.textPrimary}`}>
+              {isVi
+                ? `Cả nhóm nghĩ sao về ${activeVenue.name}?`
+                : `What does everyone think about ${activeVenue.name}?`}
+            </p>
+            <p className={`mt-1 text-caption ${theme.textMuted}`}>
+              {isVi
+                ? 'Chọn nhanh một câu gợi ý bên dưới, gửi ảnh hoặc tạo bình chọn 1 chạm!'
+                : 'Pick a quick starter below, share a photo, or launch a 1-tap poll!'}
+            </p>
+
+            <div className="mt-4 grid w-full max-w-sm grid-cols-1 gap-2">
+              {icebreakers.map((ib, idx) => {
+                const text = isVi ? ib.labelVi : ib.labelEn;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => handleSendIcebreaker(`${ib.emoji} ${text}`)}
+                    className={`flex items-center gap-2.5 rounded-card border px-3 py-2 text-left text-caption font-medium transition-all hover:-translate-y-0.5 active:scale-98 cursor-pointer ${theme.otherBubble}`}
+                  >
+                    <span className="text-base leading-none">{ib.emoji}</span>
+                    <span className="flex-1">{text}</span>
+                    <PaperPlaneTilt size={13} className="shrink-0 opacity-60" />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          folded.visibleMessages.map((msg, idx) => {
+            const rich = decodeRichPayload(msg.content);
+            const isRecalled = folded.recalledIds.has(msg.id);
+
+            // Legacy moved notice
+            if (rich?.t === 'moved_notice') {
+              return (
+                <div
+                  key={msg.id}
+                  className={`my-1 flex items-center justify-center gap-1.5 rounded-full border px-3 py-1 text-[11px] ${theme.borderClass} ${theme.textMuted}`}
+                >
+                  <span>
+                    <strong>{msg.senderName}</strong>{' '}
+                    {isVi
+                      ? `đã chuyển 1 tin nhắn sang "${rich.targetVenueName}"`
+                      : `moved a message to "${rich.targetVenueName}"`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => openVenue(rich.targetVenueId)}
+                    className="inline-flex items-center gap-0.5 font-bold underline cursor-pointer"
+                  >
+                    <span>{isVi ? 'Xem' : 'View'}</span>
+                    <ArrowRight size={11} />
+                  </button>
+                </div>
+              );
+            }
+
+            const isOwn = Boolean(currentMemberId && msg.senderId === currentMemberId);
+            const prevMsg = idx > 0 ? folded.visibleMessages[idx - 1] : null;
+            const prevRich = prevMsg ? decodeRichPayload(prevMsg.content) : null;
+            const isGroupedWithPrev =
+              Boolean(prevMsg) &&
+              prevRich?.t !== 'moved_notice' &&
+              prevMsg?.senderId === msg.senderId &&
+              Math.abs(Date.parse(msg.createdAt) - Date.parse(prevMsg.createdAt)) <= GROUP_WINDOW_MS;
+
+            const senderMember = memberMap.get(msg.senderId);
+            const visibleText = extractVisibleText(msg.content);
+            const isCurrentlyPinned =
+              !isRecalled && Boolean(pinnedTextClean) && pinnedTextClean === sliceUnicode(visibleText.trim(), MAX_NOTE_CHARS);
+            const linkPreview =
+              isRecalled || rich?.t === 'poll' || rich?.t === 'image'
+                ? null
+                : extractLinkPreview(visibleText);
+            const timeMention =
+              isRecalled || rich?.t === 'poll' || rich?.t === 'image'
+                ? null
+                : extractMentionedTimeMinute(visibleText);
+            const msgReactions = isRecalled ? [] : (folded.reactionsByMessage[msg.id] ?? []);
+            const isBigThumb = !isRecalled && !rich && visibleText.trim() === '👍';
+
+            return (
+              <div
+                key={msg.id}
+                className={`group relative flex items-end gap-2 ${
+                  isOwn ? 'flex-row-reverse' : 'flex-row'
+                } ${isGroupedWithPrev ? 'mt-0.5' : 'mt-2.5'}`}
+              >
+                {!isOwn && (
+                  <div className="w-7 shrink-0">
+                    {!isGroupedWithPrev && (
+                      <CharacterAvatar
+                        name={msg.senderName}
+                        avatarUrl={senderMember?.avatar_url}
+                        fallbackSeed={msg.senderId}
+                        size={28}
+                      />
+                    )}
+                  </div>
+                )}
+
+                <div className={`flex max-w-[82%] flex-col ${isOwn ? 'items-end' : 'items-start'}`}>
+                  {!isGroupedWithPrev && (
+                    <div
+                      className={`mb-0.5 flex items-center gap-1.5 px-1 text-[11px] ${
+                        isOwn ? 'flex-row-reverse' : 'flex-row'
+                      }`}
+                    >
+                      {!isOwn && (
+                        <span className={`font-bold ${senderColorClass(msg.senderId, isLightChatSurface)}`}>
+                          {msg.senderName}
+                        </span>
+                      )}
+                      <span className={`tabular-nums ${theme.textMuted}`}>
+                        {formatMessageTime(msg.createdAt)}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Hover Floating Toolbar: Emoji · Reply · Forward · Toggle Pin · Recall (own) */}
+                  {!isRecalled && (
+                    <div
+                      className={`mb-1 hidden items-center gap-0.5 rounded-full border border-line bg-surface px-1.5 py-0.5 text-ink shadow-float group-hover:flex ${
+                        isOwn ? 'flex-row-reverse' : 'flex-row'
+                      }`}
+                    >
+                      {QUICK_REACTIONS.slice(0, 5).map((emoji) => (
+                        <button
+                          key={emoji}
+                          type="button"
+                          onClick={() => handleToggleReaction(msg.id, emoji)}
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-full text-sm transition-transform hover:scale-125 hover:bg-surface-2 cursor-pointer"
+                          title={emoji}
+                        >
+                          {emoji}
+                        </button>
+                      ))}
+                      <span className="mx-0.5 h-3.5 w-px bg-line" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReplyTo({
+                            id: msg.id,
+                            senderName: msg.senderName,
+                            snippet: visibleText.slice(0, 70),
+                          });
+                          textareaRef.current?.focus();
+                        }}
+                        title={isVi ? 'Trả lời' : 'Reply'}
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-ink cursor-pointer"
+                      >
+                        <ArrowUUpLeft size={13} />
+                      </button>
+                      {otherVenues.length > 0 && rich?.t !== 'poll' && rich?.t !== 'image' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForwardMenuMsgId((cur) => (cur === msg.id ? null : msg.id))
+                          }
+                          title={isVi ? 'Chuyển tiếp tin nhắn' : 'Forward message'}
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-full text-ink-2 hover:bg-accent-soft hover:text-accent-text cursor-pointer"
+                        >
+                          <ShareNetwork size={13} />
+                        </button>
+                      )}
+                      {rich?.t !== 'image' && (
+                        <button
+                          type="button"
+                          onClick={() => void handleTogglePinMessage(visibleText)}
+                          title={
+                            isCurrentlyPinned
+                              ? isVi
+                                ? 'Bỏ ghim trên cùng'
+                                : 'Unpin message'
+                              : isVi
+                                ? 'Ghim lên đầu khung chat'
+                                : 'Pin to top'
+                          }
+                          className={`inline-flex h-6 w-6 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                            isCurrentlyPinned
+                              ? 'bg-amber-500/20 text-amber-500 hover:bg-amber-500/30'
+                              : 'text-ink-2 hover:bg-amber-500/15 hover:text-amber-500'
+                          }`}
+                        >
+                          <PushPin size={13} weight={isCurrentlyPinned ? 'fill' : 'regular'} />
+                        </button>
+                      )}
+                      {isOwn && (
+                        <button
+                          type="button"
+                          onClick={() => handleRecallMessage(msg)}
+                          title={isVi ? 'Thu hồi tin nhắn' : 'Unsend message'}
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-full text-ink-2 hover:bg-rose-500/20 hover:text-rose-500 cursor-pointer"
+                        >
+                          <Trash size={13} />
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Forward target venue picker */}
+                  {forwardMenuMsgId === msg.id && otherVenues.length > 0 && (
+                    <div className="mb-1.5 flex flex-wrap items-center gap-1 rounded-card border border-line bg-surface p-2 text-[11px] text-ink shadow-md">
+                      <span className="font-semibold text-ink-2">
+                        {isVi ? 'Chuyển tiếp đến:' : 'Forward to:'}
+                      </span>
+                      {otherVenues.map((v) => (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => handleForwardMessage(msg, v)}
+                          className="rounded-full border border-line bg-surface-2 px-2 py-0.5 font-semibold text-ink hover:border-accent-text hover:bg-accent-soft hover:text-accent-text cursor-pointer"
+                        >
+                          ↪ {v.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Message Content Body */}
+                  {isRecalled ? (
+                    <div className={`rounded-2xl px-3 py-1.5 text-xs ${theme.recalledBubble}`}>
+                      {isVi
+                        ? `${msg.senderName} đã thu hồi một tin nhắn`
+                        : `${msg.senderName} unsent a message`}
+                    </div>
+                  ) : isBigThumb ? (
+                    <div className="px-1 py-0.5 text-3xl leading-none select-none">👍</div>
+                  ) : rich?.t === 'poll' ? (
+                    <div className={`w-full min-w-[230px] max-w-[300px] rounded-2xl border p-3 space-y-2 ${theme.pollCard}`}>
+                      <div className="flex items-start gap-1.5">
+                        <ChartBar size={15} weight="fill" className="mt-0.5 shrink-0" style={{ color: theme.swatch }} />
+                        <p className="text-caption font-bold leading-snug">{rich.question}</p>
+                      </div>
+                      <div className="space-y-1.5">
+                        {rich.options.map((opt) => {
+                          const pollState = folded.pollStateById[rich.pollId];
+                          const voters = pollState?.votesByOption[opt.id] ?? [];
+                          const total = pollState?.totalVotes ?? 0;
+                          const pct = total > 0 ? Math.round((voters.length / total) * 100) : 0;
+                          const votedByMe = Boolean(currentMemberId && voters.includes(currentMemberId));
+
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => handleVotePoll(rich.pollId, opt.id)}
+                              className={`relative w-full overflow-hidden rounded-field border px-2.5 py-1.5 text-left transition-all cursor-pointer ${
+                                votedByMe
+                                  ? 'border-current font-bold'
+                                  : `${theme.borderClass} hover:opacity-90`
+                              }`}
+                            >
+                              <div
+                                className="pointer-events-none absolute inset-y-0 left-0 opacity-20 transition-all duration-300"
+                                style={{ width: `${pct}%`, backgroundColor: theme.swatch }}
+                              />
+                              <div className="relative flex items-center justify-between gap-2 text-caption">
+                                <span className="truncate font-semibold">
+                                  {votedByMe ? '✓ ' : ''}
+                                  {opt.label}
+                                </span>
+                                <span className="shrink-0 text-[11px] font-bold tabular-nums opacity-80">
+                                  {voters.length} ({pct}%)
+                                </span>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className={`text-[10px] tabular-nums ${theme.textMuted}`}>
+                        {(folded.pollStateById[rich.pollId]?.totalVotes ?? 0)}{' '}
+                        {isVi ? 'lượt bình chọn · Bấm để chọn' : 'votes · Tap to vote'}
+                      </p>
+                    </div>
+                  ) : rich?.t === 'image' ? (
+                    <div
+                      className={`overflow-hidden rounded-2xl p-1.5 ${
+                        isOwn ? theme.ownBubble : theme.otherBubble
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setLightboxSrc(rich.src)}
+                        className="block overflow-hidden rounded-xl cursor-zoom-in"
+                      >
+                        <img
+                          src={rich.src}
+                          alt={rich.caption || 'Chat image'}
+                          className="max-h-56 max-w-[240px] rounded-xl object-cover"
+                        />
+                      </button>
+                      {rich.caption && (
+                        <p className="mt-1.5 px-1.5 pb-0.5 text-caption whitespace-pre-wrap break-words">
+                          {renderRichText(rich.caption, isOwn)}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <div
+                      className={`rounded-2xl px-3.5 py-2 text-caption leading-relaxed transition-all ${
+                        isOwn
+                          ? `${theme.ownBubble} ${isGroupedWithPrev ? 'rounded-tr-md' : 'rounded-br-md'}`
+                          : `${theme.otherBubble} ${isGroupedWithPrev ? 'rounded-tl-md' : 'rounded-bl-md'}`
+                      }`}
+                    >
+                      {/* Forwarded Header */}
+                      {rich?.t === 'forward' && (
+                        <p className={`mb-1 flex items-center gap-1 text-[10px] font-semibold ${isOwn ? 'text-white/80' : theme.textMuted}`}>
+                          <ShareNetwork size={11} />
+                          <span>
+                            {isVi
+                              ? `Chuyển tiếp từ ${rich.fromVenueName}`
+                              : `Forwarded from ${rich.fromVenueName}`}
+                          </span>
+                        </p>
+                      )}
+
+                      {/* Personal Opinion Badge */}
+                      {rich?.t === 'opinion' && (
+                        <div className="mb-1 flex items-center gap-1.5">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              isOwn
+                                ? 'bg-white/20 text-white'
+                                : OPINION_MOODS[rich.mood].badgeClass
+                            }`}
+                          >
+                            <span>{OPINION_MOODS[rich.mood].emoji}</span>
+                            <span>
+                              {isVi ? 'Ý kiến:' : 'Opinion:'}{' '}
+                              {isVi ? OPINION_MOODS[rich.mood].labelVi : OPINION_MOODS[rich.mood].labelEn}
+                            </span>
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Quoted Reply Preview */}
+                      {rich?.t === 'reply' && (
+                        <div
+                          className={`mb-1.5 rounded-lg border-l-2 px-2 py-1 text-[11px] ${
+                            isOwn
+                              ? 'border-white/60 bg-black/15 text-white/90'
+                              : 'border-current/40 bg-black/5 opacity-85'
+                          }`}
+                        >
+                          <p className="font-bold">{rich.replyTo.senderName}</p>
+                          <p className="truncate opacity-85">{rich.replyTo.snippet}</p>
+                        </div>
+                      )}
+
+                      {/* Main Text */}
+                      <p className="whitespace-pre-wrap break-words font-normal">
+                        {renderRichText(visibleText, isOwn)}
+                      </p>
+
+                      {/* Direct Image URL Preview OR Compact Link Preview */}
+                      {linkPreview && (
+                        linkPreview.isDirectImage ? (
+                          <button
+                            type="button"
+                            onClick={() => setLightboxSrc(linkPreview.url)}
+                            className="mt-2 block overflow-hidden rounded-xl cursor-zoom-in"
+                          >
+                            <img
+                              src={linkPreview.url}
+                              alt={linkPreview.label}
+                              className="max-h-52 max-w-[230px] rounded-xl object-cover"
+                            />
+                          </button>
+                        ) : (
+                          <a
+                            href={linkPreview.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={`mt-2 flex items-center gap-2 rounded-field border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                              isOwn
+                                ? 'border-white/25 bg-black/15 text-white hover:bg-black/25'
+                                : `${theme.borderClass} bg-black/5 hover:opacity-85`
+                            }`}
+                          >
+                            <LinkSimple size={14} className="shrink-0" />
+                            <span className="truncate">{linkPreview.label}</span>
+                            <span className="ml-auto shrink-0 opacity-70">↗</span>
+                          </a>
+                        )
+                      )}
+
+                      {/* Message-to-Schedule Time Suggestion Chip */}
+                      {timeMention && activeScheduleItem && (
+                        <button
+                          type="button"
+                          onClick={() => void handleApplyTimeToSchedule(timeMention.minute, timeMention.label)}
+                          className={`mt-2 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-all active:scale-95 cursor-pointer ${
+                            isOwn
+                              ? 'border-white/30 bg-white/15 text-white hover:bg-white/25'
+                              : `${theme.borderClass} bg-black/5 hover:opacity-85`
+                          }`}
+                        >
+                          <Clock size={12} weight="bold" />
+                          <span>
+                            {isVi
+                              ? `Áp giờ ${timeMention.label} vào lịch?`
+                              : `Set schedule to ${timeMention.label}?`}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Reaction Pills Row */}
+                  {msgReactions.length > 0 && (
+                    <div className="mt-1 flex flex-wrap gap-1 px-1">
+                      {msgReactions.map((r) => {
+                        const mine = Boolean(currentMemberId && r.userIds.includes(currentMemberId));
+                        return (
+                          <button
+                            key={r.emoji}
+                            type="button"
+                            onClick={() => handleToggleReaction(msg.id, r.emoji)}
+                            className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] font-semibold transition-transform hover:scale-110 active:scale-95 cursor-pointer ${
+                              mine
+                                ? 'border-transparent text-white shadow-xs'
+                                : `${theme.otherBubble}`
+                            }`}
+                            style={mine ? { backgroundColor: theme.swatch } : undefined}
+                          >
+                            <span>{r.emoji}</span>
+                            <span className="tabular-nums">{r.userIds.length}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })
+        )}
+
+        {/* Live Typing Indicator */}
+        {showTyping && (
+          <div className={`flex items-center gap-2 pt-1 text-[11px] ${theme.textMuted}`}>
+            <span className="inline-flex gap-0.5">
+              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-current [animation-delay:-0.2s]" />
+              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-current [animation-delay:-0.1s]" />
+              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-current" />
+            </span>
+            <span>
+              <strong>{typingMember?.nickname}</strong> {isVi ? 'đang nhập...' : 'is typing...'}
+            </span>
           </div>
         )}
 
-        {matchedVenues.length >= 2 && (
-          <div
-            data-testid="focus-mismatch-multi"
-            className="mx-3.5 mb-2 space-y-1.5 rounded-field border border-warning/35 bg-warning-soft px-2.5 py-2 text-caption"
-          >
-            <p className="text-ink-2">
-              {t('workspace.discussion.mismatchMultiLead', {
-                names:
-                  extraMultiCount > 0
-                    ? `${visibleMultiNames} ${t('workspace.discussion.mismatchMoreCount', { count: extraMultiCount })}`
-                    : visibleMultiNames,
-              })}
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {matchedVenues.map((v) => (
-                <button
-                  key={v.id}
-                  type="button"
-                  onClick={() => openVenue(v.id)}
-                  data-testid={`focus-mismatch-switch-${v.id}`}
-                  className="rounded-full border border-accent/35 bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent-text transition-colors hover:bg-accent/20"
-                >
-                  {v.name}
-                </button>
+        {folded.visibleMessages.length > 0 && otherSeenMembers.length > 0 && (
+          <div className={`flex items-center justify-end gap-1 pt-1 text-[10px] ${theme.textMuted}`}>
+            <span>{isVi ? 'Trong phòng:' : 'In room:'}</span>
+            <div className="flex -space-x-1">
+              {otherSeenMembers.map((m) => (
+                <div key={m.id} title={m.nickname} className="rounded-full ring-1 ring-black/15">
+                  <CharacterAvatar name={m.nickname} avatarUrl={m.avatar_url} fallbackSeed={m.id} size={20} />
+                </div>
               ))}
             </div>
           </div>
         )}
 
-        {/* Composer (4000 chars, text-only, Enter sends, Shift+Enter newline) */}
-        <footer className="shrink-0 border-t border-line bg-surface px-3.5 py-2.5">
-          {lastSendError && (
-            <p className="mb-1.5 text-xs text-danger" data-testid="focus-send-error">
-              {lastSendError.message}
+        {showNewMsgJump && (
+          <button
+            type="button"
+            onClick={() => {
+              if (feedRef.current) feedRef.current.scrollTop = feedRef.current.scrollHeight;
+              setShowNewMsgJump(false);
+            }}
+            className="sticky bottom-2 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-caption font-bold text-white shadow-float cursor-pointer"
+            style={{ backgroundColor: theme.swatch }}
+          >
+            ↓ {t('workspace.discussion.newMessagesJump')}
+          </button>
+        )}
+      </div>
+
+      {/* 4. Smart Context Banner, Poll/Opinion Creators, Mentions & Messenger-Style Composer */}
+      <div className={`shrink-0 border-t px-3 py-2.5 space-y-2 ${theme.composerAreaBg}`}>
+        {/* Smart Context Guard: Comparison vs Mismatch (Carries draft ONLY, never auto-sends!) */}
+        {showSmartBanner && primaryMismatchVenue && (
+          <div
+            data-testid="focus-mismatch-banner"
+            className={`rounded-card border p-2.5 text-caption space-y-2 ${
+              mismatchResult.isComparison
+                ? 'border-sky-500/40 bg-sky-500/10'
+                : 'border-amber-500/45 bg-amber-500/12'
+            }`}
+          >
+            {mismatchResult.isComparison ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium">
+                  ⚖️{' '}
+                  {isVi
+                    ? `Đang so sánh với ${primaryMismatchVenue.name}`
+                    : `Comparing with ${primaryMismatchVenue.name}`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleCreateComparisonPoll(primaryMismatchVenue.name)}
+                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer"
+                  style={{ backgroundColor: theme.swatch }}
+                >
+                  <ChartBar size={12} weight="fill" />
+                  <span>{isVi ? 'Tạo bình chọn 2 quán?' : 'Create 2-place poll?'}</span>
+                </button>
+              </div>
+            ) : (
+              <>
+                <p className="text-xs font-medium">
+                  💡{' '}
+                  {isVi
+                    ? `Bạn đang nhắc tới "${primaryMismatchVenue.name}" trong phòng "${activeVenue.name}".`
+                    : `You mentioned "${primaryMismatchVenue.name}" while inside "${activeVenue.name}".`}
+                </p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleSwitchCarryDraft(primaryMismatchVenue.id, primaryMismatchVenue.name)
+                    }
+                    className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold text-white shadow-xs cursor-pointer"
+                    style={{ backgroundColor: theme.swatch }}
+                  >
+                    <ArrowRight size={12} weight="bold" />
+                    <span>
+                      {isVi
+                        ? `Chuyển sang ${primaryMismatchVenue.name}`
+                        : `Switch to ${primaryMismatchVenue.name}`}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDismissedMismatchDraft(draft)}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${theme.borderClass} ${theme.textMuted}`}
+                  >
+                    {isVi ? `Ở lại ${activeVenue.name}` : `Stay in ${activeVenue.name}`}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Inline Poll Creator */}
+        {pollOpen && (
+          <form
+            onSubmit={handleCreatePoll}
+            className={`rounded-card border p-2.5 space-y-2 ${theme.pollCard}`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1 text-xs font-bold">
+                <ChartBar size={14} weight="fill" style={{ color: theme.swatch }} />
+                <span>{isVi ? 'Tạo bình chọn nhanh' : 'Create quick poll'}</span>
+              </span>
+              <button type="button" onClick={() => setPollOpen(false)} className={theme.textMuted}>
+                <X size={14} />
+              </button>
+            </div>
+            <input
+              type="text"
+              value={pollQuestion}
+              onChange={(e) => setPollQuestion(e.target.value)}
+              placeholder={isVi ? 'VD: Gọi lẩu Thái hay lẩu Nấm?' : 'e.g. Spicy or Mushroom hotpot?'}
+              className={`h-8 w-full rounded-field border px-2.5 text-caption focus:outline-none ${theme.composerPillBg}`}
+              autoFocus
+            />
+            <div className="space-y-1.5">
+              {pollOptions.map((opt, idx) => (
+                <input
+                  key={idx}
+                  type="text"
+                  value={opt}
+                  onChange={(e) => {
+                    const next = [...pollOptions];
+                    next[idx] = e.target.value;
+                    setPollOptions(next);
+                  }}
+                  placeholder={`${isVi ? 'Lựa chọn' : 'Option'} ${idx + 1}`}
+                  className={`h-7 w-full rounded-field border px-2.5 text-caption focus:outline-none ${theme.composerPillBg}`}
+                />
+              ))}
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              {pollOptions.length < 4 ? (
+                <button
+                  type="button"
+                  onClick={() => setPollOptions((prev) => [...prev, ''])}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold hover:underline cursor-pointer"
+                  style={{ color: theme.swatch }}
+                >
+                  <Plus size={12} weight="bold" />
+                  <span>{isVi ? 'Thêm lựa chọn' : 'Add option'}</span>
+                </button>
+              ) : (
+                <span />
+              )}
+              <button
+                type="submit"
+                disabled={!pollQuestion.trim() || pollOptions.filter((o) => o.trim()).length < 2}
+                className="rounded-full px-3 py-1 text-xs font-bold text-white disabled:opacity-40 cursor-pointer"
+                style={{ backgroundColor: theme.swatch }}
+              >
+                {isVi ? 'Tạo poll' : 'Post poll'}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* Emoji Picker Popover */}
+        {emojiOpen && (
+          <div className="grid grid-cols-8 gap-1 rounded-card border border-line bg-surface p-2 text-ink shadow-float">
+            {EMOJI_PICKER_LIST.map((em) => (
+              <button
+                key={em}
+                type="button"
+                onClick={() => {
+                  handleDraftChange(draft + em);
+                  textareaRef.current?.focus();
+                }}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-field text-base transition-transform hover:scale-125 hover:bg-surface-2 cursor-pointer"
+              >
+                {em}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* @Member / #Venue Mention Autocomplete */}
+        {mentionItems.length > 0 && (
+          <div className="rounded-card border border-line bg-surface p-1.5 text-ink shadow-float">
+            <p className="px-2 py-0.5 text-[10px] font-bold uppercase text-ink-3">
+              {isVi ? 'Nhắc thành viên (@) hoặc quán khác (#)' : 'Mention member (@) or venue (#)'}
             </p>
-          )}
-          <div className="flex items-end gap-2">
+            <ul className="space-y-0.5">
+              {mentionItems.map((item) => (
+                <li key={`${item.kind}-${item.id}`}>
+                  <button
+                    type="button"
+                    onClick={() => insertMention(item.insert)}
+                    className="flex w-full items-center justify-between rounded-field px-2 py-1 text-left text-caption font-medium text-ink hover:bg-accent-soft hover:text-accent-text cursor-pointer"
+                  >
+                    <span>
+                      {item.kind === 'member' ? '@' : '#'}
+                      {item.label}
+                    </span>
+                    <span className="text-[10px] text-ink-3">
+                      {item.kind === 'member'
+                        ? isVi
+                          ? 'Thành viên'
+                          : 'Member'
+                        : isVi
+                          ? 'Quán'
+                          : 'Venue'}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* Active Reply Quote Bar */}
+        {replyTo && (
+          <div className={`flex items-center justify-between gap-2 rounded-field border-l-2 px-2.5 py-1.5 text-[11px] ${theme.otherBubble}`}>
+            <div className="min-w-0 flex-1">
+              <span className="font-bold">
+                {isVi ? `Đang trả lời ${replyTo.senderName}` : `Replying to ${replyTo.senderName}`}
+              </span>
+              <p className="truncate opacity-80">{replyTo.snippet}</p>
+            </div>
+            <button type="button" onClick={() => setReplyTo(null)} className="opacity-70 hover:opacity-100">
+              <X size={13} />
+            </button>
+          </div>
+        )}
+
+        {lastSendError && (
+          <p className="text-[11px] font-medium text-rose-500">{lastSendError.message}</p>
+        )}
+
+        {/* Hidden Image File Input */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) void handleImageFile(file);
+            e.target.value = '';
+          }}
+        />
+
+        {/* Messenger-Style Composer Bar: [Image][Poll][Opinion]  [  Aa ...  😊 ]  [👍 / SendIcon] */}
+        <div className="flex items-end gap-1.5">
+          {/* Left Quick Action Icons */}
+          <div className="flex shrink-0 items-center gap-0.5 pb-1">
+            <button
+              type="button"
+              disabled={uploadingImage}
+              onClick={() => fileInputRef.current?.click()}
+              title={isVi ? 'Gửi ảnh' : 'Send photo'}
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer disabled:opacity-40 ${theme.textMuted} hover:bg-black/10`}
+            >
+              <ImageSquare size={18} weight="bold" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPollOpen((v) => !v);
+                setEmojiOpen(false);
+              }}
+              title={isVi ? 'Tạo bình chọn nhanh' : 'Create quick poll'}
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                pollOpen ? 'text-white' : `${theme.textMuted} hover:bg-black/10`
+              }`}
+              style={pollOpen ? { backgroundColor: theme.swatch } : undefined}
+            >
+              <ChartBar size={17} weight="bold" />
+            </button>
+          </div>
+
+          {/* Center Pill Input with Inline Emoji Picker Icon */}
+          <div className={`flex flex-1 items-end gap-1 rounded-full border px-3 py-1 transition-all ${theme.composerPillBg}`}>
             <textarea
+              ref={textareaRef}
+              rows={1}
+              data-testid="focus-chat-input"
               value={draft}
               onChange={(e) => handleDraftChange(e.target.value)}
-              onKeyDown={handleKeyDown}
-              rows={2}
-              placeholder={t('workspace.discussion.composerPlaceholder')}
-              data-testid="focus-composer-input"
-              className="min-h-[44px] max-h-28 min-w-0 flex-1 resize-none rounded-field border border-line bg-bg px-3 py-2 text-caption text-ink placeholder:text-ink-3 focus:border-accent-text focus:outline-none"
+              onPaste={(e) => {
+                const items = e.clipboardData?.items;
+                if (!items) return;
+                for (let i = 0; i < items.length; i += 1) {
+                  if (items[i].type.startsWith('image/')) {
+                    const file = items[i].getAsFile();
+                    if (file) {
+                      e.preventDefault();
+                      void handleImageFile(file);
+                    }
+                    break;
+                  }
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSubmitMessage();
+                }
+              }}
+              placeholder="Aa"
+              className="max-h-24 min-h-[30px] flex-1 resize-none bg-transparent py-1 text-caption placeholder:opacity-55 focus:outline-none"
             />
             <button
               type="button"
-              disabled={!canSend}
-              onClick={handleSubmitMessage}
-              data-testid="focus-composer-send"
-              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-field bg-accent px-3.5 text-caption font-semibold text-ink pressable hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
+              onClick={() => {
+                setEmojiOpen((v) => !v);
+                setPollOpen(false);
+              }}
+              title="Emoji"
+              className="mb-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-base transition-transform hover:scale-110 cursor-pointer"
             >
-              <PaperPlaneTilt size={14} weight="fill" aria-hidden="true" />
-              <span>
-                {cooldownRemainingMs > 0
-                  ? t('workspace.discussion.cooldownHint', {
-                      seconds: (cooldownRemainingMs / 1000).toFixed(1),
-                    })
-                  : t('workspace.discussion.send')}
-              </span>
+              😊
             </button>
           </div>
-          <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-ink-3">
-            <span className="truncate">
-              {t('workspace.discussion.composerHelper', { name: activeVenue.name })}
-            </span>
-            <span
-              className={`shrink-0 tabular-nums ${draftLen >= MAX_MSG_CHARS ? 'font-semibold text-accent-text' : ''}`}
-              data-testid="focus-composer-counter"
+
+          {/* Right Corner: Messenger-style Quick 👍 when empty, Send Arrow Icon when typing */}
+          {hasDraft ? (
+            <button
+              type="button"
+              data-testid="focus-chat-send"
+              disabled={!canSend}
+              onClick={handleSubmitMessage}
+              aria-label={t('workspace.discussion.send')}
+              title={t('workspace.discussion.send')}
+              className="mb-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white shadow-sm transition-transform hover:scale-105 active:scale-95 disabled:opacity-40 cursor-pointer"
+              style={{ backgroundColor: theme.swatch }}
             >
-              {draftLen}/{MAX_MSG_CHARS}
-            </span>
-          </div>
-        </footer>
+              <PaperPlaneTilt size={17} weight="fill" aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              data-testid="focus-chat-quick-emoji"
+              disabled={cooldownRemainingMs > 0}
+              onClick={handleQuickThumb}
+              aria-label="👍"
+              title={isVi ? 'Gửi nhanh 👍' : 'Send 👍'}
+              className="mb-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xl transition-transform hover:scale-115 active:scale-90 disabled:opacity-40 cursor-pointer"
+            >
+              👍
+            </button>
+          )}
+        </div>
       </div>
+      </>
+      )}
+
+      {/* Image Lightbox Preview */}
+      {lightboxSrc && (
+        <div
+          onClick={() => setLightboxSrc(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 cursor-zoom-out"
+        >
+          <img
+            src={lightboxSrc}
+            alt="Preview"
+            className="max-h-[85vh] max-w-[90vw] rounded-2xl object-contain shadow-2xl"
+          />
+        </div>
+      )}
     </div>
   );
 };

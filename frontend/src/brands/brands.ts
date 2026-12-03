@@ -104,3 +104,27 @@ export function brandPhoto(brandKey: string | null | undefined, data: BrandData 
     href: e.source_url || e.license_url || null,
   };
 }
+
+function normBrandText(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/** Khớp ảnh thương hiệu theo tên quán kể cả khi quán tự thêm không có `brand_key` (VD: "Pizza Hut", "KFC", "Highlands Coffee"). */
+export function brandPhotoByName(placeName: string | null | undefined, data: BrandData | null = cache): BrandPhoto | null {
+  if (!placeName || !data) return null;
+  const normName = normBrandText(placeName);
+  if (!normName) return null;
+  for (const [key, entry] of Object.entries(data.brands)) {
+    const normBrand = normBrandText(entry.name || key.replace(/-/g, ' '));
+    if (normBrand.length >= 3 && (normName.includes(normBrand) || normBrand.includes(normName))) {
+      return brandPhoto(key, data);
+    }
+  }
+  return null;
+}

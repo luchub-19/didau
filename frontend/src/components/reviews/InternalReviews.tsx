@@ -1,11 +1,15 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ReviewSummary } from '../../types';
 import { reviewApi } from '../../services/api';
 import { tokenStorage } from '../../services/storage/tokenStorage';
+import { useRoomStore } from '../../store/useRoomStore';
+import { useLanguage } from '../../i18n/useLanguage';
 import { Button, Chip, Star } from '../ui';
-import { Users } from '../ui/Icon';
+import { PencilSimple, Users } from '../ui/Icon';
 import { ReviewForm } from './ReviewForm';
+
+const REVIEWS_SYNC_EVENT = 'tripper:reviews-changed';
 
 export interface InternalReviewsProps {
   externalKey: string;
@@ -21,6 +25,9 @@ export const InternalReviews: React.FC<InternalReviewsProps> = ({
   initialSummary = null,
 }) => {
   const { t } = useTranslation();
+  const { lang } = useLanguage();
+  const isVi = lang === 'vi';
+  const currentMember = useRoomStore((s) => s.currentMember);
   const [summary, setSummary] = useState<ReviewSummary | null>(initialSummary);
   const [loadError, setLoadError] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -38,6 +45,25 @@ export const InternalReviews: React.FC<InternalReviewsProps> = ({
     if (initialSummary) return;
     void load();
   }, [load, initialSummary]);
+
+  // Đồng bộ 2 chiều giữa Chat và PlaceDetail mỗi khi có đánh giá mới/chỉnh sửa
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onSync = (e: Event) => {
+      const detail = (e as CustomEvent<{ externalKey?: string }>).detail;
+      if (!detail?.externalKey || detail.externalKey === externalKey) {
+        void load();
+      }
+    };
+    window.addEventListener(REVIEWS_SYNC_EVENT, onSync);
+    return () => window.removeEventListener(REVIEWS_SYNC_EVENT, onSync);
+  }, [externalKey, load]);
+
+  const myReview = useMemo(() => {
+    if (!summary || !currentMember?.nickname) return null;
+    const myNick = currentMember.nickname.trim().toLowerCase();
+    return summary.items.find((r) => r.nickname.trim().toLowerCase() === myNick) ?? null;
+  }, [summary, currentMember?.nickname]);
 
   const canReview = Boolean(tokenStorage.getToken());
   const count = summary?.count ?? 0;
@@ -104,16 +130,30 @@ export const InternalReviews: React.FC<InternalReviewsProps> = ({
       {isEditing ? (
         <ReviewForm
           externalKey={externalKey}
+          initial={myReview}
           onCancel={() => setIsEditing(false)}
           onSubmitted={() => {
             setIsEditing(false);
             void load();
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(
+                new CustomEvent(REVIEWS_SYNC_EVENT, { detail: { externalKey } }),
+              );
+            }
           }}
         />
       ) : (
         canReview && (
-          <Button variant="secondary" onClick={() => setIsEditing(true)}>
-            {t('review.write')}
+          <Button
+            variant="secondary"
+            onClick={() => setIsEditing(true)}
+            leftIcon={myReview ? <PencilSimple size={15} /> : undefined}
+          >
+            {myReview
+              ? isVi
+                ? 'Chỉnh sửa đánh giá của bạn'
+                : 'Edit your review'
+              : t('review.write')}
           </Button>
         )
       )}

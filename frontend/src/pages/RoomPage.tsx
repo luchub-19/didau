@@ -602,7 +602,9 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
               members={members}
               currentMemberId={currentMember?.id}
               isConnected={ws.isConnected}
+              typingMember={ws.isTypingMember}
               onSendMessage={ws.sendChatMessage}
+              onTyping={ws.sendTyping}
               zoomTriggerRef={zoomTriggerRef}
             />
           ) : null
@@ -687,7 +689,9 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
         members={members}
         currentMemberId={currentMember?.id}
         isConnected={ws.isConnected}
+        typingMember={ws.isTypingMember}
         onSendMessage={ws.sendChatMessage}
+        onTyping={ws.sendTyping}
         zoomTriggerRef={zoomTriggerRef}
       />
     </RoomShell>
