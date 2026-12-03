@@ -537,6 +537,12 @@ class ValhallaEstimator(ITravelTimeEstimator):
 
     async def aroute(self, a: Coord, b: Coord) -> Route | None:
         """Chặng a → b kèm `shape` (polyline 6); None khi lỗi / không có đường (nơi gọi lùi về ước lượng)."""
+        r = await self.aroute_checked(a, b)
+        return r if isinstance(r, Route) else None
+
+    async def aroute_checked(self, a: Coord, b: Coord) -> "Route | NoRoute | None":
+        """Như `aroute` nhưng tách `NO_ROUTE` (máy chủ trả lời: cặp này không có đường — nơi gọi được phép nhớ)
+        khỏi None (lỗi / đang nghỉ / hết credit / phản hồi hỏng — lần sau hỏi lại). R7."""
         body = {
             "locations": [_loc(a), _loc(b)],
             "costing": cfg.VALHALLA_COSTING,
@@ -546,13 +552,18 @@ class ValhallaEstimator(ITravelTimeEstimator):
         payload = await self._call(
             self._PATHS[self.flavor]["route"], body, cost=cfg.STADIA_ROUTE_CREDITS
         )
+        if payload is NO_ROUTE:
+            return NO_ROUTE
         return self._parse_route(payload)
 
     def _available(self) -> bool:
         return self._clock() >= self._down_until
 
     async def _call(self, path: str, body: dict[str, Any], cost: int = 0) -> Any:
-        """JSON trả về, hoặc None khi đang nghỉ / hết trần credit / lỗi (lỗi thì bắt đầu nghỉ).
+        """JSON trả về, hoặc None khi đang nghỉ / hết trần credit / lỗi (lỗi thì bắt đầu nghỉ), hoặc `NO_ROUTE`
+        khi máy chủ trả HTTP 400 kèm `error_code` của Valhalla (vd 442 "No path could be found", 171 không bám được
+        đường): lỗi của CẶP ĐIỂM, không phải của dịch vụ ⇒ KHÔNG nghỉ (trước R7 một cặp không có đường làm mọi
+        đường khác lùi ước lượng 60 s).
 
         `cost` = credit Stadia của yêu cầu này, trừ TRƯỚC khi gọi (lỗi/timeout vẫn tính — thận trọng)."""
         if not self._available() or not self._reserve_credits(cost):
@@ -560,7 +571,11 @@ class ValhallaEstimator(ITravelTimeEstimator):
         try:
             return await asyncio.wait_for(self._post(path, body), self.timeout_s)
         except Exception as exc:  # noqa: BLE001 — hợp đồng: không ném lỗi ra ngoài, lùi về ước lượng
-            status = getattr(getattr(exc, "response", None), "status_code", None)
+            response = getattr(exc, "response", None)
+            status = getattr(response, "status_code", None)
+            if status == 400 and _valhalla_error_code(response) is not None:
+                logger.info("Valhalla %s: cặp điểm không có đường (error_code %s)", path, _valhalla_error_code(response))
+                return NO_ROUTE
             rate_limited = self.flavor == "stadia" and status == 429
             self._down_until = self._clock() + (self.cooldown_429_s if rate_limited else self.cooldown_s)
             logger.warning(
@@ -663,6 +678,24 @@ class ValhallaEstimator(ITravelTimeEstimator):
         return Route(Leg(minutes_for_km(float(km)), float(km), TravelSource.VALHALLA), shape)
 
 
+class NoRoute(Enum):
+    """Máy chủ định tuyến trả lời rõ: cặp điểm này không có đường (khác lỗi / không phản hồi). R7."""
+
+    NO_ROUTE = "NO_ROUTE"
+
+
+NO_ROUTE = NoRoute.NO_ROUTE
+
+
+def _valhalla_error_code(response: Any) -> int | None:
+    """`error_code` (số) trong thân lỗi JSON kiểu Valhalla, None nếu không đọc được."""
+    try:
+        code = response.json().get("error_code")
+    except Exception:  # noqa: BLE001 — thân không phải JSON / không phải đối tượng
+        return None
+    return code if isinstance(code, int) and not isinstance(code, bool) else None
+
+
 def _loc(c: Coord) -> dict[str, float]:
     return {"lat": c[0], "lon": c[1]}
 
@@ -706,7 +739,7 @@ class FetchStats:
     matrix_requests: int = 0
     routes: int = 0
     known_null: int = 0
-    """Cặp thiếu nhưng KHÔNG hỏi vì vừa trả `null` (đang nhớ trong RAM, `ROUTE_NULL_CELL_TTL_S`)."""
+    """Cặp thiếu nhưng KHÔNG hỏi vì vừa trả `null` / `/route` NO_ROUTE (đang nhớ trong RAM, `ROUTE_NULL_CELL_TTL_S`)."""
 
     @property
     def stadia_credits(self) -> int:
@@ -741,21 +774,33 @@ class DbCachedEstimator(ITravelTimeEstimator):
         self._clock = clock
         self._mem: dict[tuple[str, str], CachedLeg] = {}
         self._null_until: dict[tuple[str, str], float] = {}  # cặp đã trả `null` → hết nhớ lúc (đồng hồ `clock`)
+        # Cặp `/route` trả NO_ROUTE (R7) — tách khỏi ô ma trận null: đo R1 thấy ô ma trận null mà `/route` cùng cặp
+        # vẫn có đường (Bùi Viện → Landmark 81), nên ô null KHÔNG được chặn `/route`.
+        self._no_route_until: dict[tuple[str, str], float] = {}
 
-    def _known_null(self, k: tuple[str, str], now: float) -> bool:
-        until = self._null_until.get(k)
+    def _known_null(
+        self, k: tuple[str, str], now: float, memo: dict[tuple[str, str], float] | None = None
+    ) -> bool:
+        memo = self._null_until if memo is None else memo
+        until = memo.get(k)
         if until is None:
             return False
         if now >= until:
-            del self._null_until[k]
+            del memo[k]
             return False
         return True
 
-    def _remember_null(self, keys: Sequence[tuple[str, str]], now: float) -> None:
-        if len(self._null_until) + len(keys) > self.memory_limit:
-            self._null_until.clear()
+    def _remember_null(
+        self,
+        keys: Sequence[tuple[str, str]],
+        now: float,
+        memo: dict[tuple[str, str], float] | None = None,
+    ) -> None:
+        memo = self._null_until if memo is None else memo
+        if len(memo) + len(keys) > self.memory_limit:
+            memo.clear()
         for k in keys[: self.memory_limit]:
-            self._null_until[k] = now + self.null_ttl_s
+            memo[k] = now + self.null_ttl_s
 
     @property
     def can_fetch(self) -> bool:
@@ -884,14 +929,23 @@ class DbCachedEstimator(ITravelTimeEstimator):
     ) -> list[Route]:
         """Chặng + hình dạng cho từng cặp (cùng thứ tự). Thiếu `shape` và `fetch` → gọi `/route` cho tối đa `limit`
         cặp (song song `ROUTE_SHAPE_CONCURRENCY`), ghi lại; còn lại trả km cache/ước lượng với `shape` None.
-        `stats` (nếu có) được cộng số `/route` đã giao cho fetcher."""
+        Cặp `/route` trả lời "không có đường" (NO_ROUTE) nhớ trong RAM `null_ttl_s` giây, trong lúc đó không hỏi lại
+        (R7: mỗi lượt xem vòng không tốn lại 20 credit Stadia/cặp). Lỗi / không phản hồi thì KHÔNG nhớ.
+        `stats` (nếu có) được cộng số `/route` đã giao cho fetcher và số cặp bỏ qua vì đang nhớ NO_ROUTE."""
         found = await self.load(pairs)
         need: dict[tuple[str, str], tuple[Coord, Coord]] = {}
         if fetch and self.fetcher is not None:
+            now = self._clock()
             for a, b in pairs:
                 k = (coord_key(a), coord_key(b))
                 if k[0] != k[1] and (k not in found or found[k].shape is None):
-                    need.setdefault(k, (a, b))
+                    if k in need:
+                        continue
+                    if self._known_null(k, now, self._no_route_until):
+                        if stats is not None:
+                            stats.known_null += 1
+                        continue
+                    need[k] = (a, b)
             if limit is not None:
                 need = dict(list(need.items())[: max(0, limit)])
         if need:
@@ -901,14 +955,17 @@ class DbCachedEstimator(ITravelTimeEstimator):
                 stats.routes += len(need)
             sem = asyncio.Semaphore(cfg.ROUTE_SHAPE_CONCURRENCY)
 
-            async def one(a: Coord, b: Coord) -> Route | None:
+            async def one(a: Coord, b: Coord) -> Route | NoRoute | None:
                 async with sem:
-                    return await fetcher.aroute(a, b)
+                    return await fetcher.aroute_checked(a, b)
 
             got = await asyncio.gather(*(one(a, b) for a, b in need.values()))
             fresh: list[CachedLeg] = []
+            no_route = [k for k, r in zip(need, got, strict=True) if r is NO_ROUTE]
+            if no_route:
+                self._remember_null(no_route, self._clock(), self._no_route_until)
             for k, r in zip(need, got, strict=True):
-                if r is None:
+                if not isinstance(r, Route):
                     continue
                 old = found.get(k)
                 km = old.distance_km if old is not None else r.leg.distance_km

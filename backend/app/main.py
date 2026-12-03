@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -14,6 +15,7 @@ from app.core.state_version import STATE_VERSION_HEADER, StateVersionHeaderMiddl
 from app.core.traffic import TrafficCounterMiddleware
 from app.domain.patterns.event_bus.handlers import register_websocket_broadcast_handlers
 from app.services.conflict_service import register_conflict_evaluation_handlers
+from app.services.poi_service import get_poi_service
 from app.services.websocket_manager import get_websocket_manager
 
 settings = get_settings()
@@ -33,6 +35,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         event_bus=event_bus,
         session_factory=AsyncSessionLocal,
     )
+
+    # Nạp snapshot POI một lần trước khi nhận yêu cầu (R7): trang phòng mở ra gửi 4 `/pois` song song
+    await asyncio.to_thread(get_poi_service)
 
     yield
 

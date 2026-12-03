@@ -6,6 +6,7 @@ import { server } from '../mocks/server';
 import { resetMockDb } from '../mocks/handlers';
 import { MOCK_HOST_TOKEN, MOCK_MEMBER_TOKEN, mockPlaces, mockRoom } from '../mocks/mockData';
 import { tokenStorage } from '../services/storage/tokenStorage';
+import { splitChain } from '../services/api/algoApi';
 import { useAlgoStore } from '../store/useAlgoStore';
 import { decodePolyline, encodePolyline } from '../components/algo/polyline';
 import { buildRouteFeatures } from '../components/algo/RouteLayer';
@@ -291,6 +292,30 @@ describe('store + MSW: OMP đa chặng, đường của mình, đường lịch'
     expect(ch.legs).toHaveLength(2);
   });
 
+  it('fetchMyChain K > 8 (R7): chia khúc ≤ 8 quán gối đầu, ghép thành một vòng liền, không 422', async () => {
+    tokenStorage.setToken(MOCK_MEMBER_TOKEN);
+    await share(MOCK_MEMBER_TOKEN, GUEST_HOME);
+    const [a, b] = mockPlaces.filter((p) => p.latitude != null);
+    const ids = Array.from({ length: 10 }, (_, i) => (i % 2 === 0 ? a.id : b.id)); // a b a b … (không trùng liền nhau)
+    const sent: number[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (request.url.includes('/routes/me/chain')) sent.push(new URL(request.url).searchParams.getAll('place_id').length);
+    });
+    await useAlgoStore.getState().fetchMyChain(mockRoom.id, ids);
+    server.events.removeAllListeners();
+    expect(sent.sort()).toEqual([3, 8]); // [0..7] và [7..9]
+    const ch = useAlgoStore.getState().myChain!.routes;
+    expect(useAlgoStore.getState().myChain!.key).toBe(ids.join(','));
+    expect(ch.place_ids).toEqual(ids);
+    expect(ch.legs).toHaveLength(9);
+    expect(ch.legs.every((l, i) => l.from_place_id === ids[i] && l.to_place_id === ids[i + 1])).toBe(true);
+    expect(splitChain(Array.from({ length: 16 }, (_, i) => String(i))).map((c) => [c[0], c[c.length - 1]])).toEqual([
+      ['0', '7'],
+      ['7', '14'],
+      ['14', '15'],
+    ]);
+  });
+
   it('fetchMyChain: đổi danh sách nhanh ⇒ phản hồi cũ (chậm) bị bỏ; lỗi giữ vòng cũ', async () => {
     tokenStorage.setToken(MOCK_MEMBER_TOKEN);
     await share(MOCK_MEMBER_TOKEN, GUEST_HOME);
@@ -317,6 +342,10 @@ describe('store + MSW: OMP đa chặng, đường của mình, đường lịch'
     const before = useAlgoStore.getState().myChain;
     await useAlgoStore.getState().fetchMyChain(mockRoom.id, [a.id, c.id]);
     expect(useAlgoStore.getState().myChain).toBe(before);
+    // R7: đang nhắc chia sẻ (NO_ORIGIN) mà lần sau lỗi khác ⇒ tắt nhắc, như fetchMyRoutes
+    useAlgoStore.setState({ myRoutesNoOrigin: true });
+    await useAlgoStore.getState().fetchMyChain(mockRoom.id, [a.id, c.id]);
+    expect(useAlgoStore.getState().myRoutesNoOrigin).toBe(false);
     // clearMyRoutes xoá cả vòng
     useAlgoStore.getState().clearMyRoutes();
     expect(useAlgoStore.getState().myChain).toBeNull();

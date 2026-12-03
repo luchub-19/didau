@@ -170,7 +170,9 @@ export const useAlgoStore = create<AlgoState>((set, get) => ({
     } catch (err) {
       if (seq !== mySeq) return;
       if ((err as { code?: string } | null)?.code === 'NO_ORIGIN') set({ myChain: null, myRoutesNoOrigin: true });
-      // Lỗi khác (mạng, quán thiếu toạ độ): giữ vòng cũ; hook bỏ qua nếu `key` không còn khớp đề xuất
+      // Lỗi khác (mạng, quán thiếu toạ độ): giữ vòng cũ; hook bỏ qua nếu `key` không còn khớp đề xuất.
+      // Tắt cờ NO_ORIGIN như fetchMyRoutes — không thì vừa chia sẻ vị trí mà gặp lỗi mạng vẫn bị nhắc chia sẻ (R7)
+      else set({ myRoutesNoOrigin: false });
     }
   },
 

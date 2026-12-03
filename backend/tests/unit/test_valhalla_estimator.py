@@ -14,6 +14,7 @@ import pytest
 from app.config import Settings
 from app.core import algo_config as cfg
 from app.domain.patterns.itinerary.travel import (
+    NO_ROUTE,
     CachedEstimator,
     CachedLeg,
     DbCachedEstimator,
@@ -60,9 +61,12 @@ class FakeValhalla:
         route_status: int = 200,
         stadia: bool = False,
         null_points: set[str] | None = None,
+        no_route_points: set[str] | None = None,
     ) -> None:
         self.stadia = stadia
         self.null_points = null_points or set()  # khoá điểm "xa đường": mọi ô vào/ra trả `distance: null`
+        # khoá điểm không có đường: `/route` chạm điểm này trả 400 + error_code 442 như Valhalla (R7)
+        self.no_route_points = no_route_points or set()
         self.status, self.delay, self.exc = status, delay, exc
         self.empty = empty or set()
         self.concise = concise
@@ -83,6 +87,10 @@ class FakeValhalla:
             if self.route_status != 200:
                 return httpx.Response(self.route_status, json={"error": "x"})
             a, b = ((loc["lat"], loc["lon"]) for loc in body["locations"])
+            if {coord_key(a), coord_key(b)} & self.no_route_points:
+                return httpx.Response(
+                    400, json={"error_code": 442, "error": "No path could be found for input", "status_code": 400}
+                )
             return httpx.Response(
                 200,
                 json={
@@ -742,3 +750,52 @@ async def test_val38_no_response_is_not_remembered_as_null():
     bad._post = garbage  # type: ignore[method-assign]
     assert await bad.amatrix_cells([A], [C]) is None
     assert await bad.amatrix_cells([A] * 30, [C] * 30) is None  # quá trần ô: không gọi
+
+
+# ── R7: `/route` "không có đường" ─────────────────────────────────────────────────────────────────────
+async def test_val39_no_route_400_is_not_an_outage_no_cooldown():
+    """HTTP 400 + `error_code` (Valhalla 442) là lỗi của CẶP: trả NO_ROUTE, không nghỉ — cặp khác vẫn có đường."""
+    clock = Clock()
+    fake = FakeValhalla(no_route_points={coord_key(D)})
+    est = stadia(fake, today=Day(), cooldown_s=60, clock=clock)
+    assert await est.aroute_checked(A, D) is NO_ROUTE
+    assert await est.aroute(A, D) is None  # hợp đồng cũ của `aroute` giữ nguyên
+    r = await est.aroute(A, C)  # cùng thời điểm, không bị nghỉ 60 s
+    assert r is not None and r.shape
+    # 400 KHÔNG có error_code (thân lạ) vẫn là lỗi dịch vụ như trước: None + nghỉ
+    plain = FakeValhalla(route_status=400)
+    bad = stadia(plain, today=Day(), cooldown_s=60, clock=clock)
+    assert await bad.aroute_checked(A, C) is None
+    assert await bad.aroute_checked(B, C) is None
+    assert len(plain.requests) == 1  # đang nghỉ: lần hai không ra mạng
+
+
+async def test_val40_routes_remember_no_route_pairs_until_ttl_but_not_errors():
+    clock = Clock()
+    fake = FakeValhalla(no_route_points={coord_key(D)})
+    store = MemStore()
+    est = DbCachedEstimator(store, fetcher=stadia(fake, today=Day()), null_ttl_s=3600, clock=clock)
+    pairs = [(A, D), (D, C), (A, C)]
+    first = FetchStats()
+    r_ad, r_dc, r_ac = await est.routes(pairs, stats=first)
+    assert (r_ad.shape, r_dc.shape) == (None, None) and r_ac.shape is not None
+    assert first.routes == 3 and first.known_null == 0
+    assert not any(coord_key(D) in key for key in store.rows)  # không ghi DB
+
+    # Lượt xem sau: không hỏi lại 2 cặp không có đường ⇒ không tốn 2 × 20 credit
+    n = len(fake.requests)
+    again = FetchStats()
+    await est.routes(pairs, stats=again)
+    assert len(fake.requests) == n and (again.routes, again.known_null) == (0, 2)
+
+    clock.t += 3601  # hết hạn ⇒ hỏi lại
+    late = FetchStats()
+    await est.routes(pairs, stats=late)
+    assert late.routes == 2
+
+    # Lỗi dịch vụ (500) KHÔNG bị nhớ: lần sau vẫn hỏi
+    broken = FakeValhalla(route_status=500)
+    est2 = DbCachedEstimator(MemStore(), fetcher=stadia(broken, today=Day(), cooldown_s=0), clock=clock)
+    await est2.routes([(A, C)])
+    await est2.routes([(A, C)])
+    assert len(broken.requests) == 2

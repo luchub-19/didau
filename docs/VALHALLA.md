@@ -35,11 +35,14 @@ Backend vẫn lưu km/shape vào `travel_legs` **không TTL** (dự án học th
 phản đối hoặc dự án thương mại hoá: (1) chuyển về flavor `self`; (2) hoặc thêm TTL cho `travel_legs` (chưa làm); (3) xoá bảng
 `travel_legs` nếu bị yêu cầu. Chỉ dùng cho phi thương mại.
 
-**Quay lại PC ở nhà (flavor `self`)** — PC `luckmintpc` đã tắt theo Q2 (image + tile Valhalla còn nguyên):
-1. Trên PC (`ssh luckng19@100.67.185.8`): `docker update --restart unless-stopped valhalla valhalla-gate && docker start valhalla valhalla-gate`.
-2. Mở lại Funnel (`:443` và `:8443` → gate `:8080`). **Trước khi `tailscale funnel reset` hãy chạy `tailscale funnel status` và dán kết quả vào đây**
-   để bật lại đúng cấu hình; cú pháp gợi ý (chưa thử): `sudo tailscale funnel --bg --https=8443 8080`. Kiểm: `curl -s -H "X-Route-Key: <khoá>" https://luckmintpc.tailef8420.ts.net:8443/status`.
-3. Render: `VALHALLA_FLAVOR=self`, `VALHALLA_URL=https://luckmintpc.tailef8420.ts.net:8443`, `VALHALLA_KEY=<ROUTE_KEY của Caddy>`
+**Quay lại PC ở nhà (flavor `self`)** — PC `luckmintpc` đã tắt theo Q2 (2026-12-03, kiểm qua `ssh pc`): `tailscale funnel status`
+= `No serve config`; container `valhalla` + `valhalla-gate` dừng, restart policy `no`; còn nguyên image `valhalla-pinned:latest`,
+`caddy:2-alpine`, tile `~/valhalla/custom_files`, `~/valhalla/Caddyfile` + `route.env` (khoá). Cấu hình Funnel trước khi gỡ (kiểm 2026-12-03,
+plan §4 Q2): `:443` và `:8443` → `http://127.0.0.1:8080` (gate Caddy); Render khi đó gọi bản `:443` (URL không cổng).
+1. Trên PC (`ssh pc`): `docker update --restart unless-stopped valhalla valhalla-gate && docker start valhalla valhalla-gate`.
+2. Mở lại Funnel (cần sudo, tailscale 1.104): `sudo tailscale funnel --bg 8080` (`:443`) và, nếu cần, `sudo tailscale funnel --bg --https=8443 8080`.
+   Kiểm: `tailscale funnel status` thấy cả hai cổng → `http://127.0.0.1:8080`; từ ngoài `curl -s -H "X-Route-Key: <khoá>" https://luckmintpc.tailef8420.ts.net/status`.
+3. Render: `VALHALLA_FLAVOR=self`, `VALHALLA_URL=https://luckmintpc.tailef8420.ts.net`, `VALHALLA_KEY=<ROUTE_KEY trong ~/valhalla/route.env>`
    (xoá/để mặc định `VALHALLA_DAILY_CREDITS`; chỉ có tác dụng ở stadia). Render tự khởi động lại khi đổi env.
 Code không cần đổi — cache `travel_legs` dùng chung giữa hai flavor.
 
