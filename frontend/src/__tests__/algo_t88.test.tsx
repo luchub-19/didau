@@ -622,6 +622,17 @@ describe('OriginSetting', () => {
     expect(html.match(/data-testid="origin-dot"/g)).toHaveLength(1);
     expect(html).toContain('Đã chia sẻ nơi xuất phát');
   });
+
+  it('OriginSetting: bỏ tìm địa điểm, thay bằng chọn vị trí trên bản đồ (classic) và ép chia sẻ', () => {
+    const html = renderToStaticMarkup(
+      <OriginSetting room={mockRoom} isOpen={true} onClose={() => {}} required />,
+    );
+    expect(html).not.toContain('origin-toggle-search');
+    expect(html).not.toContain('Hoặc tìm một địa điểm');
+    expect(html).toContain('data-testid="origin-pick-on-map"');
+    expect(html).toContain('Hoặc chọn vị trí trên bản đồ');
+    expect(html).not.toContain('origin-skip');
+  });
 });
 
 /* ---------- Store + MSW: riêng tư (CR-11) ---------- */

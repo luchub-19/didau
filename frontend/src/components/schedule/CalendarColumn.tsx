@@ -599,7 +599,7 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
   return (
     <section data-testid="calendar-column" aria-label={t('calendar.region')} className="relative">
       {/* Đầu cột dính: tiêu đề + khung giờ, chip xung đột, ngân sách */}
-      <div ref={headerRef} className="sticky top-0 z-content -mx-4 space-y-3 bg-surface px-4 pb-3">
+      <div ref={headerRef} className="sticky top-0 z-content -mx-4 -mt-4 space-y-3 border-b border-line/60 bg-surface px-4 pb-3 pt-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-body font-semibold leading-tight text-ink tabular-nums" data-testid="calendar-title">
             {title}

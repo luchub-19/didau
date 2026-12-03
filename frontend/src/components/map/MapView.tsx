@@ -26,7 +26,6 @@ import { installRouteLayer, updateRouteLayerTheme, updateRouteSource } from './R
 import { applyBasemapTheme } from './basemapTheme';
 import { useTheme } from '../../theme/useTheme';
 import { registerMapFlyer } from './flyToPlace';
-import { OriginPin } from './OriginPin';
 import { PinPickOverlay } from './PinPickOverlay';
 import { usePinPickStore } from '../../store/usePinPickStore';
 import { MapSearchBox } from './MapSearchBox';
@@ -47,7 +46,7 @@ import { useLanguage } from '../../i18n/useLanguage';
 import { PlaceDetail } from '../places/PlaceDetail';
 import { useWorkspaceLayout } from '../shell/workspace';
 import { usePlaceUrlSync } from '../shell/useRoomTab';
-import { Button, EmptyState, Skeleton, toast } from '../ui';
+import { Button, EmptyState, Skeleton } from '../ui';
 import { MapPin, Moped, Users, WarningCircle } from '../ui/Icon';
 
 /** Ghi công dữ liệu quán (Overture Maps Places, CDLA-Permissive-2.0) — tên riêng, không dịch. */
@@ -56,10 +55,10 @@ const POI_ATTRIBUTION = '© <a href="https://overturemaps.org" target="_blank" r
 export interface MapViewProps {
   room: Room;
   places: Place[];
-  isHost: boolean;
+  isHost?: boolean;
   isVotingDisabled?: boolean;
   /** Host keo ghim diem hen xong: goi `PATCH /rooms/{id}`. */
-  onOriginChange: (lat: number, lng: number) => void;
+  onOriginChange?: (lat: number, lng: number) => void;
   /** Ô tìm kiếm nổi trên bản đồ; giai đoạn ① đã có ô tìm kiếm lớn ở cột trái nên ẩn (T-72). */
   showSearch?: boolean;
 }
@@ -76,10 +75,8 @@ function hasWebGL(): boolean {
 export function MapView({
   room,
   places,
-  isHost,
   isVotingDisabled = false,
   showSearch = true,
-  onOriginChange,
 }: MapViewProps) {
   const { t } = useTranslation();
   const { resolvedTheme } = useTheme();
@@ -542,16 +539,6 @@ export function MapView({
         </div>
       )}
 
-      {/* Ghim diem tap trung */}
-      <OriginPin
-        map={map}
-        lat={room.origin_lat}
-        lng={room.origin_lng}
-        draggable={isHost}
-        onChange={onOriginChange}
-        onPermissionError={() => toast.error(t('map.onlyHostCanChangeOrigin'))}
-      />
-
       {/* Avatar vi tri thanh vien (EXACT / ban than) + vong khu vuc (AREA) + popup khi click */}
       <MemberOriginMarkers
         map={map}
@@ -574,9 +561,8 @@ export function MapView({
           <Users size={15} weight="bold" aria-hidden="true" />
         </button>
       )}
-
       {/* Widget tam nhom (desktop); tren mobile chip nam o dinh tab Kham pha (GatherPanel) */}
-      {layout !== 'mobile' && <GroupCenterWidget variant="map" aboveHostButton={isHost} />}
+      {layout !== 'mobile' && <GroupCenterWidget variant="map" />}
       {/* Đường của mình (T-96 + T1.4): chuỗi nối tiếp hoặc chú thích nhỏ, hoặc nhắc chia sẻ vị trí */}
       {(algoRoutes.needShare || algoRoutes.chain || algoRoutes.mine.length > 0) && (
         <div

@@ -5,32 +5,39 @@ export interface LatLng {
   lng: number;
 }
 
+export type PinPickOwner = 'place' | 'origin';
+
 /**
- * Ghim vị trí quán tự thêm trên bản đồ phòng (T4.2). Form thêm quán ẩn đi, bản đồ hiện tâm ngắm cố định:
- * người dùng kéo bản đồ cho tâm trùng quán rồi bấm "Ghim ở đây". Không thêm bản đồ thứ 2 (giữ 1 WebGL context).
+ * Ghim vị trí trên bản đồ phòng (dùng chung 1 MapLibre instance):
+ * form tạm ẩn đi, bản đồ hiện tâm ngắm cố định ở giữa, người dùng lia bản đồ tới đúng chỗ rồi bấm xác nhận.
  */
 interface PinPickState {
   active: boolean;
-  /** Điểm bản đồ nhảy tới khi bắt đầu ghim (vị trí đã có của quán), null = giữ nguyên. */
+  /** Ai đang mở chế độ ghim (`'place'` cho form thêm quán, `'origin'` cho nơi xuất phát). */
+  owner: PinPickOwner | null;
+  /** Điểm bản đồ nhảy tới khi bắt đầu ghim, null = giữ nguyên góc nhìn hiện tại. */
   initial: LatLng | null;
-  /** Kết quả vừa ghim, form đọc xong thì gọi `consume`. */
+  /** Kết quả vừa ghim, bên mở đọc xong thì gọi `consume`. */
   result: LatLng | null;
-  start: (initial?: LatLng | null) => void;
+  start: (initial?: LatLng | null, owner?: PinPickOwner) => void;
   cancel: () => void;
   confirm: (point: LatLng) => void;
-  consume: () => LatLng | null;
+  consume: (expectedOwner?: PinPickOwner) => LatLng | null;
 }
 
 export const usePinPickStore = create<PinPickState>((set, get) => ({
   active: false,
+  owner: null,
   initial: null,
   result: null,
-  start: (initial = null) => set({ active: true, initial, result: null }),
-  cancel: () => set({ active: false, initial: null }),
+  start: (initial = null, owner = 'place') => set({ active: true, owner, initial, result: null }),
+  cancel: () => set({ active: false, owner: null, initial: null }),
   confirm: (point) => set({ active: false, initial: null, result: point }),
-  consume: () => {
-    const r = get().result;
-    if (r) set({ result: null });
-    return r;
+  consume: (expectedOwner) => {
+    const { result, owner } = get();
+    if (!result) return null;
+    if (expectedOwner && owner !== expectedOwner) return null;
+    set({ result: null, owner: null });
+    return result;
   },
 }));

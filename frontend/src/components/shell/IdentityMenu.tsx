@@ -207,6 +207,8 @@ export interface IdentityMenuProps {
   scheduleCount: number;
   /** Link cũ `?tab=group`: mở sẵn menu. */
   defaultOpen?: boolean;
+  /** Chuyển sang tab bản đồ khi chọn vị trí xuất phát trên bản đồ. */
+  onRevealMap?: () => void;
 }
 
 export const IdentityMenu: React.FC<IdentityMenuProps> = ({
@@ -217,6 +219,7 @@ export const IdentityMenu: React.FC<IdentityMenuProps> = ({
   placesCount,
   scheduleCount,
   defaultOpen = false,
+  onRevealMap,
 }) => {
   const { t } = useTranslation();
   const { lang } = useLanguage();
@@ -249,7 +252,12 @@ export const IdentityMenu: React.FC<IdentityMenuProps> = ({
 
   return (
     <>
-    <OriginSetting room={room} isOpen={originOpen} onClose={() => setOriginOpen(false)} />
+    <OriginSetting
+      room={room}
+      isOpen={originOpen}
+      onClose={() => setOriginOpen(false)}
+      onRevealMap={onRevealMap}
+    />
       <PanelHost
         title={t('identity.menuTitle')}
         open={open}

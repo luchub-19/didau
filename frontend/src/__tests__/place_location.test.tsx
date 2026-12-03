@@ -9,6 +9,7 @@ import { locateApi } from '../services/api/locateApi';
 import { usePinPickStore } from '../store/usePinPickStore';
 import { domainOf, formatCoords, looksLikeUrl, shortNominatimAddress } from '../room/placeLocation';
 import { LocationField } from '../components/places/LocationField';
+import { PinPickOverlay } from '../components/map/PinPickOverlay';
 import { PlaceForm } from '../components/places';
 
 beforeAll(() => {
@@ -17,7 +18,7 @@ beforeAll(() => {
 afterEach(() => {
   server.resetHandlers();
   resetMockDb();
-  usePinPickStore.setState({ active: false, initial: null, result: null });
+  usePinPickStore.setState({ active: false, owner: null, initial: null, result: null });
 });
 afterAll(() => {
   server.close();
@@ -86,7 +87,30 @@ describe('usePinPickStore', () => {
   it('cancel không để lại kết quả', () => {
     usePinPickStore.getState().start();
     usePinPickStore.getState().cancel();
-    expect(usePinPickStore.getState()).toMatchObject({ active: false, result: null });
+    expect(usePinPickStore.getState()).toMatchObject({ active: false, owner: null, result: null });
+  });
+
+  it('owner origin và place tách biệt khi consume', () => {
+    usePinPickStore.getState().start(null, 'origin');
+    usePinPickStore.getState().confirm({ lat: 10.77, lng: 106.69 });
+    expect(usePinPickStore.getState().consume('place')).toBeNull();
+    expect(usePinPickStore.getState().consume('origin')).toEqual({ lat: 10.77, lng: 106.69 });
+    expect(usePinPickStore.getState().consume('origin')).toBeNull();
+  });
+
+  it('PinPickOverlay ở chế độ origin render con trỏ giữa màn hình và popup bấm OK', () => {
+    const fakeMap = { jumpTo: () => {}, getZoom: () => 14, getCenter: () => ({ lat: 10.77, lng: 106.7 }) };
+    const html = renderToStaticMarkup(
+      <PinPickOverlay
+        map={fakeMap as never}
+        mapError={false}
+        source={{ active: true, owner: 'origin', initial: null }}
+      />,
+    );
+    expect(html).toContain('data-testid="origin-pin-crosshair"');
+    expect(html).toContain('data-testid="origin-pin-popup"');
+    expect(html).toContain('data-testid="pin-pick-confirm"');
+    expect(html).toContain('OK');
   });
 });
 

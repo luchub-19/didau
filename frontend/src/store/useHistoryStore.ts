@@ -10,7 +10,9 @@ import type { ActivityItem } from '../room/activities';
 const isMockMode = import.meta.env.VITE_ENABLE_MOCK === 'true';
 
 const STORAGE_PREFIX = 'tripper.room.history.v1.';
+const SEEN_STORAGE_PREFIX = 'tripper.room.history.seen.v1.';
 const MAX_ENTRIES = 120;
+const MAX_SEEN_IDS = 240;
 
 export function formatHistoryTimeLabel(iso: string): string {
   const d = new Date(iso);
@@ -54,6 +56,8 @@ export interface RevertHistoryOptions {
 interface HistoryState {
   roomId: string | null;
   entries: HistoryEntry[];
+  seenIds: string[];
+  unreadCount: number;
   isLoading: boolean;
   revertingId: string | null;
 
@@ -65,6 +69,7 @@ interface HistoryState {
     opts: RevertHistoryOptions,
   ) => Promise<{ entry: HistoryEntry; scheduleRestored: boolean; placeRestored: boolean; placeRemovedId: string | null }>;
   receiveRealtimeEntry: (entry: HistoryEntry) => void;
+  markAllRead: (roomId: string) => void;
   reset: () => void;
 }
 
@@ -92,6 +97,53 @@ function writeCached(roomId: string, entries: HistoryEntry[]): void {
   }
 }
 
+function dedupeIds(ids: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const id of ids) {
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+    if (out.length >= MAX_SEEN_IDS) break;
+  }
+  return out;
+}
+
+function readSeenIds(roomId: string): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(`${SEEN_STORAGE_PREFIX}${roomId}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? dedupeIds(parsed.filter((item): item is string => typeof item === 'string'))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeSeenIds(roomId: string, ids: readonly string[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      `${SEEN_STORAGE_PREFIX}${roomId}`,
+      JSON.stringify(dedupeIds(ids)),
+    );
+  } catch {
+    // Ignore storage quota restrictions
+  }
+}
+
+function countUnread(entries: readonly HistoryEntry[], seenIds: readonly string[]): number {
+  const seenSet = new Set(seenIds);
+  let count = 0;
+  for (const entry of entries) {
+    if (!seenSet.has(entry.id)) count += 1;
+  }
+  return count;
+}
+
 function makeTempId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return `local-${crypto.randomUUID()}`;
@@ -114,12 +166,21 @@ function mergeEntries(primary: readonly HistoryEntry[], secondary: readonly Hist
 export const useHistoryStore = create<HistoryState>((set, get) => ({
   roomId: null,
   entries: [],
+  seenIds: [],
+  unreadCount: 0,
   isLoading: false,
   revertingId: null,
 
   fetchHistory: async (roomId) => {
     const cached = readCached(roomId);
-    set({ roomId, entries: cached, isLoading: true });
+    const seen = readSeenIds(roomId);
+    set({
+      roomId,
+      entries: cached,
+      seenIds: seen,
+      unreadCount: countUnread(cached, seen),
+      isLoading: true,
+    });
     if (isMockMode) {
       set({ isLoading: false });
       return;
@@ -130,7 +191,13 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
       if (get().roomId !== roomId) return;
       const merged = mergeEntries(serverEntries, readCached(roomId).filter((e) => e.id.startsWith('local-')));
       writeCached(roomId, merged);
-      set({ entries: merged, isLoading: false });
+      const latestSeen = get().roomId === roomId ? get().seenIds : readSeenIds(roomId);
+      set({
+        entries: merged,
+        seenIds: latestSeen,
+        unreadCount: countUnread(merged, latestSeen),
+        isLoading: false,
+      });
     } catch {
       if (get().roomId === roomId) {
         set({ isLoading: false });
@@ -158,8 +225,14 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
     const current = get().roomId === roomId ? get().entries : readCached(roomId);
     const nextLocal = mergeEntries([optimistic], current);
     writeCached(roomId, nextLocal);
+    const seen = get().roomId === roomId ? get().seenIds : readSeenIds(roomId);
     if (get().roomId === roomId || get().roomId === null) {
-      set({ roomId, entries: nextLocal });
+      set({
+        roomId,
+        entries: nextLocal,
+        seenIds: seen,
+        unreadCount: countUnread(nextLocal, seen),
+      });
     }
 
     if (isMockMode) return;
@@ -172,8 +245,18 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
       const latest = get().roomId === roomId ? get().entries : readCached(roomId);
       const replaced = mergeEntries([saved], latest.filter((e) => e.id !== tempId));
       writeCached(roomId, replaced);
+      const latestSeen = get().roomId === roomId ? get().seenIds : readSeenIds(roomId);
+      let nextSeen = latestSeen;
+      if (latestSeen.includes(tempId)) {
+        nextSeen = dedupeIds([saved.id, ...latestSeen.filter((id) => id !== tempId)]);
+        writeSeenIds(roomId, nextSeen);
+      }
       if (get().roomId === roomId) {
-        set({ entries: replaced });
+        set({
+          entries: replaced,
+          seenIds: nextSeen,
+          unreadCount: countUnread(replaced, nextSeen),
+        });
       }
     } catch {
       // Keep local optimistic entry if backend is unavailable
@@ -225,7 +308,14 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
         const latest = get().roomId === roomId ? get().entries : readCached(roomId);
         const merged = mergeEntries([localEntry], latest);
         writeCached(roomId, merged);
-        set({ roomId, entries: merged, revertingId: null });
+        const latestSeen = get().roomId === roomId ? get().seenIds : readSeenIds(roomId);
+        set({
+          roomId,
+          entries: merged,
+          seenIds: latestSeen,
+          unreadCount: countUnread(merged, latestSeen),
+          revertingId: null,
+        });
         return {
           entry: localEntry,
           scheduleRestored: false,
@@ -246,7 +336,14 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
       const latest = get().roomId === roomId ? get().entries : readCached(roomId);
       const merged = mergeEntries([res.entry], latest);
       writeCached(roomId, merged);
-      set({ roomId, entries: merged, revertingId: null });
+      const latestSeen = get().roomId === roomId ? get().seenIds : readSeenIds(roomId);
+      set({
+        roomId,
+        entries: merged,
+        seenIds: latestSeen,
+        unreadCount: countUnread(merged, latestSeen),
+        revertingId: null,
+      });
 
       return {
         entry: res.entry,
@@ -264,6 +361,8 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
     const state = get();
     if (state.roomId && state.roomId !== entry.room_id) return;
     const entryMs = new Date(entry.created_at).getTime();
+    const removedLocalSeenIds: string[] = [];
+    const currentSeen = state.roomId === entry.room_id ? state.seenIds : readSeenIds(entry.room_id);
     // Deduplicate against optimistic local-* entry created by ourselves seconds earlier
     const filtered = state.entries.filter((existing) => {
       if (existing.id === entry.id) return false;
@@ -274,14 +373,41 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
         existing.member_id === entry.member_id &&
         Math.abs(new Date(existing.created_at).getTime() - entryMs) < 5000
       ) {
+        if (currentSeen.includes(existing.id)) {
+          removedLocalSeenIds.push(existing.id);
+        }
         return false;
       }
       return true;
     });
     const next = mergeEntries([entry], filtered);
     writeCached(entry.room_id, next);
-    set({ roomId: entry.room_id, entries: next });
+    let nextSeen = currentSeen;
+    if (removedLocalSeenIds.length > 0) {
+      nextSeen = dedupeIds([
+        entry.id,
+        ...currentSeen.filter((id) => !removedLocalSeenIds.includes(id)),
+      ]);
+      writeSeenIds(entry.room_id, nextSeen);
+    }
+    set({
+      roomId: entry.room_id,
+      entries: next,
+      seenIds: nextSeen,
+      unreadCount: countUnread(next, nextSeen),
+    });
   },
 
-  reset: () => set({ roomId: null, entries: [], isLoading: false, revertingId: null }),
+  markAllRead: (roomId) => {
+    const state = get();
+    const currentEntries = state.roomId === roomId ? state.entries : readCached(roomId);
+    const currentSeen = state.roomId === roomId ? state.seenIds : readSeenIds(roomId);
+    const nextSeen = dedupeIds([...currentEntries.map((e) => e.id), ...currentSeen]);
+    writeSeenIds(roomId, nextSeen);
+    if (state.roomId === roomId || state.roomId === null) {
+      set({ roomId, seenIds: nextSeen, unreadCount: 0 });
+    }
+  },
+
+  reset: () => set({ roomId: null, entries: [], seenIds: [], unreadCount: 0, isLoading: false, revertingId: null }),
 }));

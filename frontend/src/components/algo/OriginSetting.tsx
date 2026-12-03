@@ -1,16 +1,15 @@
 // "Xuất phát từ đâu?" (DESIGN gđ6 §8, CR-11): hàng trong menu avatar + Sheet nhỏ.
 // Chia sẻ là TUỲ CHỌN. Nhóm chỉ thấy khu vực trung tâm; toạ độ của mình chỉ đi lên server, không hiện lại ở đâu cả.
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Member, OriginVisibility, Poi, Room } from '../../types';
+import type { Member, OriginVisibility, Room, SelfMember } from '../../types';
 import { Button, Sheet, toast } from '../ui';
 import { CaretDown, Compass, Eye, MapPin, ShieldCheck } from '../ui/Icon';
-import { MapSearchBox } from '../map/MapSearchBox';
 import { useAlgoStore } from '../../store/useAlgoStore';
-import { useMapStore } from '../../store/useMapStore';
+import { usePinPickStore } from '../../store/usePinPickStore';
 import { useRoomStore } from '../../store/useRoomStore';
 import { describeApiError } from '../../i18n/serverText';
-import { locateOnce, originStatus, searchCenter, type GeoFailure } from '../../room/origin';
+import { locateOnce, originStatus, type GeoFailure } from '../../room/origin';
 
 /* ---------- Hàng trong menu ---------- */
 
@@ -58,6 +57,8 @@ export interface OriginSettingProps {
   onClose: () => void;
   /** Bước bắt buộc hỏi nơi xuất phát khi vào/tạo phòng để tính toán điểm hẹn. */
   required?: boolean;
+  /** Đưa người dùng sang tab Bản đồ khi mở chế độ chọn điểm xuất phát trên bản đồ. */
+  onRevealMap?: () => void;
 }
 
 type Busy = null | 'locating' | 'saving';
@@ -97,15 +98,18 @@ export const OriginSetting: React.FC<OriginSettingProps> = ({
   isOpen,
   onClose,
   required = false,
+  onRevealMap,
 }) => {
   const { t } = useTranslation();
-  const me = useRoomStore((s) => s.currentMember);
+  const me = useRoomStore((s) => s.currentMember) as SelfMember | null;
   const updateMyOrigin = useRoomStore((s) => s.updateMyOrigin);
   const setOriginLabel = useAlgoStore((s) => s.setOriginLabel);
-  const clearSearch = useMapStore((s) => s.clearSearch);
+  const pinActive = usePinPickStore((s) => s.active);
+  const pinOwner = usePinPickStore((s) => s.owner);
+  const pinResult = usePinPickStore((s) => s.result);
+  const pickingOrigin = pinActive && pinOwner === 'origin';
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
-  const [showSearch, setShowSearch] = useState(false);
   const [visibility, setVisibility] = useState<OriginVisibility>(me?.origin_visibility ?? 'HIDDEN');
   const shared = originStatus(me) === 'shared';
 
@@ -115,31 +119,54 @@ export const OriginSetting: React.FC<OriginSettingProps> = ({
     }
   }, [me?.origin_visibility]);
 
-  const close = () => {
-    clearSearch();
+  const close = useCallback(() => {
     setError(null);
-    setShowSearch(false);
     onClose();
-  };
+  }, [onClose]);
 
-  const save = async (
-    point: { lat: number; lng: number } | null,
-    label: string | null,
-    nextVisibility: OriginVisibility = visibility,
-  ) => {
-    setBusy('saving');
-    setError(null);
-    try {
-      await updateMyOrigin(room.id, point, nextVisibility);
-      setOriginLabel(label);
-      toast.success(point ? t('algo.origin.saved') : t('algo.origin.cleared'));
-      close();
-    } catch (err: unknown) {
-      setError(describeApiError(err, t, 'UPDATE_ORIGIN_FAILED'));
-    } finally {
-      setBusy(null);
+  const save = useCallback(
+    async (
+      point: { lat: number; lng: number } | null,
+      label: string | null,
+      nextVisibility: OriginVisibility = visibility,
+    ) => {
+      setBusy('saving');
+      setError(null);
+      try {
+        await updateMyOrigin(room.id, point, nextVisibility);
+        setOriginLabel(label);
+        toast.success(point ? t('algo.origin.saved') : t('algo.origin.cleared'));
+        close();
+      } catch (err: unknown) {
+        setError(describeApiError(err, t, 'UPDATE_ORIGIN_FAILED'));
+      } finally {
+        setBusy(null);
+      }
+    },
+    [room.id, updateMyOrigin, setOriginLabel, t, close, visibility],
+  );
+
+  // Khi người dùng chỉnh xong con trỏ trên bản đồ và bấm OK → lưu toạ độ xuất phát tại tâm đó
+  useEffect(() => {
+    if (!pinResult || !isOpen) return;
+    const point = usePinPickStore.getState().consume('origin');
+    if (point) {
+      void save(point, t('algo.origin.pinLabel'), visibility);
     }
-  };
+  }, [pinResult, isOpen, save, t, visibility]);
+
+  // Nếu modal bị đóng hoặc unmount trong lúc đang chọn trên bản đồ → huỷ chế độ ghim
+  useEffect(() => {
+    const st = usePinPickStore.getState();
+    if (!isOpen && st.active && st.owner === 'origin') st.cancel();
+  }, [isOpen]);
+  useEffect(
+    () => () => {
+      const st = usePinPickStore.getState();
+      if (st.active && st.owner === 'origin') st.cancel();
+    },
+    [],
+  );
 
   const selectVisibility = async (nextVisibility: OriginVisibility) => {
     setVisibility(nextVisibility);
@@ -171,11 +198,19 @@ export const OriginSetting: React.FC<OriginSettingProps> = ({
     }
   };
 
-  const pick = (poi: Poi) => void save({ lat: poi.lat, lng: poi.lng }, poi.name, visibility);
+  const startPickOnMap = () => {
+    setError(null);
+    const initial =
+      me && typeof me.origin_lat === 'number' && typeof me.origin_lng === 'number'
+        ? { lat: me.origin_lat, lng: me.origin_lng }
+        : null;
+    usePinPickStore.getState().start(initial, 'origin');
+    onRevealMap?.();
+  };
 
   return (
     <Sheet
-      isOpen={isOpen}
+      isOpen={isOpen && !pickingOrigin}
       onClose={close}
       dismissible={!required}
       title={required ? t('algo.origin.requiredTitle') : t('algo.origin.sheetTitle')}
@@ -233,25 +268,18 @@ export const OriginSetting: React.FC<OriginSettingProps> = ({
           </p>
         )}
 
-        {/* Tuỳ chọn phụ: tìm địa điểm */}
+        {/* Tuỳ chọn phụ: chọn một vị trí trên bản đồ */}
         <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 pt-1 text-caption">
           <button
             type="button"
-            onClick={() => setShowSearch((v) => !v)}
+            onClick={startPickOnMap}
             disabled={busy !== null}
-            aria-expanded={showSearch}
-            data-testid="origin-toggle-search"
+            data-testid="origin-pick-on-map"
             className="text-ink-2 underline underline-offset-2 transition-colors hover:text-ink disabled:opacity-50"
           >
-            {t('algo.origin.searchLabel')}
+            {t('algo.origin.pickOnMapLabel')}
           </button>
         </div>
-
-        {showSearch && (
-          <div className="pt-1" data-testid="origin-search-panel">
-            <MapSearchBox getCenter={() => searchCenter(room, me)} city={room.city} onPick={pick} />
-          </div>
-        )}
 
         {shared && !required && (
           <Button

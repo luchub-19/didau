@@ -568,6 +568,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
           placesCount={places.length}
           scheduleCount={schedule.length}
           defaultOpen={openedFromGroupLink}
+          onRevealMap={handleRevealMap}
         />
       }
     >
@@ -575,6 +576,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
         room={room}
         isOpen={currentMember != null && !hasMyOrigin(currentMember)}
         onClose={() => {}}
+        onRevealMap={handleRevealMap}
         required
       />
       {/* Bo cuc linh hoat 2 cot <-> 3 cot khi mo Focus Discussion (T2.1) */}
