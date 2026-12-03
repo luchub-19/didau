@@ -560,6 +560,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                 <div className="flex items-center gap-1.5 pt-0.5">
                   <VoteButtons
                     variant="heart"
+                    showDislike
                     roomId={roomId}
                     placeId={place.id}
                     upvotes={place.upvotes ?? 0}

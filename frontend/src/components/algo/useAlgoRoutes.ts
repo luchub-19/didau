@@ -83,6 +83,8 @@ export function deriveChainSummary({ myOrigin, recommendedIds, places, myChain, 
 }
 
 export interface AlgoRoutesView {
+  /** Toạ độ vị trí của chính mình (CR-11: chỉ vẽ trên máy của mình ngay sau khi chia sẻ). */
+  myOrigin: LatLng | null;
   /** Quán đề xuất còn hiệu lực từ OMP + Layered DP đa chặng. */
   recommendedIds: string[];
   /** Dành cho trường hợp 1 chặng (K = 1). */
@@ -169,6 +171,7 @@ export function useAlgoRoutes(roomId: string | undefined): AlgoRoutesView {
   }, [enoughItems, scheduleRoutes, items, places]);
 
   return {
+    myOrigin,
     recommendedIds,
     mine,
     chain,

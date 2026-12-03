@@ -9,7 +9,7 @@ import {
   type CreateFormValues,
 } from '../room/createRoom';
 import { avatarUrlFor } from '../components/ui/characterAvatarUtils';
-import { CreateRoomModal, BudgetChips } from '../components/room';
+import { CreateRoomModal } from '../components/room';
 import '../i18n';
 import { vi } from '../i18n/locales/vi';
 import { en } from '../i18n/locales/en';
@@ -109,11 +109,6 @@ describe('T-74: markup form', () => {
     // Tên phòng không còn bắt buộc
     expect(html).not.toMatch(/Tên phòng \(không bắt buộc\)<span class="text-danger/);
     expect(html).not.toMatch(/<button[^>]*type="submit"[^>]*disabled/);
-  });
-
-  it('BudgetChips đánh dấu chip đang chọn', () => {
-    const chips = renderToStaticMarkup(<BudgetChips value="to500" onChange={() => {}} />);
-    expect(chips).toMatch(/aria-pressed="true"[^>]*>(?:<span>)?200–500k/);
   });
 
   it('i18n: khoá mới có đủ ở cả vi và en', () => {

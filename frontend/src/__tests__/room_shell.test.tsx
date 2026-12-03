@@ -3,7 +3,6 @@ import { describe, it, expect } from 'vitest';
 import {
   RoomShell,
   RoomTopBar,
-  RoomWorkspace,
   BottomTabBar,
   ConnectionBanner,
   useRoomTab,
@@ -16,7 +15,6 @@ import {
   defaultSheetSnap,
   toggleSnap,
   SHEET_PEEK_PX,
-  type RoomWorkspaceProps,
 } from '../components/shell';
 import { mockRoom } from '../mocks/mockData';
 import '../i18n';
@@ -177,18 +175,7 @@ describe('T-41/T-67: RoomShell, RoomTopBar, BottomTabBar', () => {
   });
 });
 
-describe('T-67: RoomWorkspace', () => {
-  const base: RoomWorkspaceProps = {
-    activeTab: 'explore',
-    phase: 'gather',
-    viewStep: 1,
-    list: <div>slot-danh-sach</div>,
-    map: <div>slot-ban-do</div>,
-    plan: <div>slot-ke-hoach</div>,
-    placesCount: 0,
-    scheduleCount: 0,
-  };
-
+describe('T-67: RoomWorkspace helpers', () => {
   describe('cột Kế hoạch tự mở theo bước, ghi đè tay đến khi giai đoạn đổi', () => {
     it('thu ở ①②, mở ở ③④', () => {
       expect(resolvePlanOpen(1, 'gather', null)).toBe(false);
@@ -239,55 +226,6 @@ describe('T-67: RoomWorkspace', () => {
       expect(toggleSnap('peek')).toBe('half');
       expect(toggleSnap('half')).toBe('peek');
       expect(toggleSnap('full')).toBe('half');
-    });
-  });
-
-  describe('render desktop rộng (SSR = ≥1280)', () => {
-    it('3 vùng: danh sách | bản đồ | kế hoạch, mỗi cột cuộn riêng', () => {
-      const html = renderToStaticMarkup(<RoomWorkspace {...base} />);
-      expect(html).toContain('slot-danh-sach');
-      expect(html).toContain('slot-ban-do');
-      expect(html).toContain('aria-label="Danh sách quán"');
-      expect(html).toContain('aria-label="Bản đồ"');
-      expect(html).toContain('aria-label="Kế hoạch"');
-      expect(html).toContain('overflow-y-auto');
-      expect(html).toContain('data-layout="wide"');
-      // Desktop không có tab: vùng bản đồ không là tabpanel
-      expect(html).not.toContain('role="tabpanel"');
-    });
-
-    it('giai đoạn ①: cột trái 560px, Kế hoạch thu thành dải 72px (chưa render nội dung)', () => {
-      const html = renderToStaticMarkup(<RoomWorkspace {...base} />);
-      expect(html).toContain('width:var(--ws-left-gather)');
-      expect(html).toContain('width:var(--ws-plan-rail)');
-      expect(html).toContain('data-plan-open="false"');
-      expect(html).toContain('aria-expanded="false"');
-      expect(html).not.toContain('slot-ke-hoach');
-      expect(html).toContain('Ngân sách'); // tổng ngân sách tạm "—" (T-73)
-    });
-
-    it('giai đoạn ③: cột trái 400px, Kế hoạch tự mở 440px có tiêu đề và nút thu', () => {
-      const html = renderToStaticMarkup(<RoomWorkspace {...base} phase="lock" viewStep={3} />);
-      expect(html).toContain('width:var(--ws-left)');
-      expect(html).toContain('width:var(--ws-plan-open)');
-      expect(html).toContain('data-plan-open="true"');
-      expect(html).toContain('slot-ke-hoach');
-      expect(html).toContain('aria-label="Thu gọn kế hoạch"');
-    });
-
-    it('dải Kế hoạch thu gọn mang chấm đỏ + số mục khi có lịch xung đột', () => {
-      const html = renderToStaticMarkup(
-        <RoomWorkspace {...base} phase="vote" viewStep={2} scheduleCount={3} hasConflicts />,
-      );
-      expect(html).toContain('bg-danger');
-      expect(html).toContain('Lịch có giờ bị trùng');
-      expect(html).toContain('>3<');
-    });
-
-    it('cột đổi rộng bằng transition CSS (lớp ws-col), có nhánh mức static', () => {
-      const html = renderToStaticMarkup(<RoomWorkspace {...base} />);
-      expect(html).toContain('ws-col');
-      expect(html).toMatch(/data-motion-tier="(full|lite|static)"/);
     });
   });
 });

@@ -18,6 +18,8 @@ export interface VoteButtonsProps {
    * `heart`: chỉ ♥ + số người muốn đi (thẻ quán ngang, DESIGN gđ5 §5) — "Không" nằm trong menu ⋯ của thẻ.
    */
   variant?: 'full' | 'heart';
+  /** Hiện nút 👎 Không ngay cạnh nút tim khi `variant="heart"`. */
+  showDislike?: boolean;
 }
 
 export const VoteButtons: React.FC<VoteButtonsProps> = ({
@@ -29,6 +31,7 @@ export const VoteButtons: React.FC<VoteButtonsProps> = ({
   currentUserVote = 0,
   disabled = false,
   variant = 'full',
+  showDislike = false,
 }) => {
   const { t } = useTranslation();
   const castVote = usePlaceStore((s) => s.castVote);
@@ -134,7 +137,7 @@ export const VoteButtons: React.FC<VoteButtonsProps> = ({
   };
 
   if (variant === 'heart') {
-    return (
+    const heartBtn = (
       <button
         type="button"
         onClick={handleUpvote}
@@ -160,6 +163,39 @@ export const VoteButtons: React.FC<VoteButtonsProps> = ({
           {upvotes}
         </span>
       </button>
+    );
+
+    if (!showDislike) return heartBtn;
+
+    return (
+      <div className="inline-flex items-center gap-0.5">
+        {heartBtn}
+        <button
+          type="button"
+          onClick={handleDownvote}
+          disabled={disabled || isSubmitting}
+          aria-pressed={isDownvoted}
+          aria-label={isDownvoted ? t('vote.cancelDisagree') : t('vote.disagree')}
+          title={isDownvoted ? t('vote.cancelDisagree') : t('vote.disagree')}
+          data-testid="vote-dislike"
+          className={`min-h-[44px] min-w-[40px] px-1.5 rounded-field inline-flex flex-col items-center justify-center gap-0.5 select-none transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-danger disabled:opacity-50 disabled:cursor-not-allowed ${
+            popButton === 'down' ? 'vote-pop' : ''
+          } ${
+            isDownvoted
+              ? 'text-danger bg-danger-soft/60'
+              : 'text-ink-2 [@media(hover:hover)]:hover:bg-surface-2 [@media(hover:hover)]:hover:text-ink'
+          }`}
+        >
+          <ThumbsDown size={20} weight={isDownvoted ? 'fill' : 'regular'} className="shrink-0 transition-transform active:scale-125" />
+          <span
+            className={`text-caption font-semibold tabular-nums leading-none inline-block ${
+              downvotesAnim === 'up' ? 'num-slide-up' : downvotesAnim === 'down' ? 'num-slide-down' : ''
+            }`}
+          >
+            {downvotes}
+          </span>
+        </button>
+      </div>
     );
   }
 

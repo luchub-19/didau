@@ -20,7 +20,7 @@ import { CreateRoomModal, JoinRoomModal, MemberList, InviteCard } from '../compo
 import { CategoryFilter, PlaceRow, PlaceForm, PlaceList } from '../components/places';
 
 // Voting components
-import { VoteButtons, VoteScoreBadge } from '../components/voting';
+import { VoteButtons } from '../components/voting';
 
 // Pages
 import { HomePage } from '../pages/HomePage';
@@ -281,13 +281,7 @@ describe('T-19: Frontend UI - Place Suggestion, Auto-category Badge & Place Card
 });
 
 describe('T-20: Frontend UI - Realtime Voting & Host TieBreak Modal', () => {
-  it('VoteScoreBadge và VoteButtons hiển thị điểm số và trạng thái vote', () => {
-    const scoreBadgeHtml = renderToStaticMarkup(
-      <VoteScoreBadge score={4} upvotes={5} downvotes={1} />,
-    );
-    expect(scoreBadgeHtml).toContain('+4');
-    expect(scoreBadgeHtml).toContain('(+5/-1)');
-
+  it('VoteButtons hiển thị điểm số, trạng thái vote và nút 👎 khi bật showDislike', () => {
     // Upvoted state (currentUserVote = 1) -> accent-soft active style
     const upvotedButtonsHtml = renderToStaticMarkup(
       <VoteButtons
@@ -315,6 +309,24 @@ describe('T-20: Frontend UI - Realtime Voting & Host TieBreak Modal', () => {
     );
     expect(downvotedButtonsHtml).toContain('bg-danger-soft');
     expect(downvotedButtonsHtml).toContain('-1');
+
+    // Compact heart + dislike on ActivityCard
+    const cardVoteHtml = renderToStaticMarkup(
+      <VoteButtons
+        variant="heart"
+        showDislike
+        roomId={mockRoom.id}
+        placeId={mockPlaces[0].id}
+        upvotes={2}
+        downvotes={3}
+        score={-1}
+        currentUserVote={-1}
+      />,
+    );
+    expect(cardVoteHtml).toContain('data-testid="vote-heart"');
+    expect(cardVoteHtml).toContain('data-testid="vote-dislike"');
+    expect(cardVoteHtml).toContain('text-danger');
+    expect(cardVoteHtml).toContain('>3<');
   });
 
   it('bỏ phiếu (+1) và hủy vote cập nhật điểm số qua store', async () => {
@@ -453,14 +465,6 @@ describe('T-45: Tab Quán (danh sách, lọc, vote, thêm quán)', () => {
       expect(html).toContain('5');
       expect(html).toContain('1');
       expect(html).toContain('aria-pressed="true"');
-    });
-
-    it('VoteScoreBadge hỗ trợ hiển thị điểm số có dấu cộng/trừ và render tĩnh an toàn', () => {
-      const html = renderToStaticMarkup(
-        <VoteScoreBadge score={7} upvotes={8} downvotes={1} />,
-      );
-      expect(html).toContain('+7');
-      expect(html).toContain('(+8/-1)');
     });
 
     it('PlaceRow ACCEPTED có icon Check vẽ ra qua checkmark-draw', () => {

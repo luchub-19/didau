@@ -16,7 +16,6 @@ export interface HomePageProps {
 
 /**
  * Trang chủ (gđ11): landing "Sài Gòn về đêm". Tạo phòng / Nhập mã / Vào lại phòng / Đăng nhập mở đúng modal thật của app.
- * Hero cũ (quả cầu gđ9) đã xoá ở cổng G2 (2026-11-27); gsap giữ cho `stage/reveal`.
  */
 export const HomePage: React.FC<HomePageProps> = ({ onNavigateToRoom }) => {
   const { t } = useTranslation();

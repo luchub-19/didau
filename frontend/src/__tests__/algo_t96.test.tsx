@@ -102,6 +102,17 @@ describe('buildRouteFeatures', () => {
     expect(fs[2].geometry.coordinates).toEqual([[p2.lng, p2.lat], [me.lng, me.lat]]);
   });
 
+  it('luôn vẽ ghim vị trí của chính mình khi đã chia sẻ, kể cả khi chưa có đề xuất OMP', () => {
+    const fs = feats(buildRouteFeatures([], null, null, me));
+    expect(fs).toEqual([
+      {
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [me.lng, me.lat] },
+        properties: { kind: 'home' },
+      },
+    ]);
+  });
+
   describe('vòng K ≥ 2 (mục 41): đường thật cho đoạn quán → quán', () => {
     const p2 = { lat: 10.785, lng: 106.71 };
     const p3 = { lat: 10.79, lng: 106.72 };

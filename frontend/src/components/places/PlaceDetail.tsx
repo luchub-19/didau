@@ -704,6 +704,7 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
               )}
               <span className="min-w-0 flex-1 truncate tabular-nums">
                 {t('place.row.wantCount', { count: existing.upvotes })}
+                {(existing.downvotes ?? 0) > 0 && ` · ${t('place.detail.dislikeCount', { count: existing.downvotes })}`}
               </span>
               {variant === 'panel' && (
                 <span className="flex shrink-0 items-center gap-1.5 text-caption text-ink-3" aria-hidden="true">
@@ -721,7 +722,11 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
                 disabled={isVotingDisabled || voting}
                 aria-pressed={existing.current_user_vote === -1}
                 data-testid="detail-vote-down"
-                className="min-w-[120px] shrink-0"
+                className={`min-w-[120px] shrink-0 ${
+                  existing.current_user_vote === -1
+                    ? '!border-danger/50 !bg-danger-soft !text-danger hover:!bg-danger-soft/80'
+                    : ''
+                }`}
                 leftIcon={
                   existing.current_user_vote === -1 ? <Check size={18} aria-hidden="true" /> : <X size={18} aria-hidden="true" />
                 }

@@ -63,6 +63,7 @@ export function buildRouteFeatures(
   mine: readonly MyRouteInput[],
   schedule: ScheduleRouteInput | null,
   chain: RecommendedChainInput | null = null,
+  myOrigin: LatLng | null = null,
 ): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature[] = [];
   let homeAdded = false;
@@ -112,13 +113,20 @@ export function buildRouteFeatures(
       features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [m.origin.lng, m.origin.lat] }, properties: { kind: 'home' } });
     }
   }
-  for (const leg of schedule?.legs ?? []) {
+    for (const leg of schedule?.legs ?? []) {
     const real = decoded(leg.shape);
     if (real) features.push(line(real, { kind: 'schedule', real: true }));
     else {
       const s = straight(schedule?.itemCoords.get(leg.from_item_id), schedule?.itemCoords.get(leg.to_item_id));
       if (s) features.push(line(s, { kind: 'schedule', real: false }));
     }
+  }
+  if (myOrigin && !homeAdded) {
+    features.push({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [myOrigin.lng, myOrigin.lat] },
+      properties: { kind: 'home' },
+    });
   }
   return { type: 'FeatureCollection', features };
 }
@@ -199,7 +207,7 @@ function install(map: MapLibreMap): void {
       type: 'circle',
       source: ALGO_ROUTE_SOURCE,
       filter: ['==', ['geometry-type'], 'Point'],
-      paint: { 'circle-radius': 6, 'circle-color': c.mine, 'circle-stroke-width': 2.5, 'circle-stroke-color': c.casing },
+      paint: { 'circle-radius': 7, 'circle-color': c.mine, 'circle-stroke-width': 2.5, 'circle-stroke-color': c.casing },
     },
     before,
   );

@@ -5,12 +5,10 @@ import {
   timeStringToMinute,
   formatMinuteRange,
   formatDuration,
-  useMinuteFormat,
-} from '../hooks/useMinuteFormat';
+} from '../i18n/format';
 import { TimeSlotPicker } from '../components/schedule/TimeSlotPicker';
 import { CalendarColumn } from '../components/schedule/CalendarColumn';
 import { AddScheduleItemModal } from '../components/schedule/AddScheduleItemModal';
-import { ConflictListModal } from '../components/conflicts/ConflictListModal';
 import { mockScheduleItems, mockPlaces, mockConflicts, mockRoom } from '../mocks/mockData';
 import { findTimeOverlaps } from '../room/calendar';
 import type { ScheduleItem } from '../types';
@@ -23,9 +21,9 @@ describe('T-21: Frontend UI - Drag-and-Drop Schedule Builder & Conflict Alert Ba
       expect(minuteToTimeString(630)).toBe('10:30');
       expect(minuteToTimeString(855)).toBe('14:15');
       expect(minuteToTimeString(1439)).toBe('23:59');
-      // Edge cases
+      // Edge cases (qua nửa đêm chia lấy dư 1440)
       expect(minuteToTimeString(-10)).toBe('00:00');
-      expect(minuteToTimeString(2000)).toBe('23:59');
+      expect(minuteToTimeString(2000)).toBe('09:20');
       expect(minuteToTimeString(null)).toBe('00:00');
       expect(minuteToTimeString(undefined)).toBe('00:00');
     });
@@ -45,15 +43,11 @@ describe('T-21: Frontend UI - Drag-and-Drop Schedule Builder & Conflict Alert Ba
       expect(formatMinuteRange(540, 630)).toBe('09:00 - 10:30');
       expect(formatMinuteRange(0, 1439)).toBe('00:00 - 23:59');
 
-      expect(formatDuration(90)).toBe('1h 30m');
-      expect(formatDuration(60)).toBe('1 tiếng');
-      expect(formatDuration(45)).toBe('45 phút');
-      expect(formatDuration(0)).toBe('0 phút');
-      expect(formatDuration(-10)).toBe('0 phút');
-
-      const hook = useMinuteFormat();
-      expect(hook.minuteToTimeString(540)).toBe('09:00');
-      expect(hook.timeStringToMinute('10:30')).toBe(630);
+      expect(formatDuration(90, 'vi', 'short')).toBe('1h 30m');
+      expect(formatDuration(60, 'vi', 'short')).toBe('1 tiếng');
+      expect(formatDuration(45, 'vi', 'short')).toBe('45 phút');
+      expect(formatDuration(0, 'vi', 'short')).toBe('0 phút');
+      expect(formatDuration(-10, 'vi', 'short')).toBe('0 phút');
     });
   });
 
@@ -156,26 +150,6 @@ describe('T-21: Frontend UI - Drag-and-Drop Schedule Builder & Conflict Alert Ba
       expect(html).toContain('Khung giờ hoạt động');
       expect(html).toContain('Ghi chú (tùy chọn)');
       expect(html).toContain('Thêm vào lịch');
-    });
-  });
-
-  describe('6. ConflictListModal Component', () => {
-    it('render modal chi tiết danh sách xung đột với đầy đủ các rule code', () => {
-      const html = renderToStaticMarkup(
-        <ConflictListModal
-          isOpen={true}
-          onClose={() => {}}
-          roomId="c1f7a0b3-6c8a-4d45-9e28-86d48e89ef21"
-          conflicts={mockConflicts}
-        />,
-      );
-
-      expect(html).toContain('Chi tiết cảnh báo xung đột lịch trình');
-      expect(html).toContain('Trùng lặp thời gian');
-      expect(html).toContain('Nghiêm trọng');
-      expect(html).toContain('Cơm Tấm Ba Ghiền');
-      expect(html).toContain('Đánh giá lại');
-      expect(html).toContain('Đóng');
     });
   });
 

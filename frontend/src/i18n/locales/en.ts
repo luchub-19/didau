@@ -242,6 +242,8 @@ export const en: Messages = {
       openInMaps: 'Open in Google Maps',
       website: 'Website',
       directions: 'Directions',
+      dislikeCount_one: '{{count}} no',
+      dislikeCount_other: '{{count}} no',
       keyHint: 'previous / next place',
       embedTitle: 'Google map: {{name}}',
       illustration: '{{category}} illustration',

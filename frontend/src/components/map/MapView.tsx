@@ -303,8 +303,8 @@ export function MapView({
 
   // Đường thật (Valhalla) hoặc nét đứt ước lượng: của mình + giữa các mục lịch
   const algoFeatures = useMemo(
-    () => buildRouteFeatures(algoRoutes.mine, algoRoutes.schedule, algoRoutes.chain),
-    [algoRoutes.mine, algoRoutes.schedule, algoRoutes.chain],
+    () => buildRouteFeatures(algoRoutes.mine, algoRoutes.schedule, algoRoutes.chain, algoRoutes.myOrigin),
+    [algoRoutes.mine, algoRoutes.schedule, algoRoutes.chain, algoRoutes.myOrigin],
   );
   useEffect(() => {
     if (!map || !mapReady) return;

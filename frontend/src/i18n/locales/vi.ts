@@ -240,6 +240,8 @@ export const vi = {
       openInMaps: 'Mở trong Google Maps',
       website: 'Trang của quán',
       directions: 'Chỉ đường',
+      dislikeCount_one: '{{count}} không',
+      dislikeCount_other: '{{count}} không',
       keyHint: 'quán trước / sau',
       embedTitle: 'Bản đồ Google: {{name}}',
       illustration: 'Minh hoạ {{category}}',
