@@ -971,6 +971,27 @@ Khi có lỗi (status $\ge 400$):
 - **Cập nhật**: không có sự kiện WS riêng — client gọi lại khi nhận `SCHEDULE_UPDATED`, `PLACE_UPDATED`.
 - **Error Codes**: `UNAUTHORIZED` (401), `ROOM_NOT_FOUND` (404).
 
+#### 41. Vòng đường của tôi qua nhiều quán (ROUTING-PLAN R4, D4)
+- **Method & Path**: `GET /api/v1/rooms/{room_id}/routes/me/chain?place_id=<uuid>&place_id=<uuid>…` (1–8 `place_id`, **theo đúng thứ tự đi**)
+- **Auth**: Header `X-Member-Token: <token>` (thành viên của phòng)
+- **Lý do thêm (không sửa mục 37)**: mục 37 chỉ trả nhà ↔ MỘT quán; vòng nhà → quán 1 → … → quán K → nhà cần cả đoạn quán → quán mà không có API nào trả (chỉ `schedule/routes` cho mục đã vào lịch). Repo không còn `CHANGE_REQUESTS.md` nên ghi lý do tại đây.
+- **Response 200 OK** (`ChainRoutes`):
+```json
+{
+  "place_ids": ["<q1>", "<q2>", "<q3>"],
+  "to_first": { "km": 6.214, "minutes": 15, "shape": "…", "source": "VALHALLA" },
+  "legs": [
+    { "from_place_id": "<q1>", "to_place_id": "<q2>", "km": 1.31, "minutes": 4, "shape": "…", "source": "VALHALLA" },
+    { "from_place_id": "<q2>", "to_place_id": "<q3>", "km": 2.05, "minutes": 6, "shape": null, "source": "ESTIMATE" }
+  ],
+  "from_last": { "km": 6.873, "minutes": 17, "shape": "…", "source": "VALHALLA" }
+}
+```
+- **Ý nghĩa**: `to_first` = nhà **người gọi** → quán đầu; `legs[i]` = quán i → quán i+1 (theo thứ tự gửi); `from_last` = quán cuối → nhà người gọi. Trường `km/minutes/shape/source` như mục 37. `place_ids` là danh sách đã dùng: quán lặp **liền nhau** (`a, a, b`) gộp thành một — không có `leg` rỗng, không gọi mạng cho cặp đó; một quán chỉ còn K = 1 ⇒ `legs = []`. Quay lại quán cũ không liền nhau (`a, b, a`) vẫn là hai đoạn thật.
+- **Nguồn**: tất cả đoạn đi qua MỘT lần tra cache DB/`/route` như mục 37; đoạn nào còn `ESTIMATE` ⇒ hẹn làm ấm nền. Mặc định (`ROUTING_PROVIDER` trống): ước lượng, `shape: null`, không gọi mạng. Client coi đoạn `shape: null` là "ước lượng" (vẽ thẳng nét đứt).
+- **Riêng tư (CR-11)**: hai đầu vòng chỉ là nhà của CHÍNH người gọi (chỉ vị trí tự chia sẻ, không dùng điểm hẹn host); đoạn quán → quán không chứa toạ độ ai; không trường toạ độ, không khoá cache.
+- **Error Codes**: `UNAUTHORIZED` (401), `ROOM_NOT_FOUND` (404), `PLACE_NOT_FOUND` (404, có quán không thuộc phòng), `NO_PLACE_COORDS` (404, có quán thiếu toạ độ), `NO_ORIGIN` (404, người gọi chưa chia sẻ vị trí), `VALIDATION_ERROR` (422: không có `place_id`, quá 8, hoặc không phải UUID). Kiểm theo thứ tự: quán trước, vị trí nhà sau (như mục 37).
+
 #### 39. Tìm toạ độ theo địa chỉ cho quán tự thêm (T4.2)
 - **Method & Path**: `GET /api/v1/rooms/{room_id}/locate/search?q=<địa chỉ>&city=<HCM|HN>`
 - **Auth**: Header `X-Member-Token: <token>` (thành viên của phòng)

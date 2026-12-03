@@ -1,6 +1,6 @@
 """Đường đi + làm ấm cache km (gđ7, CR-15 phần B, `docs/phase7/ALGORITHMS.md` §5, §7).
 
-- `RouteService`: `GET /routes/me` (chỉ đường của người gọi — CR-11) và `GET /schedule/routes` (giữa các quán).
+- `RouteService`: `GET /routes/me` + `/routes/me/chain` (chỉ đường của người gọi — CR-11) và `GET /schedule/routes` (giữa các quán).
 - Làm ấm: `warm_after_commit(repo, room_id)` gắn hook `after_commit` vào session của request; chỉ khi transaction
   commit xong mới tạo task nền (`RouteWarmer`) với session RIÊNG — tránh bẫy gđ6 T-87 (session riêng đọc dữ liệu chưa
   commit / chờ khoá hàng của request). Rollback → huỷ. Mỗi phòng tối đa một task; yêu cầu tới trong lúc chạy được
@@ -9,6 +9,7 @@
 """
 
 import asyncio
+import itertools
 import logging
 from collections.abc import Sequence
 from typing import Any
@@ -44,6 +45,8 @@ from app.repositories import (
 )
 from app.repositories.travel_leg_repo import get_session_factory
 from app.schemas.route import (
+    ChainRouteLeg,
+    ChainRoutesResponse,
     MyRoutesResponse,
     RouteLegOut,
     ScheduleRouteLeg,
@@ -284,6 +287,52 @@ class RouteService:
         if TravelSource.ESTIMATE in (go.leg.source, back.leg.source):
             request_warm(room_id)
         return MyRoutesResponse(place_id=place_id, to_place=_leg_out(go), to_home=_leg_out(back))
+
+    async def my_chain_routes(
+        self, room_id: UUID, member: Member, place_ids: Sequence[UUID]
+    ) -> ChainRoutesResponse:
+        """Vòng nhà người gọi → quán 1 → … → quán K → nhà người gọi, theo đúng thứ tự `place_ids` (đã validate 1–8).
+
+        Quán lặp LIỀN NHAU gộp thành một (không có đoạn rỗng). Mọi đoạn đi qua MỘT lần `routes_for`. Đoạn quán →
+        quán không chứa toạ độ ai; hai đầu vòng chỉ là nhà của người gọi (CR-11).
+        """
+        await self._room(room_id)
+        chain: list[UUID] = []
+        for pid in place_ids:
+            if not chain or chain[-1] != pid:
+                chain.append(pid)
+        coords: dict[UUID, Coord] = {}
+        for pid in chain:
+            if pid in coords:
+                continue
+            place: Place | None = await self.place_repo.get_by_id(pid)
+            if place is None or place.room_id != room_id:
+                raise PlaceNotFoundError(
+                    message="Không tìm thấy địa điểm được yêu cầu trong phòng này.",
+                    details={"place_id": str(pid), "room_id": str(room_id)},
+                )
+            dest = _coord(place.latitude, place.longitude)
+            if dest is None:
+                raise NoPlaceCoordsError(details={"place_id": str(pid)})
+            coords[pid] = dest
+        home = _coord(member.origin_lat, member.origin_lng)
+        if home is None:
+            raise NoOriginError()
+        stops = [coords[pid] for pid in chain]
+        pairs = [(home, stops[0]), *itertools.pairwise(stops), (stops[-1], home)]
+        routes = await routes_for(get_travel_estimator(), pairs)
+        if any(r.leg.source is TravelSource.ESTIMATE for r in routes):
+            request_warm(room_id)
+        first, *middle, last = routes
+        return ChainRoutesResponse(
+            place_ids=chain,
+            to_first=_leg_out(first),
+            legs=[
+                ChainRouteLeg(from_place_id=a, to_place_id=b, **_leg_out(r).model_dump())
+                for (a, b), r in zip(itertools.pairwise(chain), middle, strict=True)
+            ],
+            from_last=_leg_out(last),
+        )
 
     async def schedule_routes(self, room_id: UUID) -> ScheduleRoutesResponse:
         """Đường giữa các mục liên tiếp trên lịch ngày đầu (`day_offset = 0`, như ALGO-03)."""
