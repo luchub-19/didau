@@ -10,6 +10,11 @@ của host tới mọi quán có toạ độ đều `source=VALHALLA` và có `s
 muốn làm ấm đường của thành viên khác, đưa thêm `--token <TOKEN>` (lặp được) — mỗi người chỉ thấy đường của mình.
 
 Thoát 0 khi mọi đường đã ấm, 1 nếu còn ô ước lượng (Valhalla tắt / lỗi) — khi đó demo vẫn chạy bằng ước lượng.
+
+Flavor Stadia (docs/ROUTING-PLAN.md R3): làm ấm nền KHÔNG lấy hình dạng nhà ↔ quán nữa, nên chính script này lấy
+chúng — tốn 2 × số quán × số token × 20 credit ở lần đầu (đã có trong cache thì 0). Quán có toạ độ xa đường xe máy
+(vd Landmark 81) bị ma trận trả `null` (backend nhớ 24 giờ, không hỏi lại); km của nó chỉ có khi `/route` ở đây lấy
+được — nếu `/route` cũng lỗi thì script thoát 1 dù Stadia vẫn chạy. Xem dòng log "Làm ấm phòng" của backend.
 """
 
 import argparse

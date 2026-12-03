@@ -1,6 +1,7 @@
 // Lớp đường đi thật trên bản đồ (CR-15 mục 37/38, PLAN gđ7 quyết định 13 "(b)"):
 //  - đường của MÌNH: nhà mình → quán đề xuất (đậm) và quán → nhà mình (nhạt), luôn hiện khi có đề xuất (§5.4);
 //  - đường giữa các mục liên tiếp trên lịch, tự hiện khi lịch có ≥ 2 mục (§5.5).
+//  - vòng K ≥ 2 quán (mục 41): mỗi đoạn có `shape` vẽ đường thật, đoạn nào thiếu mới vẽ thẳng nét đứt;
 // Không bao giờ vẽ đường xuất phát từ nhà người khác (CR-11): server chỉ trả đường của người gọi, và FE chỉ dùng toạ
 // độ của chính mình (`currentMember`) cho nét ước lượng. `shape: null` (ước lượng) → nét đứt thẳng, không giả đường cong.
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
@@ -28,6 +29,8 @@ export interface RecommendedChainInput {
   origin: LatLng;
   stops: readonly LatLng[];
   toFirst: RouteLeg;
+  /** `legs[i]` = quán i → quán i+1 (mục 41); thiếu `shape` thì vẽ thẳng nét đứt. */
+  legs: readonly RouteLeg[];
   fromLast: RouteLeg;
 }
 
@@ -63,7 +66,7 @@ export function buildRouteFeatures(
 ): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature[] = [];
   let homeAdded = false;
-  if (chain && chain.stops.length >= 2) {
+  if (chain && chain.stops.length >= 1) {
     const first = chain.stops[0];
     const last = chain.stops[chain.stops.length - 1];
     const to = decoded(chain.toFirst.shape);
@@ -73,6 +76,11 @@ export function buildRouteFeatures(
       if (s) features.push(line(s, { kind: 'mine-to', real: false }));
     }
     for (let i = 0; i < chain.stops.length - 1; i++) {
+      const real = decoded(chain.legs[i]?.shape ?? null);
+      if (real) {
+        features.push(line(real, { kind: 'mine-leg', real: true }));
+        continue;
+      }
       const legLine = straight(chain.stops[i], chain.stops[i + 1]);
       if (legLine) features.push(line(legLine, { kind: 'mine-leg', real: false }));
     }

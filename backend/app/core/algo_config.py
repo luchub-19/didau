@@ -51,14 +51,39 @@ VALHALLA_MAX_PAIRS = 2500
 VALHALLA_COOLDOWN_S = 60.0
 """Sau một lỗi mạng/HTTP: không gọi Valhalla trong ngần ấy giây (PC tắt thì request không phải chờ timeout mãi)."""
 
+VALHALLA_COOLDOWN_429_S = 900.0
+"""Flavor stadia: sau HTTP 429 (hết credit tháng / quá tốc độ) nghỉ ngần ấy giây (đổi qua `Settings`)."""
+
+# Stadia Maps (R2, docs/ROUTING-PLAN.md §2): cùng dạng phản hồi Valhalla, khác đường dẫn/khoá/trần/giá
+STADIA_MAX_PAIRS = 625
+"""Trần ô (sources × targets) mỗi yêu cầu `matrix/v1` theo tài liệu Stadia (R1: 676 ô vẫn 200, nhưng đừng dựa vào)."""
+
+STADIA_ROUTE_CREDITS = 20
+"""Credit mỗi yêu cầu `route/v1`."""
+
+STADIA_MATRIX_CELL_CREDITS = 10
+"""Credit mỗi ô (nguồn × đích) của `matrix/v1`."""
+
+STADIA_DAILY_CREDITS = 6000
+"""Trần credit/ngày (giờ VN) trong process ≈ 200 000 credit gói Free / 31 ngày (đổi qua `Settings.VALHALLA_DAILY_CREDITS`)."""
+
 ROUTE_COORD_DECIMALS = 4
 """Làm tròn toạ độ khi làm khoá cache `travel_legs` (~11 m)."""
 
 ROUTE_WARM_SHAPE_LIMIT = 60
-"""Số đường (`/route`) tối đa lấy hình dạng trong một lần làm ấm; phần còn lại lấy khi có người xem."""
+"""Số đường (`/route`) tối đa lấy hình dạng trong một lần làm ấm; phần còn lại lấy khi có người xem.
+Flavor stadia (R3, D3): làm ấm chỉ lấy hình dạng chặng lịch; nhà ↔ quán lấy khi có người xem (`routes/me`)."""
 
 ROUTE_SHAPE_CONCURRENCY = 4
 """Số yêu cầu `/route` chạy song song."""
+
+ROUTE_WARM_MATRIX_CONCURRENCY = 4
+"""Số yêu cầu ma trận chạy song song khi làm ấm (R3: các cặp thiếu được chia thành nhiều hình chữ nhật đúng)."""
+
+ROUTE_NULL_CELL_TTL_S = 24 * 3600.0
+"""Ô ma trận Valhalla/Stadia trả lời `distance: null` (điểm xa đường xe máy, vd Landmark 81): nhớ trong RAM ngần ấy
+giây, làm ấm không hỏi lại (R3, đo 2026-12-03: mỗi điểm như vậy tốn ~2·(H+P)·10 credit MỖI lượt). Không ghi DB;
+khởi động lại thì quên. Yêu cầu lỗi/không phản hồi KHÔNG bị nhớ."""
 
 ROUTE_MEMORY_LIMIT = 20_000
 """Trần số chặng giữ trong RAM (bản sao cache DB cho phần đồng bộ); quá trần thì xoá sạch, đọc lại từ DB."""

@@ -17,6 +17,7 @@ from app.domain.patterns.itinerary.travel import (
     CachedEstimator,
     CachedLeg,
     DbCachedEstimator,
+    FetchStats,
     HaversineTravelEstimator,
     ILegStore,
     TravelSource,
@@ -24,6 +25,7 @@ from app.domain.patterns.itinerary.travel import (
     coord_key,
     get_travel_estimator,
     minutes_for_km,
+    plan_matrix_blocks,
     reset_travel_estimator,
 )
 
@@ -56,7 +58,11 @@ class FakeValhalla:
         empty: set[tuple[int, int]] | None = None,
         concise: bool = False,
         route_status: int = 200,
+        stadia: bool = False,
+        null_points: set[str] | None = None,
     ) -> None:
+        self.stadia = stadia
+        self.null_points = null_points or set()  # khoá điểm "xa đường": mọi ô vào/ra trả `distance: null`
         self.status, self.delay, self.exc = status, delay, exc
         self.empty = empty or set()
         self.concise = concise
@@ -73,7 +79,7 @@ class FakeValhalla:
         if self.exc:
             raise self.exc
         body = json.loads(request.content)
-        if request.url.path == "/route":
+        if request.url.path in ("/route", "/route/v1"):
             if self.route_status != 200:
                 return httpx.Response(self.route_status, json={"error": "x"})
             a, b = ((loc["lat"], loc["lon"]) for loc in body["locations"])
@@ -91,9 +97,15 @@ class FakeValhalla:
             return httpx.Response(self.status, json={"error": "Forbidden"})
         srcs = [(x["lat"], x["lon"]) for x in body["sources"]]
         dsts = [(x["lat"], x["lon"]) for x in body["targets"]]
+        nulls = {
+            (i, j)
+            for i, s in enumerate(srcs)
+            for j, t in enumerate(dsts)
+            if coord_key(s) in self.null_points or coord_key(t) in self.null_points
+        } | self.empty
         if self.concise:
             dist = [
-                [None if (i, j) in self.empty else km_of(s, t) for j, t in enumerate(dsts)]
+                [None if (i, j) in nulls else km_of(s, t) for j, t in enumerate(dsts)]
                 for i, s in enumerate(srcs)
             ]
             return httpx.Response(200, json={"sources_to_targets": {"distances": dist, "durations": dist}})
@@ -102,8 +114,8 @@ class FakeValhalla:
                 {
                     "from_index": i,
                     "to_index": j,
-                    "distance": None if (i, j) in self.empty else km_of(s, t),
-                    "time": None if (i, j) in self.empty else 300,
+                    "distance": None if (i, j) in nulls else km_of(s, t),
+                    "time": None if (i, j) in nulls else 300,
                 }
                 for j, t in enumerate(dsts)
             ]
@@ -265,6 +277,10 @@ def cached(fake: FakeValhalla | None = None, store: MemStore | None = None) -> D
     return DbCachedEstimator(store or MemStore(), fetcher=valhalla(fake) if fake else None)
 
 
+def k2(a, b) -> tuple[str, str]:
+    return (coord_key(a), coord_key(b))
+
+
 async def test_val11_amatrix_reads_cache_only_and_never_calls_network():
     fake = FakeValhalla()
     store = MemStore()
@@ -280,22 +296,31 @@ async def test_val11_amatrix_reads_cache_only_and_never_calls_network():
     assert store.reads == reads and est.leg(A, C).distance_km == 9.0
 
 
-async def test_val12_warm_uses_one_matrix_request_for_missing_pairs_only():
+def cells_asked(fake: FakeValhalla, path: str = "/sources_to_targets") -> list[tuple[str, str]]:
+    """Mọi ô (khoá nguồn, khoá đích) đã gửi đi trong các yêu cầu ma trận, giữ cả ô lặp."""
+    return [
+        (coord_key((s["lat"], s["lon"])), coord_key((t["lat"], t["lon"])))
+        for body in fake.bodies(path)
+        for s in body["sources"]
+        for t in body["targets"]
+    ]
+
+
+async def test_val12_warm_asks_exactly_the_missing_pairs():
     fake = FakeValhalla()
     store = MemStore()
     store.rows[(coord_key(A), coord_key(C))] = CachedLeg(coord_key(A), coord_key(C), 9.0)
     est = cached(fake, store)
     pairs = [(A, C), (C, A), (B, C), (C, B), (A, A), (C, C)]
     assert await est.warm(pairs) == 3  # (A,C) đã có; cặp trùng điểm bỏ qua
-    (body,) = fake.bodies("/sources_to_targets")
-    # Thiếu (C,A), (B,C), (C,B) → một hình chữ nhật {C, B} × {A, C, B}
-    assert {coord_key((x["lat"], x["lon"])) for x in body["sources"]} == {coord_key(C), coord_key(B)}
-    assert {coord_key((x["lat"], x["lon"])) for x in body["targets"]} == {coord_key(A), coord_key(C), coord_key(B)}
+    # Thiếu (C,A), (C,B), (B,C) → hai khối đúng {C} × {A, B} và {B} × {C} (R3) thay vì hình chữ nhật bao 2 × 3
+    assert sorted(cells_asked(fake)) == sorted([k2(C, A), k2(C, B), k2(B, C)])
+    assert len(fake.bodies("/sources_to_targets")) == 2
     assert store.rows[(coord_key(C), coord_key(A))].distance_km == km_of(C, A)
     assert store.rows[(coord_key(A), coord_key(C))].distance_km == 9.0  # không ghi đè số đã có
     # Không đối xứng: đi và về là hai dòng khác nhau
     assert store.rows[(coord_key(B), coord_key(C))].distance_km != store.rows[(coord_key(C), coord_key(B))].distance_km
-    assert await est.warm(pairs) == 0 and len(fake.requests) == 1  # đủ rồi: không gọi nữa
+    assert await est.warm(pairs) == 0 and len(fake.requests) == 2  # đủ rồi: không gọi nữa
 
 
 async def test_val13_warm_does_not_cache_errors_or_empty_cells():
@@ -392,3 +417,328 @@ def test_val20_valhalla_flag_builds_db_cached_estimator():
     assert get_travel_estimator(s) is est
     ro = get_travel_estimator(Settings(ROUTING_PROVIDER="Valhalla", _env_file=None))
     assert isinstance(ro, DbCachedEstimator) and not ro.can_fetch  # URL trống: chỉ đọc cache DB
+
+
+# ── Flavor Stadia (R2, docs/ROUTING-PLAN.md) ────────────────────────────────────────────────────────
+class Day:
+    def __init__(self) -> None:
+        from datetime import date
+
+        self.d = date(2026, 12, 3)
+
+    def __call__(self):
+        return self.d
+
+
+def stadia(fake: FakeValhalla, **kw) -> ValhallaEstimator:
+    kw.setdefault("flavor", "stadia")
+    return ValhallaEstimator("https://api.stadiamaps.test/", "stadia-secret", client=fake.client(), **kw)
+
+
+async def test_val21_stadia_paths_and_auth_header_never_in_url():
+    fake = FakeValhalla()
+    est = stadia(fake)
+    await est.amatrix([A, B], [C])
+    route = await est.aroute(A, C)
+    assert route is not None and route.leg.source is TravelSource.VALHALLA
+    assert [r.url.path for r in fake.requests] == ["/matrix/v1", "/route/v1"]
+    for r in fake.requests:
+        assert r.headers["Authorization"] == "Stadia-Auth stadia-secret"
+        assert "x-route-key" not in r.headers
+        assert r.url.query == b"" and "stadia-secret" not in str(r.url)
+    assert fake.bodies("/matrix/v1")[0]["costing"] == "motor_scooter"
+    assert fake.bodies("/route/v1")[0]["costing"] == "motor_scooter"
+
+
+async def test_val22_self_flavor_keeps_old_paths_and_header():
+    fake = FakeValhalla()
+    est = valhalla(fake)
+    assert est.flavor == "self"
+    await est.amatrix([A], [C])
+    await est.aroute(A, C)
+    assert [r.url.path for r in fake.requests] == ["/sources_to_targets", "/route"]
+    for r in fake.requests:
+        assert r.headers["X-Route-Key"] == "secret-key" and "authorization" not in r.headers
+    assert est.credits_used_today == 0  # self không tính credit
+    assert est.max_pairs == cfg.VALHALLA_MAX_PAIRS
+
+
+async def test_val23_stadia_429_long_cooldown_then_no_network():
+    clock = Clock()
+    fake = FakeValhalla(status=429)
+    est = stadia(fake, clock=clock, cooldown_s=60, cooldown_429_s=900)
+    m = await est.amatrix([A], [C])
+    assert m[0][0].source is TravelSource.ESTIMATE and len(fake.requests) == 1
+    clock.t += 61  # quá cooldown thường nhưng chưa tới cooldown 429
+    await est.amatrix([A], [C])
+    assert await est.aroute(A, C) is None
+    assert len(fake.requests) == 1
+    clock.t += 900
+    await est.amatrix([A], [C])
+    assert len(fake.requests) == 2
+
+
+async def test_val24_non_429_error_on_stadia_uses_short_cooldown():
+    clock = Clock()
+    fake = FakeValhalla(status=500)
+    est = stadia(fake, clock=clock, cooldown_s=60, cooldown_429_s=900)
+    await est.amatrix([A], [C])
+    clock.t += 61
+    await est.amatrix([A], [C])
+    assert len(fake.requests) == 2
+
+
+async def test_val25_self_flavor_429_keeps_short_cooldown():
+    clock = Clock()
+    fake = FakeValhalla(status=429)
+    est = valhalla(fake, clock=clock, cooldown_s=60)
+    await est.amatrix([A], [C])
+    clock.t += 61
+    await est.amatrix([A], [C])
+    assert len(fake.requests) == 2
+
+
+async def test_val26_daily_credit_cap_blocks_network_and_resets_next_day_vn():
+    fake = FakeValhalla()
+    day = Day()
+    est = stadia(fake, daily_credits=45, today=day)
+    # matrix 2×2 = 40 credit → vừa; route 20 → 60 > 45 ⇒ chặn
+    m = await est.amatrix([A, B], [C, D])
+    assert m[0][0].source is TravelSource.VALHALLA and est.credits_used_today == 40
+    assert await est.aroute(A, C) is None
+    assert len(fake.requests) == 1 and est.credits_used_today == 40
+    # matrix 1×1 = 10 credit vẫn vừa (40 + 10 > 45? = 50 > 45 ⇒ không) → chặn, trả ước lượng
+    m2 = await est.amatrix([A], [C])
+    assert m2[0][0].source is TravelSource.ESTIMATE and len(fake.requests) == 1
+    from datetime import timedelta
+
+    day.d += timedelta(days=1)
+    assert est.credits_used_today == 0
+    assert await est.aroute(A, C) is not None
+    assert est.credits_used_today == cfg.STADIA_ROUTE_CREDITS
+
+
+async def test_val27_credit_counts_route_20_and_matrix_10_per_cell():
+    fake = FakeValhalla()
+    est = stadia(fake, daily_credits=10_000, today=Day())
+    await est.amatrix([A, B, D], [A, C])  # 6 ô
+    await est.aroute(A, C)
+    assert est.credits_used_today == 6 * cfg.STADIA_MATRIX_CELL_CREDITS + cfg.STADIA_ROUTE_CREDITS == 80
+
+
+async def test_val28_credit_cap_is_cleared_by_self_flavor_ignoring_daily_credits():
+    fake = FakeValhalla()
+    est = valhalla(fake, daily_credits=0)
+    m = await est.amatrix([A], [C])
+    assert m[0][0].source is TravelSource.VALHALLA
+
+
+async def test_val29_stadia_matrix_30x30_split_in_requests_of_at_most_625_cells():
+    fake = FakeValhalla()
+    pts = [(10.70 + 0.003 * i, 106.60 + 0.002 * i) for i in range(30)]
+    est = stadia(fake, daily_credits=100_000)
+    m = await est.amatrix(pts, pts)
+    sizes = [(len(b["sources"]), len(b["targets"])) for b in fake.bodies("/matrix/v1")]
+    assert sizes == [(20, 30), (10, 30)] and all(r * c <= cfg.STADIA_MAX_PAIRS for r, c in sizes)
+    assert all(m[i][j].distance_km == km_of(pts[i], pts[j]) for i in range(30) for j in range(30))
+    assert est.credits_used_today == 900 * cfg.STADIA_MATRIX_CELL_CREDITS
+
+
+async def test_val30_stadia_matrix_wider_than_cap_returns_estimates_without_network():
+    fake = FakeValhalla()
+    est = stadia(fake)
+    pts = [(10.70 + 0.0001 * i, 106.60) for i in range(626)]
+    m = await est.amatrix([A], pts)
+    assert fake.requests == [] and m[0][0].source is TravelSource.ESTIMATE
+
+
+async def test_val31_unknown_flavor_falls_back_to_self():
+    est = ValhallaEstimator("http://x", flavor="nonsense")
+    assert est.flavor == "self"
+    assert ValhallaEstimator("http://x", flavor=" Stadia ").flavor == "stadia"
+
+
+def test_val32_flavor_settings_reach_estimator_and_change_singleton():
+    s = Settings(
+        ROUTING_PROVIDER="valhalla",
+        VALHALLA_URL="https://api.stadiamaps.com",
+        VALHALLA_KEY="k",
+        VALHALLA_FLAVOR="stadia",
+        VALHALLA_DAILY_CREDITS=1234,
+        VALHALLA_COOLDOWN_429_S=77,
+        _env_file=None,
+    )
+    est = get_travel_estimator(s)
+    f = est.fetcher
+    assert (f.flavor, f.daily_credits, f.cooldown_429_s) == ("stadia", 1234, 77)
+    assert get_travel_estimator(s) is est
+    other = Settings(**{**s.model_dump(), "VALHALLA_FLAVOR": "self"}, _env_file=None)
+    assert get_travel_estimator(other) is not est  # khoá singleton gồm biến mới
+    for field, value in (("VALHALLA_DAILY_CREDITS", 999), ("VALHALLA_COOLDOWN_429_S", 5.0)):
+        again = get_travel_estimator(Settings(**{**s.model_dump(), field: value}, _env_file=None))
+        assert again is not est
+        get_travel_estimator(s)
+    assert Settings(_env_file=None).VALHALLA_FLAVOR == "self"
+
+
+# ── Làm ấm tiết kiệm credit (R3, docs/ROUTING-PLAN.md D2) ───────────────────────────────────────────
+def grid_pts(n: int, lat0: float, lng0: float) -> list[tuple[float, float]]:
+    return [(round(lat0 + 0.0031 * i, 7), round(lng0 + 0.0017 * i, 7)) for i in range(n)]
+
+
+def room_pairs(homes, places) -> list:
+    """Đúng tập cặp `warm_room` gửi: nhà ↔ quán hai chiều + quán ↔ quán mọi cặp có hướng."""
+    return [pair for h in homes for p in places for pair in ((h, p), (p, h))] + [
+        (p, q) for p in places for q in places if p != q
+    ]
+
+
+HOMES5 = grid_pts(5, 10.80, 106.62)
+PLACES10 = grid_pts(10, 10.75, 106.68)
+NEW_PLACE = (10.7123456, 106.7345678)
+
+
+def test_val33_plan_blocks_cover_exactly_the_pairs_within_cap():
+    srcs = grid_pts(7, 10.70, 106.60)
+    dsts = grid_pts(9, 10.85, 106.75)
+    pairs = [(s, d) for i, s in enumerate(srcs) for j, d in enumerate(dsts) if (i + j) % 3 and i != 2]
+    pairs += [(srcs[2], d) for d in dsts]  # một nguồn có tập đích khác hẳn
+    pairs += pairs[:5] + [(A, A), ((10.77251, 106.69801), (10.77252, 106.69802))]  # lặp + trùng khoá: bỏ
+    for cap in (4, 6, 625):
+        blocks = plan_matrix_blocks(pairs, cap)
+        asked = [k2(s, d) for ss, dd in blocks for s in ss for d in dd]
+        assert len(asked) == len(set(asked))  # không cặp nào hỏi hai lần
+        assert set(asked) == {k2(a, b) for a, b in pairs if coord_key(a) != coord_key(b)}  # không ô thừa
+        assert all(len(ss) * len(dd) <= cap for ss, dd in blocks)
+    # Trần Stadia: 30 nguồn cùng 30 đích ⇒ 20×30 + 10×30; một nguồn 700 đích ⇒ cắt cột 625 + 75
+    sq = grid_pts(30, 10.70, 106.60)
+    far = grid_pts(30, 10.90, 106.80)
+    sizes = [(len(s), len(d)) for s, d in plan_matrix_blocks([(a, b) for a in sq for b in far], 625)]
+    assert sizes == [(20, 30), (10, 30)]
+    wide = [(A, (10.60 + 0.0002 * i, 106.50)) for i in range(700)]
+    assert [(len(s), len(d)) for s, d in plan_matrix_blocks(wide, 625)] == [(1, 625), (1, 75)]
+
+
+@pytest.mark.parametrize("flavor", ["stadia", "self"])
+async def test_val34_room_h5_p10_then_one_new_place_asks_exactly_190_then_30_cells(flavor):
+    fake = FakeValhalla()
+    store = MemStore()
+    fetcher = stadia(fake, today=Day()) if flavor == "stadia" else valhalla(fake)
+    est = DbCachedEstimator(store, fetcher=fetcher)
+    path = "/matrix/v1" if flavor == "stadia" else "/sources_to_targets"
+
+    first = FetchStats()
+    assert await est.warm(room_pairs(HOMES5, PLACES10), stats=first) == 190
+    # 2·H·P + P·(P−1) = 190 ô, không phải hình chữ nhật bao 15 × 15 = 225; 5 nhà cùng tập đích → 1 khối, mỗi quán 1 khối
+    assert (first.matrix_cells, first.matrix_requests, first.stadia_credits) == (190, 11, 1900)
+    assert len(store.rows) == 190  # flavor nào cũng làm ấm đủ mọi cặp
+    n_first = len(fake.bodies(path))
+
+    second = FetchStats()
+    assert await est.warm(room_pairs(HOMES5, [*PLACES10, NEW_PLACE]), stats=second) == 30
+    assert (second.matrix_cells, second.matrix_requests, second.stadia_credits) == (30, 2, 300)  # không 256
+    new_bodies = fake.bodies(path)[n_first:]
+    assert sorted((len(b["sources"]), len(b["targets"])) for b in new_bodies) == [(1, 15), (15, 1)]
+    asked = cells_asked(fake, path)
+    assert len(asked) == 220 and len(set(asked)) == 220  # cả hai lượt: không cặp nào hỏi hai lần
+    assert len(store.rows) == 220
+    if flavor == "stadia":
+        assert fetcher.credits_used_today == 2200
+    else:
+        assert fetcher.credits_used_today == 0
+    assert await est.warm(room_pairs(HOMES5, [*PLACES10, NEW_PLACE]), stats=FetchStats()) == 0
+    assert len(cells_asked(fake, path)) == 220  # đủ rồi: không ra mạng
+
+
+async def test_val35_failed_cells_are_not_cached_and_only_they_are_asked_again():
+    store = MemStore()
+    homes, places = HOMES5[:2], PLACES10[:3]
+    pairs = room_pairs(homes, places)  # 2·2·3 + 3·2 = 18 cặp; khối: {nhà} × quán, mỗi quán × (nhà + quán khác)
+    bad = FakeValhalla(empty={(0, 0)})  # ô đầu của MỖI yêu cầu rỗng (`distance: null`)
+    first = FetchStats()
+    est = DbCachedEstimator(store, fetcher=valhalla(bad))
+    saved = await est.warm(pairs, stats=first)
+    assert first.matrix_cells == 18 and saved == 18 - first.matrix_requests
+    missing = {k2(a, b) for a, b in pairs} - set(store.rows)
+    assert len(missing) == first.matrix_requests  # ô rỗng không ghi cache
+    same = FetchStats()
+    assert await est.warm(pairs, stats=same) == 0  # cùng process: ô null đang nhớ trong RAM, không hỏi lại
+    assert (same.matrix_cells, same.known_null) == (0, len(missing))
+
+    good = FakeValhalla()  # process mới (RAM trống): hỏi lại đúng các ô còn thiếu
+    again = FetchStats()
+    assert await DbCachedEstimator(store, fetcher=valhalla(good)).warm(pairs, stats=again) == len(missing)
+    assert set(cells_asked(good)) == missing and len(cells_asked(good)) == len(missing)
+    assert again.matrix_cells == len(missing)
+
+    # Cả yêu cầu lỗi (500) ⇒ không ghi gì, lần sau hỏi lại đủ
+    store2 = MemStore()
+    assert await DbCachedEstimator(store2, fetcher=valhalla(FakeValhalla(status=500))).warm(pairs) == 0
+    assert store2.rows == {}
+
+
+async def test_val36_warm_and_routes_count_stats_for_the_credit_log():
+    fake = FakeValhalla()
+    est = DbCachedEstimator(MemStore(), fetcher=stadia(fake, today=Day()))
+    stats = FetchStats()
+    await est.warm([(A, C), (B, C)], stats=stats)  # 1 khối 2 × 1
+    await est.routes([(A, C), (C, A), (A, C)], stats=stats)  # 2 route (trùng gộp)
+    await est.routes([(A, C)], stats=stats)  # có shape rồi: không route
+    assert (stats.matrix_cells, stats.matrix_requests, stats.routes) == (2, 1, 2)
+    assert stats.stadia_credits == 2 * 10 + 2 * 20 == est.fetcher.credits_used_today
+
+
+async def test_val37_null_cells_are_remembered_in_ram_not_asked_again_until_ttl():
+    clock = Clock()
+    x = (10.7953, 106.7218)  # "Landmark 81": mọi ô vào/ra null (đo thật 2026-12-03)
+    fake = FakeValhalla(null_points={coord_key(x)})
+    store = MemStore()
+    est = DbCachedEstimator(store, fetcher=stadia(fake, today=Day()), null_ttl_s=3600, clock=clock)
+    homes, places = HOMES5[:2], [*PLACES10[:3], x]
+    pairs = room_pairs(homes, places)  # 2·2·4 + 4·3 = 28 cặp, 2·(2+3) = 10 cặp chạm x
+    first = FetchStats()
+    assert await est.warm(pairs, stats=first) == 18
+    assert first.matrix_cells == 28 and first.known_null == 0
+    assert not any(coord_key(x) in key for key in store.rows)  # null không ghi DB
+
+    again = FetchStats()
+    n = len(fake.requests)
+    assert await est.warm(pairs, stats=again) == 0
+    assert len(fake.requests) == n and (again.matrix_cells, again.known_null) == (0, 10)  # không tốn credit
+    m = await est.amatrix([homes[0]], [x])
+    assert m[0][0].source is TravelSource.ESTIMATE  # vẫn hiện ước lượng như trước
+
+    # Thêm quán mới: chỉ hỏi 2·(H + P) = 2·(2 + 4) = 12 cặp của quán mới, KHÔNG hỏi lại 10 cặp null
+    new = FetchStats()
+    assert await est.warm(room_pairs(homes, [*places, NEW_PLACE]), stats=new) == 12 - 2  # quán mới ↔ x vẫn null
+    assert (new.matrix_cells, new.known_null) == (12, 10)
+
+    clock.t += 3601  # hết hạn nhớ ⇒ hỏi lại (Stadia có thể đã sửa dữ liệu)
+    late = FetchStats()
+    await est.warm(pairs, stats=late)
+    assert (late.matrix_cells, late.known_null) == (10, 0)
+
+
+async def test_val38_no_response_is_not_remembered_as_null():
+    clock = Clock()
+    store = MemStore()
+    pairs = [(A, C), (B, C)]
+    for fake, kw in (
+        (FakeValhalla(status=500), {}),  # lỗi HTTP
+        (FakeValhalla(), {"daily_credits": 0}),  # chạm trần credit: không ra mạng
+        (FakeValhalla(exc=httpx.ConnectError("x")), {}),
+    ):
+        est = DbCachedEstimator(store, fetcher=stadia(fake, today=Day(), cooldown_s=0, **kw), clock=clock)
+        assert await est.warm(pairs) == 0
+        stats = FetchStats()
+        await est.warm(pairs, stats=stats)
+        assert stats.known_null == 0 and stats.matrix_cells == 2  # lần sau hỏi lại đủ
+    # Phản hồi 200 nhưng không có `sources_to_targets` ⇒ cũng coi như không phản hồi
+    bad = stadia(FakeValhalla(), today=Day())
+
+    async def garbage(path, body):
+        return {"units": "kilometers"}
+
+    bad._post = garbage  # type: ignore[method-assign]
+    assert await bad.amatrix_cells([A], [C]) is None
+    assert await bad.amatrix_cells([A] * 30, [C] * 30) is None  # quá trần ô: không gọi

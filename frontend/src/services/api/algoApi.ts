@@ -1,5 +1,6 @@
 import apiClient from './client';
 import type {
+  ChainRoutes,
   GroupCenterResponse,
   MyRoutes,
   OmpRecommendRequest,
@@ -30,6 +31,15 @@ export const algoApi = {
   /** Mục 37: đường của chính mình nhà ↔ quán. 404 `NO_ORIGIN` khi mình chưa chia sẻ vị trí. */
   async getMyRoutes(roomId: string, placeId: string): Promise<MyRoutes> {
     const res = await apiClient.get<MyRoutes>(`/rooms/${roomId}/routes/me`, { params: { place_id: placeId } });
+    return res.data;
+  },
+
+  /** Mục 41: vòng nhà mình → quán 1 → … → quán K → nhà mình (1–8 quán, đúng thứ tự). 404 `NO_ORIGIN` khi chưa chia sẻ vị trí. */
+  async getMyChainRoutes(roomId: string, placeIds: readonly string[]): Promise<ChainRoutes> {
+    // `place_id` lặp lại nhiều lần (không phải `place_id[]`) nên dùng URLSearchParams
+    const params = new URLSearchParams();
+    for (const id of placeIds) params.append('place_id', id);
+    const res = await apiClient.get<ChainRoutes>(`/rooms/${roomId}/routes/me/chain`, { params });
     return res.data;
   },
 

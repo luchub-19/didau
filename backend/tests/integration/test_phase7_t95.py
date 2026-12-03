@@ -46,7 +46,7 @@ from app.services.websocket_manager import (
     reset_websocket_manager,
     set_websocket_manager,
 )
-from tests.unit.test_valhalla_estimator import FakeValhalla, km_of
+from tests.unit.test_valhalla_estimator import FakeValhalla, cells_asked, km_of
 
 engine = create_async_engine(get_settings().DATABASE_URL, poolclass=NullPool)
 Session = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
@@ -283,7 +283,8 @@ def test_val23_warm_runs_only_after_commit(client: TestClient, fake: FakeValhall
         await route_module.get_route_warmer().drain()
 
     asyncio.run(scenario())
-    assert len(fake.bodies("/sources_to_targets")) == 1
+    # Một lượt làm ấm, hỏi đúng hai cặp thiếu (R3: khối đúng, không hình chữ nhật bao 2 × 2)
+    assert sorted(cells_asked(fake)) == sorted([k(P1, P2), k(P2, P1)])
     rows = asyncio.run(_rows())
     assert {k(P1, P2), k(P2, P1)} <= rows.keys()
 
@@ -300,8 +301,9 @@ def test_val24_api_warms_routes_me_schedule_and_ties(client: TestClient, valhall
     p0 = _place(client, room, host, "Không toạ độ")
     _drain(client)
 
-    # Mỗi lần kích hoạt tối đa MỘT yêu cầu ma trận; đủ mọi cặp nhà ↔ quán hai chiều + quán ↔ quán
-    assert len(fake.bodies("/sources_to_targets")) <= 4
+    # Qua mọi lần kích hoạt: không cặp nào hỏi hai lần (R3); đủ mọi cặp nhà ↔ quán hai chiều + quán ↔ quán
+    asked = cells_asked(fake)
+    assert len(asked) == len(set(asked)) == 2 * 2 * 2 + 2
     rows = asyncio.run(_rows())
     for home in (HOST_HOME, BAO_HOME):
         for p in (P1, P2):
@@ -565,3 +567,46 @@ def test_val30_chain_default_flag_estimates_without_network(client: TestClient, 
     assert body["legs"][0]["km"] == round(est.leg(P1, P2).distance_km, 3)
     assert body["legs"][0]["source"] == "ESTIMATE" and body["legs"][0]["shape"] is None
     assert asyncio.run(_rows()) == {}
+
+
+# ── R3: làm ấm tiết kiệm credit Stadia (docs/ROUTING-PLAN.md D2, D3) ───────────────────────────────
+def test_val31_stadia_warm_shapes_only_schedule_legs_and_logs_credit(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    fake = FakeValhalla()
+    fetcher = ValhallaEstimator(
+        "https://api.stadiamaps.test", "k", client=fake.client(), cooldown_s=0, flavor="stadia"
+    )
+    est = DbCachedEstimator(SessionLegStore(Session), fetcher=fetcher)
+    monkeypatch.setattr(route_module, "get_travel_estimator", lambda: est)
+    monkeypatch.setattr(algo_module, "get_travel_estimator", lambda: est)
+    caplog.set_level("INFO", logger=route_module.logger.name)
+    room = _room(client)
+    host = room["host"]
+    _share(client, room, host, HOST_HOME)
+    p1 = _place(client, room, host, "Quán 1", P1)
+    p2 = _place(client, room, host, "Quán 2", P2)
+    _item(client, room, host, p1, 1080, 1140)
+    _item(client, room, host, p2, 1150, 1210)
+    _drain(client)
+    from uuid import UUID
+
+    client.portal.call(route_module.warm_room, UUID(room["id"]), Session)  # tạo mục lịch không tự hẹn làm ấm
+
+    # Km: 1 nhà × 2 quán hai chiều + 2 quán có hướng = 6 ô, mỗi ô hỏi đúng một lần qua mọi lượt làm ấm
+    asked = cells_asked(fake, "/matrix/v1")
+    assert sorted(asked) == sorted([k(HOST_HOME, P1), k(P1, HOST_HOME), k(HOST_HOME, P2), k(P2, HOST_HOME), k(P1, P2), k(P2, P1)])
+    # Hình dạng lúc làm ấm: CHỈ chặng lịch Quán 1 → Quán 2, không lấy nhà ↔ quán (D3)
+    routes = [tuple((x["lat"], x["lon"]) for x in b["locations"]) for b in fake.bodies("/route/v1")]
+    assert routes == [(P1, P2)]
+    rows = asyncio.run(_rows())
+    assert rows[k(P1, P2)].shape is not None and rows[k(HOST_HOME, P1)].shape is None
+    assert fetcher.credits_used_today == 6 * 10 + 1 * 20
+    lines = [r.getMessage() for r in caplog.records if "credit Stadia" in r.getMessage()]
+    assert lines and all("stadia" in line for line in lines)
+
+    # Người xem đường của mình mới lấy hình dạng nhà ↔ quán (2 route)
+    res = client.get(f"/api/v1/rooms/{room['id']}/routes/me", headers=host["h"], params={"place_id": p1})
+    assert res.status_code == 200, res.text
+    assert res.json()["to_place"]["shape"] == f"shape:{coord_key(HOST_HOME)}>{coord_key(P1)}"
+    assert len(fake.bodies("/route/v1")) == 3

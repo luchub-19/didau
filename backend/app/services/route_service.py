@@ -28,6 +28,7 @@ from app.domain.models.schedule import ScheduleItem
 from app.domain.patterns.itinerary.travel import (
     Coord,
     DbCachedEstimator,
+    FetchStats,
     ITravelTimeEstimator,
     Route,
     TravelSource,
@@ -119,12 +120,16 @@ async def warm_room(room_id: UUID, session_factory: Any = None) -> int:
     """Một lượt làm ấm cho phòng (session riêng, chỉ đọc dữ liệu đã commit). Trả số dòng km mới.
 
     Cặp cần: thành viên tự chia sẻ (+ điểm hẹn host, ALGO-04 dùng) ↔ quán hai chiều, quán ↔ quán (mọi cặp có hướng)
-    → MỘT yêu cầu ma trận. Rồi lấy hình dạng (tối đa `ROUTE_WARM_SHAPE_LIMIT`): chặng liên tiếp trên lịch trước,
-    sau đó nhà ↔ quán.
+    → `est.warm` chỉ hỏi đúng các cặp còn thiếu (R3, D2). Rồi lấy hình dạng (tối đa `ROUTE_WARM_SHAPE_LIMIT`): chặng
+    liên tiếp trên lịch trước, sau đó nhà ↔ quán — trừ flavor `stadia` (R3, D3): chỉ chặng lịch, đường nhà ↔ quán
+    lấy khi có người xem (`routes/me`, `routes/me/chain`) vì mỗi `/route` tốn 20 credit. Ô ma trận trả `null` được
+    nhớ trong RAM (`ROUTE_NULL_CELL_TTL_S`), không hỏi lại mỗi lượt. Log một dòng số ô + credit.
     """
     est = _fetching_estimator()
     if est is None:
         return 0
+    assert est.fetcher is not None  # `_fetching_estimator` chỉ trả estimator có fetcher
+    flavor = est.fetcher.flavor
     factory = session_factory or get_session_factory()
     async with factory() as session:
         room = await RoomRepository(session).get_by_id(room_id)
@@ -154,14 +159,31 @@ async def warm_room(room_id: UUID, session_factory: Any = None) -> int:
     pts = list(place_coords.values())
     home_pairs = [pair for h in homes for p in pts for pair in ((h, p), (p, h))]
     place_pairs = [(p, q) for p in pts for q in pts if p != q]
-    added = await est.warm(home_pairs + place_pairs)
+    stats = FetchStats()
+    added = await est.warm(home_pairs + place_pairs, stats=stats)
     sched_pairs = [
         (a.coord, b.coord)
         for a, b in consecutive_pairs(items)
         if a.coord is not None and b.coord is not None
     ]
-    await est.routes(sched_pairs + home_pairs, limit=cfg.ROUTE_WARM_SHAPE_LIMIT)
-    logger.info("Đã làm ấm đường đi phòng %s: %d chặng km mới", room_id, added)
+    shape_pairs = sched_pairs if flavor == "stadia" else sched_pairs + home_pairs
+    await est.routes(shape_pairs, limit=cfg.ROUTE_WARM_SHAPE_LIMIT, stats=stats)
+    logger.info(
+        "Làm ấm phòng %s (%s, %d nhà, %d quán): ma trận %d ô / %d yêu cầu, %d route ⇒ ~%d credit Stadia;"
+        " %d chặng km mới, %d ô null đang nhớ bỏ qua; hôm nay %d/%d credit",
+        room_id,
+        flavor,
+        len(homes),
+        len(pts),
+        stats.matrix_cells,
+        stats.matrix_requests,
+        stats.routes,
+        stats.stadia_credits,
+        added,
+        stats.known_null,
+        est.fetcher.credits_used_today,
+        est.fetcher.daily_credits,
+    )
     return added
 
 

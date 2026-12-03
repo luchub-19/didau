@@ -4,7 +4,7 @@ import { useAlgoStore } from '../../store/useAlgoStore';
 import { usePlaceStore } from '../../store/usePlaceStore';
 import { useRoomStore } from '../../store/useRoomStore';
 import { useScheduleStore } from '../../store/useScheduleStore';
-import type { LatLng, MyRoutes, Place, ScheduleItem } from '../../types';
+import type { ChainRoutes, LatLng, MyRoutes, OmpRecommendResponse, Place, ScheduleItem } from '../../types';
 import type { MyRouteInput, RecommendedChainInput, ScheduleRouteInput } from './RouteLayer';
 
 /** Lịch cần ≥ 2 mục ở ngày phòng mới có đường giữa quán (§5.5, cùng phạm vi mục 38). */
@@ -32,6 +32,56 @@ export interface RecommendedChainSummary extends RecommendedChainInput {
   estimated: boolean;
 }
 
+export interface ChainSummaryInput {
+  myOrigin: LatLng | null;
+  recommendedIds: readonly string[];
+  places: readonly Place[];
+  myChain: { key: string; routes: ChainRoutes } | null;
+  me: { id: string } | null;
+  omp: OmpRecommendResponse | null;
+}
+
+/** Hàm thuần (test được không cần React): ghép phản hồi mục 41 với toạ độ quán thành vòng để vẽ + chip tóm tắt. */
+export function deriveChainSummary({ myOrigin, recommendedIds, places, myChain, me, omp }: ChainSummaryInput): RecommendedChainSummary | null {
+  if (!myOrigin || recommendedIds.length < 2) return null;
+  // Bỏ bản cũ của đề xuất trước (đổi danh sách nhanh / lỗi mạng giữ vòng cũ)
+  if (!myChain || myChain.key !== recommendedIds.join(',')) return null;
+  const { routes: ch } = myChain;
+  if (ch.legs.length !== ch.place_ids.length - 1) return null;
+  const byId = new Map(places.map((p) => [p.id, p]));
+
+  const stops: LatLng[] = [];
+  const stopNames: string[] = [];
+  // Ghép bằng `place_ids` của phản hồi (đã gộp quán lặp liền nhau), không dùng danh sách đã gửi
+  for (const id of ch.place_ids) {
+    const p = byId.get(id);
+    const coord = coordOf(p);
+    if (!p || !coord) return null;
+    stops.push(coord);
+    stopNames.push(p.name);
+  }
+
+  const toFirst = ch.to_first;
+  const fromLast = ch.from_last;
+  const myTrip = me ? omp?.member_round_trips.find((m) => m.member_id === me.id) : undefined;
+  const totalMinutes = myTrip?.minutes ?? toFirst.minutes + ch.legs.reduce((sum, l) => sum + l.minutes, 0) + fromLast.minutes;
+
+  return {
+    key: recommendedIds.join('>'),
+    origin: myOrigin,
+    stops,
+    stopNames,
+    toFirst,
+    legs: ch.legs,
+    fromLast,
+    toMinutes: toFirst.minutes,
+    backMinutes: fromLast.minutes,
+    totalMinutes,
+    // Chip "ước lượng" bật khi BẤT KỲ đoạn nào (đi, giữa các quán, về) thiếu shape
+    estimated: Boolean(omp?.estimated || !toFirst.shape || !fromLast.shape || ch.legs.some((l) => !l.shape)),
+  };
+}
+
 export interface AlgoRoutesView {
   /** Quán đề xuất còn hiệu lực từ OMP + Layered DP đa chặng. */
   recommendedIds: string[];
@@ -47,6 +97,7 @@ export interface AlgoRoutesView {
 export function useAlgoRoutes(roomId: string | undefined): AlgoRoutesView {
   const omp = useAlgoStore((s) => s.ompRecommendation);
   const myRoutes = useAlgoStore((s) => s.myRoutes);
+  const myChain = useAlgoStore((s) => s.myChain);
   const noOrigin = useAlgoStore((s) => s.myRoutesNoOrigin);
   const scheduleRoutes = useAlgoStore((s) => s.scheduleRoutes);
   const places = usePlaceStore((s) => s.places);
@@ -61,21 +112,14 @@ export function useAlgoRoutes(roomId: string | undefined): AlgoRoutesView {
       return Boolean(p && p.status !== 'REJECTED' && coordOf(p));
     });
   }, [omp, places]);
-  const routeFetchIds = useMemo(() => {
-    if (recommendedIds.length === 0) return [];
-    if (recommendedIds.length === 1) return [recommendedIds[0]];
-    const first = recommendedIds[0];
-    const last = recommendedIds[recommendedIds.length - 1];
-    return first === last ? [first] : [first, last];
-  }, [recommendedIds]);
-  const recKey = routeFetchIds.join(',');
+  const recKey = recommendedIds.join(',');
   const myOrigin = useMemo<LatLng | null>(
     () => (me?.has_origin && me.origin_lat != null && me.origin_lng != null ? { lat: me.origin_lat, lng: me.origin_lng } : null),
     [me?.has_origin, me?.origin_lat, me?.origin_lng],
   );
   const originKey = myOrigin ? `${myOrigin.lat},${myOrigin.lng}` : '';
 
-  // Đường của mình: chỉ cần chặng đầu (tới quán 1) và chặng cuối (về từ quán K)
+  // Đường của mình: K = 1 → nhà ↔ quán (mục 37); K ≥ 2 → cả vòng nhà → quán 1 → … → quán K → nhà (mục 41)
   useEffect(() => {
     if (!roomId) return;
     const st = useAlgoStore.getState();
@@ -83,7 +127,8 @@ export function useAlgoRoutes(roomId: string | undefined): AlgoRoutesView {
       st.clearMyRoutes();
       return;
     }
-    const timer = setTimeout(() => void st.fetchMyRoutes(roomId, recKey.split(',')), 150);
+    const ids = recKey.split(',');
+    const timer = setTimeout(() => void (ids.length === 1 ? st.fetchMyRoutes(roomId, ids) : st.fetchMyChain(roomId, ids)), 150);
     return () => clearTimeout(timer);
   }, [roomId, recKey, originKey]);
 
@@ -105,43 +150,10 @@ export function useAlgoRoutes(roomId: string | undefined): AlgoRoutesView {
     return r && p ? [{ routes: r, origin: myOrigin, place: coordOf(p), name: p.name }] : [];
   }, [recommendedIds, myRoutes, myOrigin, places]);
 
-  const chain = useMemo<RecommendedChainSummary | null>(() => {
-    if (!myOrigin || recommendedIds.length < 2) return null;
-    const byId = new Map(places.map((p) => [p.id, p]));
-    const firstId = recommendedIds[0];
-    const lastId = recommendedIds[recommendedIds.length - 1];
-    const firstRoute = myRoutes[firstId];
-    const lastRoute = myRoutes[lastId];
-    if (!firstRoute || !lastRoute) return null;
-
-    const stops: LatLng[] = [];
-    const stopNames: string[] = [];
-    for (const id of recommendedIds) {
-      const p = byId.get(id);
-      const coord = coordOf(p);
-      if (!p || !coord) return null;
-      stops.push(coord);
-      stopNames.push(p.name);
-    }
-
-    const toFirst = firstRoute.to_place;
-    const fromLast = lastRoute.to_home;
-    const myTrip = me ? omp?.member_round_trips.find((m) => m.member_id === me.id) : undefined;
-    const totalMinutes = myTrip?.minutes ?? toFirst.minutes + fromLast.minutes;
-
-    return {
-      key: recommendedIds.join('>'),
-      origin: myOrigin,
-      stops,
-      stopNames,
-      toFirst,
-      fromLast,
-      toMinutes: toFirst.minutes,
-      backMinutes: fromLast.minutes,
-      totalMinutes,
-      estimated: Boolean(omp?.estimated || !toFirst.shape || !fromLast.shape),
-    };
-  }, [myOrigin, recommendedIds, places, myRoutes, me, omp]);
+  const chain = useMemo(
+    () => deriveChainSummary({ myOrigin, recommendedIds, places, myChain, me, omp }),
+    [myOrigin, recommendedIds, places, myChain, me, omp],
+  );
 
   const schedule = useMemo<ScheduleRouteInput | null>(() => {
     if (!enoughItems || !scheduleRoutes) return null;

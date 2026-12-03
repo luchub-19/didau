@@ -1,6 +1,6 @@
 // T-96 + T1.4: vẽ đường (polyline, RouteLayer, useAlgoRoutes) + OMP đa chặng API + CR-11 privacy
 import { describe, it, expect, beforeAll, afterEach, afterAll, beforeEach } from 'vitest';
-import { http, HttpResponse } from 'msw';
+import { http, HttpResponse, delay } from 'msw';
 import i18n from '../i18n';
 import { server } from '../mocks/server';
 import { resetMockDb } from '../mocks/handlers';
@@ -9,8 +9,8 @@ import { tokenStorage } from '../services/storage/tokenStorage';
 import { useAlgoStore } from '../store/useAlgoStore';
 import { decodePolyline, encodePolyline } from '../components/algo/polyline';
 import { buildRouteFeatures } from '../components/algo/RouteLayer';
-import { scheduleRoutesKey } from '../components/algo/useAlgoRoutes';
-import type { MyRoutes, ScheduleRoutes } from '../types';
+import { scheduleRoutesKey, deriveChainSummary } from '../components/algo/useAlgoRoutes';
+import type { ChainRoutes, MyRoutes, ScheduleRoutes } from '../types';
 import { vi } from '../i18n/locales/vi';
 import { en } from '../i18n/locales/en';
 
@@ -86,6 +86,7 @@ describe('buildRouteFeatures', () => {
         origin: me,
         stops: [vhm, p2],
         toFirst: r.to_place,
+        legs: [{ km: 3, minutes: 7, shape: null, source: 'ESTIMATE' }],
         fromLast: r.to_home,
       }),
     );
@@ -98,6 +99,48 @@ describe('buildRouteFeatures', () => {
     expect(fs[0].geometry.coordinates).toEqual([[me.lng, me.lat], [vhm.lng, vhm.lat]]);
     expect(fs[1].geometry.coordinates).toEqual([[vhm.lng, vhm.lat], [p2.lng, p2.lat]]);
     expect(fs[2].geometry.coordinates).toEqual([[p2.lng, p2.lat], [me.lng, me.lat]]);
+  });
+
+  describe('vòng K ≥ 2 (mục 41): đường thật cho đoạn quán → quán', () => {
+    const p2 = { lat: 10.785, lng: 106.71 };
+    const p3 = { lat: 10.79, lng: 106.72 };
+    const legShape = encodePolyline([[vhm.lng, vhm.lat], [106.69, 10.775], [p2.lng, p2.lat]]);
+    const leg2Shape = encodePolyline([[p2.lng, p2.lat], [106.715, 10.788], [p3.lng, p3.lat]]);
+    const real = (s: string | null) => ({ km: 1, minutes: 3, shape: s, source: s ? ('VALHALLA' as const) : ('ESTIMATE' as const) });
+    const chainOf = (legShapes: (string | null)[]) => ({
+      origin: me,
+      stops: [vhm, p2, p3],
+      toFirst: real(shape),
+      legs: legShapes.map(real),
+      fromLast: real(shape),
+    });
+
+    it('mọi đoạn có shape ⇒ không feature đường nào real: false', () => {
+      const fs = feats(buildRouteFeatures([], null, chainOf([legShape, leg2Shape])));
+      const lines = fs.filter((f) => f.geometry.type === 'LineString');
+      expect(lines.map((f) => [f.properties.kind, f.properties.real])).toEqual([
+        ['mine-to', true],
+        ['mine-leg', true],
+        ['mine-leg', true],
+        ['mine-home', true],
+      ]);
+      expect(lines.some((f) => f.properties.real === false)).toBe(false);
+      // đoạn quán → quán đi theo shape (3 điểm), không phải nét thẳng 2 điểm
+      expect((lines[1].geometry.coordinates as number[][]).length).toBe(3);
+    });
+
+    it('thiếu shape một đoạn ⇒ đúng một nét đứt thẳng giữa hai quán đó', () => {
+      const fs = feats(buildRouteFeatures([], null, chainOf([legShape, null])));
+      const dashed = fs.filter((f) => f.geometry.type === 'LineString' && f.properties.real === false);
+      expect(dashed).toHaveLength(1);
+      expect(dashed[0].properties.kind).toBe('mine-leg');
+      expect(dashed[0].geometry.coordinates).toEqual([[p2.lng, p2.lat], [p3.lng, p3.lat]]);
+    });
+
+    it('chỉ một quán sau khi gộp trùng liền nhau ⇒ vẫn vẽ đi + về, không đoạn quán → quán', () => {
+      const fs = feats(buildRouteFeatures([], null, { origin: me, stops: [vhm], toFirst: real(shape), legs: [], fromLast: real(shape) }));
+      expect(fs.map((f) => f.properties.kind)).toEqual(['mine-to', 'mine-home', 'home']);
+    });
   });
 
   it('đường lịch: shape → thật, null → nét thẳng giữa hai quán; thiếu toạ độ thì bỏ', () => {
@@ -204,6 +247,81 @@ describe('store + MSW: OMP đa chặng, đường của mình, đường lịch'
     expect(useAlgoStore.getState().myRoutes).toEqual({});
   });
 
+  it('fetchMyChain: NO_ORIGIN nhắc chia sẻ; có vị trí ⇒ nhà MÌNH → q1 → q2 → nhà MÌNH, mọi đoạn có shape nối đúng quán', async () => {
+    tokenStorage.setToken(MOCK_MEMBER_TOKEN);
+    const [a, b, c] = mockPlaces.filter((p) => p.latitude != null).slice(0, 3);
+    const ids = [a.id, b.id, c.id];
+    await useAlgoStore.getState().fetchMyChain(mockRoom.id, ids);
+    expect(useAlgoStore.getState().myRoutesNoOrigin).toBe(true);
+    expect(useAlgoStore.getState().myChain).toBeNull();
+
+    await share(MOCK_MEMBER_TOKEN, GUEST_HOME);
+    await useAlgoStore.getState().fetchMyChain(mockRoom.id, ids);
+    const st = useAlgoStore.getState();
+    expect(st.myRoutesNoOrigin).toBe(false);
+    expect(st.myChain?.key).toBe(ids.join(','));
+    const ch = st.myChain!.routes;
+    expect(ch.place_ids).toEqual(ids);
+    expect(ch.legs.map((l) => [l.from_place_id, l.to_place_id])).toEqual([[a.id, b.id], [b.id, c.id]]);
+    expect(ch.legs.every((l) => l.shape !== null)).toBe(true);
+    const at = (p: { latitude?: number | null; longitude?: number | null }) => ({ lat: p.latitude!, lng: p.longitude! });
+    const to = decodePolyline(ch.to_first.shape!);
+    expect(near(to[0], GUEST_HOME)).toBe(true);
+    expect(near(to[to.length - 1], at(a))).toBe(true);
+    const mid = decodePolyline(ch.legs[0].shape!);
+    expect(near(mid[0], at(a))).toBe(true);
+    expect(near(mid[mid.length - 1], at(b))).toBe(true);
+    const back = decodePolyline(ch.from_last.shape!);
+    expect(near(back[back.length - 1], GUEST_HOME)).toBe(true);
+  });
+
+  it('fetchMyChain: gửi place_id lặp theo đúng thứ tự, quán trùng liền nhau được gộp trong place_ids', async () => {
+    tokenStorage.setToken(MOCK_MEMBER_TOKEN);
+    await share(MOCK_MEMBER_TOKEN, GUEST_HOME);
+    const [a, b] = mockPlaces.filter((p) => p.latitude != null);
+    let seen: string[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (request.url.includes('/routes/me/chain')) seen = new URL(request.url).searchParams.getAll('place_id');
+    });
+    await useAlgoStore.getState().fetchMyChain(mockRoom.id, [b.id, a.id, a.id, b.id]);
+    server.events.removeAllListeners();
+    expect(seen).toEqual([b.id, a.id, a.id, b.id]);
+    const ch = useAlgoStore.getState().myChain!.routes;
+    expect(ch.place_ids).toEqual([b.id, a.id, b.id]);
+    expect(ch.legs).toHaveLength(2);
+  });
+
+  it('fetchMyChain: đổi danh sách nhanh ⇒ phản hồi cũ (chậm) bị bỏ; lỗi giữ vòng cũ', async () => {
+    tokenStorage.setToken(MOCK_MEMBER_TOKEN);
+    await share(MOCK_MEMBER_TOKEN, GUEST_HOME);
+    const [a, b, c] = mockPlaces.filter((p) => p.latitude != null);
+    const body = (ids: string[]): ChainRoutes => ({
+      place_ids: ids,
+      to_first: { km: 1, minutes: 1, shape: null, source: 'ESTIMATE' },
+      legs: ids.slice(1).map((id, i) => ({ from_place_id: ids[i], to_place_id: id, km: 1, minutes: 1, shape: null, source: 'ESTIMATE' as const })),
+      from_last: { km: 1, minutes: 1, shape: null, source: 'ESTIMATE' },
+    });
+    server.use(
+      http.get('*/api/v1/rooms/:roomId/routes/me/chain', async ({ request }) => {
+        const ids = new URL(request.url).searchParams.getAll('place_id');
+        if (ids[0] === a.id) await delay(60); // lần đầu trả trễ hơn lần sau
+        return HttpResponse.json(body(ids));
+      }),
+    );
+    const slow = useAlgoStore.getState().fetchMyChain(mockRoom.id, [a.id, b.id]);
+    const fast = useAlgoStore.getState().fetchMyChain(mockRoom.id, [b.id, c.id]);
+    await Promise.all([slow, fast]);
+    expect(useAlgoStore.getState().myChain?.key).toBe(`${b.id},${c.id}`);
+
+    server.use(http.get('*/api/v1/rooms/:roomId/routes/me/chain', () => HttpResponse.json({ detail: 'x' }, { status: 500 })));
+    const before = useAlgoStore.getState().myChain;
+    await useAlgoStore.getState().fetchMyChain(mockRoom.id, [a.id, c.id]);
+    expect(useAlgoStore.getState().myChain).toBe(before);
+    // clearMyRoutes xoá cả vòng
+    useAlgoStore.getState().clearMyRoutes();
+    expect(useAlgoStore.getState().myChain).toBeNull();
+  });
+
   it('quét payload (CR-11): omp/recommend / routes/me / schedule/routes không lộ toạ độ người khác', async () => {
     await share(MOCK_HOST_TOKEN, HOST_HOME);
     await share(MOCK_MEMBER_TOKEN, GUEST_HOME);
@@ -232,15 +350,18 @@ describe('store + MSW: OMP đa chặng, đường của mình, đường lịch'
     const mine = (await asGuest(`/routes/me?place_id=${mockPlaces[1].id}`)) as MyRoutes;
     const sched = (await asGuest('/schedule/routes')) as ScheduleRoutes;
     expect(sched.legs).toHaveLength(1);
+    const two = mockPlaces.filter((p) => p.latitude != null).slice(0, 2);
+    const chain = (await asGuest(`/routes/me/chain?place_id=${two[0].id}&place_id=${two[1].id}`)) as ChainRoutes;
+    expect(chain.legs).toHaveLength(1);
 
-    const dump = JSON.stringify([sugg, mine, sched]);
+    const dump = JSON.stringify([sugg, mine, sched, chain]);
     for (const v of [HOST_HOME.lat, HOST_HOME.lng, GUEST_HOME.lat, GUEST_HOME.lng]) {
       expect(dump).not.toContain(String(v));
       expect(dump).not.toContain(v.toFixed(4));
     }
     expect(dump).not.toMatch(/"(lat|lng|latitude|longitude|origin_lat|origin_lng|origin)"/);
-    const shapes = [mine.to_place.shape, mine.to_home.shape, ...sched.legs.map((l) => l.shape)].filter((x): x is string => !!x);
-    expect(shapes.length).toBe(3);
+    const shapes = [mine.to_place.shape, mine.to_home.shape, ...sched.legs.map((l) => l.shape), chain.to_first.shape, chain.from_last.shape, ...chain.legs.map((l) => l.shape)].filter((x): x is string => !!x);
+    expect(shapes.length).toBe(6);
     for (const s of shapes) expect(decodePolyline(s).some((pt) => near(pt, HOST_HOME))).toBe(false);
   });
 
@@ -252,6 +373,61 @@ describe('store + MSW: OMP đa chặng, đường của mình, đường lịch'
     server.use(http.get('*/api/v1/rooms/:roomId/schedule/routes', () => HttpResponse.json({}, { status: 500 })));
     await useAlgoStore.getState().fetchScheduleRoutes(mockRoom.id);
     expect(useAlgoStore.getState().scheduleRoutes).toBe(first);
+  });
+});
+
+/* ---------- useAlgoRoutes: vòng K ≥ 2 + cờ ước lượng ---------- */
+
+describe('deriveChainSummary (mục 41)', () => {
+  const [a, b] = mockPlaces.filter((p) => p.latitude != null);
+  const leg = (shape: string | null) => ({ km: 1, minutes: 5, shape, source: shape ? ('VALHALLA' as const) : ('ESTIMATE' as const) });
+  const SHAPE = encodePolyline([[106.68, 10.76], [106.7, 10.78]]);
+  const setup = (legShape: string | null, key = `${a.id},${b.id}`) => {
+    useAlgoStore.setState({
+      ompRecommendation: { available: true, estimated: false, recommended_place_ids: [a.id, b.id], member_round_trips: [] } as unknown as ReturnType<typeof useAlgoStore.getState>['ompRecommendation'],
+      myChain: {
+        key,
+        routes: {
+          place_ids: [a.id, b.id],
+          to_first: leg(SHAPE),
+          legs: [{ from_place_id: a.id, to_place_id: b.id, ...leg(legShape) }],
+          from_last: leg(SHAPE),
+        },
+      },
+    });
+  };
+  const readHook = (): { chain: ReturnType<typeof deriveChainSummary> } => ({
+    chain: deriveChainSummary({
+      myOrigin: { lat: 10.76, lng: 106.68 },
+      recommendedIds: [a.id, b.id],
+      places: [a, b],
+      myChain: useAlgoStore.getState().myChain,
+      me: { id: 'me' },
+      omp: useAlgoStore.getState().ompRecommendation,
+    }),
+  });
+  afterEach(() => {
+    useAlgoStore.getState().reset();
+  });
+
+  it('mọi đoạn có shape ⇒ estimated = false và tổng phút = đi + giữa + về', () => {
+    setup(SHAPE);
+    const view = readHook();
+    expect(view.chain?.estimated).toBe(false);
+    expect(view.chain?.totalMinutes).toBe(15);
+    expect(view.chain?.legs).toHaveLength(1);
+  });
+
+  it('chỉ đoạn quán → quán thiếu shape ⇒ estimated = true (chip "ước lượng")', () => {
+    setup(null);
+    const view = readHook();
+    expect(view.chain?.estimated).toBe(true);
+  });
+
+  it('vòng của đề xuất cũ (key lệch) không được dùng', () => {
+    setup(SHAPE, `${b.id},${a.id}`);
+    const view = readHook();
+    expect(view.chain).toBeNull();
   });
 });
 
