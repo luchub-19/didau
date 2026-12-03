@@ -3,13 +3,17 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { ConflictAlert, FeasibilityLeg, Member, Place, Room, ScheduleItem } from '../../types';
 import {
+  DAY_MINUTES,
   DEFAULT_WINDOW,
   MAX_COLUMNS,
   PX_PER_MIN,
   dropSlot,
   findTimeOverlaps,
+  fromLinearSlot,
   gridRange,
+  isOnCalendarGrid,
   layoutColumns,
+  toLinearSlot,
   yAtMinute,
   type CalendarGrid,
   type Slot,
@@ -198,17 +202,23 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
   const [scrollTick, setScrollTick] = useState(0);
 
   const placeMap = useMemo(() => new Map(places.map((p) => [p.id, p])), [places]);
-  const firstDay = useMemo(() => items.filter((i) => (i.day_offset ?? 0) === 0), [items]);
-  const otherDays = items.length - firstDay.length;
   const roomWindow = {
     start_minute: room?.start_minute ?? DEFAULT_WINDOW.start,
     end_minute: room?.end_minute ?? DEFAULT_WINDOW.end,
   };
   const grid = useMemo(
-    () => gridRange(roomWindow, firstDay),
+    () => gridRange(roomWindow, items),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [roomWindow.start_minute, roomWindow.end_minute, firstDay],
+    [roomWindow.start_minute, roomWindow.end_minute, items],
   );
+  const firstDay = useMemo(
+    () =>
+      items
+        .filter((i) => isOnCalendarGrid(i, grid))
+        .map((i) => ({ ...i, day_offset: 0, ...toLinearSlot(i) })),
+    [items, grid],
+  );
+  const otherDays = items.length - firstDay.length;
   const range = (s: Slot) =>
     t('calendar.range', { start: formatTime(s.start_minute, lang), end: formatTime(s.end_minute, lang) });
 
@@ -248,8 +258,9 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
     async (id: string, slot: Slot) => {
       const name = items.find((i) => i.id === id)?.place_name ?? '';
       setAnnounce(t('calendar.moved', { name, range: range(slot) }));
+      const normalized = fromLinearSlot(slot);
       try {
-        await moveItems(roomId, [{ id, start_minute: slot.start_minute, end_minute: slot.end_minute }]);
+        await moveItems(roomId, [{ id, ...normalized }]);
         void evaluateConflicts(roomId).catch(() => {});
       } catch {
         toast.error(t('calendar.saveFailed'));
@@ -708,14 +719,37 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
             )}
 
             {/* Kẻ giờ (liền) và nửa giờ (đứt, 50%) + nhãn giờ ở gutter 48px */}
-            {hours.map((m) => (
-              <div key={`h${m}`} aria-hidden="true" className="absolute inset-x-0" style={{ top: y(m) }}>
-                <span className="absolute left-0 w-11 -translate-y-1/2 pr-1 text-right text-caption leading-none text-ink-3 tabular-nums">
-                  {hourLabel(m, lang)}
-                </span>
-                <span className="absolute left-12 right-0 border-t border-line" />
-              </div>
-            ))}
+            {hours.map((m) => {
+              const isMidnight = m === DAY_MINUTES;
+              return (
+                <div key={`h${m}`} aria-hidden="true" className="absolute inset-x-0" style={{ top: y(m) }}>
+                  {isMidnight ? (
+                    <span className="absolute left-0 right-[calc(100%-3rem)] -translate-y-1/2 flex justify-end">
+                      <span className="inline-flex items-center rounded-full border border-accent/50 bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold leading-none text-accent-text tabular-nums">
+                        {hourLabel(m, lang)}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="absolute left-0 w-11 -translate-y-1/2 pr-1 text-right text-caption leading-none text-ink-3 tabular-nums">
+                      {hourLabel(m, lang)}
+                    </span>
+                  )}
+                  <span
+                    className={`absolute left-12 right-0 border-t ${
+                      isMidnight ? 'border-accent/50' : 'border-line'
+                    }`}
+                  />
+                  {isMidnight && (
+                    <span
+                      data-testid="calendar-next-day-divider"
+                      className="absolute right-1 -translate-y-1/2 rounded-full border border-accent/50 bg-accent-soft px-2 py-0.5 text-[10px] font-semibold leading-none text-accent-text"
+                    >
+                      {t('calendar.nextDayDivider')}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
             {halves.map((m) => (
               <span
                 key={`m${m}`}

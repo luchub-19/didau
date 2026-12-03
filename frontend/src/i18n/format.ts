@@ -11,7 +11,7 @@ export function formatTime(minute?: number | null, lang: Language = 'vi'): strin
   if (minute === undefined || minute === null || isNaN(minute) || minute < 0) {
     return lang === 'en' ? '12:00 AM' : '00:00';
   }
-  const normalized = Math.min(1439, Math.max(0, Math.floor(minute)));
+  const normalized = ((Math.floor(minute) % 1440) + 1440) % 1440;
   const hours = Math.floor(normalized / 60);
   const mins = normalized % 60;
   const date = new Date(2026, 0, 1, hours, mins);
@@ -61,9 +61,13 @@ export function formatTimeRange(
  * VI: `18:00 – 22:00`. EN: `6 – 10 PM` (cùng buổi), `11 AM – 2 PM` (khác buổi), `6:30 – 10 PM` (giữ phút lẻ).
  */
 export function formatTimeWindow(startMinute: number, endMinute: number, lang: Language = 'vi'): string {
-  if (lang !== 'en') return `${formatTime(startMinute, 'vi')} – ${formatTime(endMinute, 'vi')}`;
+  const wraps = endMinute <= startMinute || endMinute >= 1440;
+  const suffix = wraps
+    ? ` (${lang === 'en' ? en.calendar.nextDayShort : vi.calendar.nextDayShort})`
+    : '';
+  if (lang !== 'en') return `${formatTime(startMinute, 'vi')} – ${formatTime(endMinute, 'vi')}${suffix}`;
   const part = (m: number) => {
-    const n = Math.min(1439, Math.max(0, Math.floor(m)));
+    const n = ((Math.floor(m) % 1440) + 1440) % 1440;
     const h24 = Math.floor(n / 60);
     const min = n % 60;
     const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
@@ -71,7 +75,8 @@ export function formatTimeWindow(startMinute: number, endMinute: number, lang: L
   };
   const a = part(startMinute);
   const b = part(endMinute);
-  return a.ap === b.ap ? `${a.text} – ${b.text} ${b.ap}` : `${a.text} ${a.ap} – ${b.text} ${b.ap}`;
+  const base = a.ap === b.ap ? `${a.text} – ${b.text} ${b.ap}` : `${a.text} ${a.ap} – ${b.text} ${b.ap}`;
+  return `${base}${suffix}`;
 }
 
 /** Ngày dài theo ngôn ngữ ("Thứ Bảy 08/11" / "Sat, Nov 8"); lỗi/rỗng → ''. */

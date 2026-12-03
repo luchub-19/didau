@@ -37,7 +37,7 @@ class ScheduleItem(Base):
             "end_minute >= 0 AND end_minute <= 1439",
             name="chk_schedule_end_minute",
         ),
-        CheckConstraint("start_minute < end_minute", name="chk_schedule_minutes"),
+        CheckConstraint("start_minute != end_minute", name="chk_schedule_minutes"),
         Index("idx_schedule_room_id", "room_id"),
         Index("idx_schedule_place_id", "place_id"),
         Index("idx_schedule_day_order", "room_id", "day_offset", "start_minute"),

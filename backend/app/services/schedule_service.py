@@ -248,9 +248,9 @@ class ScheduleService:
         end_minute = int(data.get("end_minute", 0))
         day_offset = int(data.get("day_offset", 0))
 
-        if start_minute >= end_minute:
+        if start_minute == end_minute:
             raise ValidationError(
-                message="Thời điểm bắt đầu (start_minute) phải nhỏ hơn thời điểm kết thúc (end_minute).",
+                message="Thời điểm bắt đầu (start_minute) và kết thúc (end_minute) không được trùng nhau.",
                 details={"start_minute": start_minute, "end_minute": end_minute},
             )
         if not (0 <= start_minute <= 1439) or not (0 <= end_minute <= 1439):
@@ -345,9 +345,9 @@ class ScheduleService:
         for item_data in items:
             start_m = item_data.get("start_minute")
             end_m = item_data.get("end_minute")
-            if start_m is not None and end_m is not None and int(start_m) >= int(end_m):
+            if start_m is not None and end_m is not None and int(start_m) == int(end_m):
                 raise ValidationError(
-                    message="Thời điểm bắt đầu (start_minute) phải nhỏ hơn thời điểm kết thúc (end_minute).",
+                    message="Thời điểm bắt đầu (start_minute) và kết thúc (end_minute) không được trùng nhau.",
                     details={
                         "item_id": str(item_data.get("id")),
                         "start_minute": start_m,
@@ -487,9 +487,9 @@ class ScheduleService:
             sm = int(slot.get("start_minute", 0))
             em = int(slot.get("end_minute", 0))
             do = int(slot.get("day_offset", 0))
-            if sm >= em:
+            if sm == em:
                 raise ValidationError(
-                    message="Thời điểm bắt đầu (start_minute) phải nhỏ hơn thời điểm kết thúc (end_minute).",
+                    message="Thời điểm bắt đầu (start_minute) và kết thúc (end_minute) không được trùng nhau.",
                     details={"start_minute": sm, "end_minute": em},
                 )
             if not (0 <= sm <= 1439) or not (0 <= em <= 1439):

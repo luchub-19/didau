@@ -34,7 +34,7 @@ export function installRoomPlacesLayer(
 ): void {
   map.addSource(ROOM_PLACES_SOURCE, { type: 'geojson', data: placesToGeoJSON([]) });
 
-  const accentColor = getCssColor('--color-accent', '#FF6B4A');
+  const accentColor = getCssColor('--color-accent', '#0D9488');
   const successColor = getCssColor('--color-success', '#047857');
   const inkColor = getCssColor('--color-ink', '#1C1917');
   const surfaceColor = getCssColor('--color-surface', '#FFFFFF');
@@ -100,7 +100,7 @@ export function updateRoomPlacesSource(map: MapLibreMap, places: Place[]): void 
  */
 export function updateRoomPlacesLayerTheme(map: MapLibreMap): void {
   if (!map.isStyleLoaded()) return;
-  const accentColor = getCssColor('--color-accent', '#FF6B4A');
+  const accentColor = getCssColor('--color-accent', '#0D9488');
   const successColor = getCssColor('--color-success', '#047857');
   const inkColor = getCssColor('--color-ink', '#1C1917');
   const surfaceColor = getCssColor('--color-surface', '#FFFFFF');

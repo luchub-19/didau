@@ -8,8 +8,11 @@ export const SNAP_MIN = 15;
 export const DEFAULT_DURATION_MIN = 60;
 /** Thời lượng tối thiểu của một ô. */
 export const MIN_DURATION_MIN = 15;
-/** Backend chỉ nhận `end_minute ≤ 1439` (không qua nửa đêm) nên lưới dừng ở đây. */
+/** Số phút trong một ngày. */
+export const DAY_MINUTES = 1440;
+/** Backend chỉ nhận `start_minute`/`end_minute` trong `0..1439` mỗi ngày, trục liên tục qua đêm lên tối đa `2879`. */
 export const MAX_END_MINUTE = 1439;
+export const MAX_AXIS_MINUTE = 2879;
 /** Số cột tối đa khi chồng giờ; cụm có nhiều cột hơn thì cột cuối là "+N". */
 export const MAX_COLUMNS = 3;
 /** Khung giờ mặc định của phòng (17:00–23:00) khi phòng có khung hỏng. */
@@ -39,6 +42,29 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 /** Chỉ mục của ngày đầu (`day_offset` 0) được vẽ trên lưới; mục thiếu `day_offset` coi như ngày 0. */
 const onFirstDay = (i: { day_offset?: number }) => (i.day_offset ?? 0) === 0;
 
+/** Chuyển (day_offset, start_minute, end_minute) thành toạ độ tuyến tính [0..2879] trên trục lịch. */
+export function toLinearSlot(item: SlotItem): Slot {
+  const base = (item.day_offset ?? 0) * DAY_MINUTES;
+  const s = base + item.start_minute;
+  const e = base + (item.end_minute > item.start_minute ? item.end_minute : item.end_minute + DAY_MINUTES);
+  return { start_minute: s, end_minute: e };
+}
+
+/** Chuyển toạ độ tuyến tính [0..2879] về (day_offset, start_minute, end_minute) hợp lệ với backend (0..1439). */
+export function fromLinearSlot(slot: Slot): { day_offset: number; start_minute: number; end_minute: number } {
+  const day_offset = Math.max(0, Math.floor(slot.start_minute / DAY_MINUTES));
+  const start_minute = ((Math.round(slot.start_minute) % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES;
+  const end_minute = ((Math.round(slot.end_minute) % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES;
+  return { day_offset, start_minute, end_minute };
+}
+
+/** Mục có hiển thị trên trục lịch liên tục không (ngày 0, hoặc ngày 1 khi phòng kéo dài qua 00:00). */
+export function isOnCalendarGrid(item: { day_offset?: number }, grid: Pick<CalendarGrid, 'windowEnd' | 'end'>): boolean {
+  const d = item.day_offset ?? 0;
+  if (d === 0) return true;
+  return d === 1 && (grid.windowEnd > DAY_MINUTES || grid.end > DAY_MINUTES);
+}
+
 /** Làm tròn về bội gần nhất của 15 phút (7' → 0, 8' → 15). */
 export function snap(minute: number): number {
   return Math.round(minute / SNAP_MIN) * SNAP_MIN;
@@ -57,16 +83,25 @@ export function gridRange(
 ): CalendarGrid {
   const rs = room.start_minute ?? DEFAULT_WINDOW.start;
   const re = room.end_minute ?? DEFAULT_WINDOW.end;
-  const valid = rs >= 0 && rs < re;
+  const valid = rs >= 0 && rs < DAY_MINUTES && re >= 0 && re < DAY_MINUTES;
   const windowStart = valid ? rs : DEFAULT_WINDOW.start;
-  const windowEnd = clamp(valid ? re : DEFAULT_WINDOW.end, windowStart + 1, MAX_END_MINUTE);
+  const rawEnd = valid ? re : DEFAULT_WINDOW.end;
+  const windowEnd = clamp(
+    rawEnd > windowStart ? rawEnd : rawEnd + DAY_MINUTES,
+    windowStart + 1,
+    MAX_AXIS_MINUTE,
+  );
 
   let start = windowStart;
   let end = windowEnd;
   for (const it of items) {
-    if (!onFirstDay(it)) continue;
-    if (it.start_minute < start) start = Math.floor(it.start_minute / 60) * 60;
-    if (it.end_minute > end) end = Math.min(MAX_END_MINUTE, Math.ceil(it.end_minute / 60) * 60);
+    if (!isOnCalendarGrid(it, { windowEnd, end })) continue;
+    const lin = toLinearSlot(it);
+    if (lin.start_minute < start) start = Math.floor(lin.start_minute / 60) * 60;
+    if (lin.end_minute > end) {
+      const cap = windowEnd <= DAY_MINUTES && lin.end_minute <= DAY_MINUTES ? MAX_END_MINUTE : MAX_AXIS_MINUTE;
+      end = Math.min(cap, Math.ceil(lin.end_minute / 60) * 60);
+    }
   }
   return { start: Math.max(0, start), end, windowStart, windowEnd };
 }
@@ -129,13 +164,14 @@ export interface TimeOverlapSummary {
 export function findTimeOverlaps(
   items: readonly Pick<ScheduleItem, 'id' | 'day_offset' | 'start_minute' | 'end_minute' | 'place_name'>[],
 ): TimeOverlapSummary {
-  const sorted = [...items].sort(
-    (a, b) =>
-      (a.day_offset ?? 0) - (b.day_offset ?? 0) ||
-      a.start_minute - b.start_minute ||
-      a.end_minute - b.end_minute ||
-      a.id.localeCompare(b.id),
-  );
+  const sorted = [...items]
+    .map((it) => ({ item: it, lin: toLinearSlot(it) }))
+    .sort(
+      (a, b) =>
+        a.lin.start_minute - b.lin.start_minute ||
+        a.lin.end_minute - b.lin.end_minute ||
+        a.item.id.localeCompare(b.item.id),
+    );
   let pairCount = 0;
   const itemIds = new Set<string>();
   const nameSet = new Set<string>();
@@ -144,14 +180,13 @@ export function findTimeOverlaps(
     const a = sorted[i];
     for (let j = i + 1; j < sorted.length; j += 1) {
       const b = sorted[j];
-      if ((a.day_offset ?? 0) !== (b.day_offset ?? 0)) break;
-      if (b.start_minute >= a.end_minute) break;
-      if (overlaps(a, b)) {
+      if (b.lin.start_minute >= a.lin.end_minute) break;
+      if (overlaps(a.lin, b.lin)) {
         pairCount += 1;
-        itemIds.add(a.id);
-        itemIds.add(b.id);
-        if (a.place_name) nameSet.add(a.place_name);
-        if (b.place_name) nameSet.add(b.place_name);
+        itemIds.add(a.item.id);
+        itemIds.add(b.item.id);
+        if (a.item.place_name) nameSet.add(a.item.place_name);
+        if (b.item.place_name) nameSet.add(b.item.place_name);
       }
     }
   }
@@ -234,8 +269,9 @@ export function firstFreeSlot(
   duration: number = DEFAULT_DURATION_MIN,
 ): Slot | null {
   const busy = items
-    .filter(onFirstDay)
-    .map((i) => ({ s: i.start_minute, e: i.end_minute }))
+    .filter((i) => isOnCalendarGrid(i, grid))
+    .map(toLinearSlot)
+    .map((l) => ({ s: l.start_minute, e: l.end_minute }))
     .sort((a, b) => a.s - b.s || a.e - b.e);
 
   if (busy.length === 0 && grid.end - grid.start < duration) {
@@ -341,7 +377,10 @@ export function addToCalendarSlot(
 ): Slot {
   const free = firstFreeSlot(items, grid, duration);
   if (free) return free;
-  const lastEnd = items.filter(onFirstDay).reduce((m, i) => Math.max(m, i.end_minute), grid.start);
+  const lastEnd = items
+    .filter((i) => isOnCalendarGrid(i, grid))
+    .map(toLinearSlot)
+    .reduce((m, i) => Math.max(m, i.end_minute), grid.start);
   return dropSlot(snapUp(lastEnd), grid, duration);
 }
 
@@ -412,13 +451,22 @@ export function validateEdit(
     errors.push('timeInvalid');
   } else {
     slot = { start_minute: start, end_minute: end };
-    if (end <= start) {
+    const ws = ctx.window.start_minute ?? DEFAULT_WINDOW.start;
+    const rawWe = ctx.window.end_minute ?? DEFAULT_WINDOW.end;
+    const isOvernightRoom = rawWe <= ws;
+    if (end === start || (end < start && !isOvernightRoom)) {
       errors.push('endNotAfterStart');
     } else {
-      const ws = ctx.window.start_minute ?? DEFAULT_WINDOW.start;
-      const we = ctx.window.end_minute ?? DEFAULT_WINDOW.end;
-      if (start < ws || end > we) notices.push('outsideWindow');
-      overlapIds = ctx.others.filter((o) => o.id !== ctx.itemId && onFirstDay(o) && overlaps(slot!, o)).map((o) => o.id);
+      const we = isOvernightRoom ? rawWe + DAY_MINUTES : rawWe;
+      const linSlot = toLinearSlot({
+        day_offset: start < ws && we > DAY_MINUTES ? 1 : 0,
+        start_minute: start,
+        end_minute: end,
+      });
+      if (linSlot.start_minute < ws || linSlot.end_minute > we) notices.push('outsideWindow');
+      overlapIds = ctx.others
+        .filter((o) => o.id !== ctx.itemId && overlaps(linSlot, toLinearSlot(o)))
+        .map((o) => o.id);
       if (overlapIds.length > 0) notices.push('overlap');
     }
   }

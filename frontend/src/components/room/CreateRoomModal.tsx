@@ -4,7 +4,8 @@ import { Button, CharacterAvatar, Chip, Sheet, Shuffle, TextField, randomSeed, t
 import { useRoomStore } from '../../store/useRoomStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { describeRoomError } from './roomErrors';
-import { minuteToTimeString, timeStringToMinute } from '../../i18n/format';
+import { formatDuration, formatTime, minuteToTimeString, timeStringToMinute } from '../../i18n/format';
+import { useLanguage } from '../../i18n/useLanguage';
 import { buildCreatePayload, localIsoDate } from '../../room/createRoom';
 import { loadProfile, saveProfile } from '../../room/profileMemory';
 import type { TieBreakStrategyName } from '../../types';
@@ -41,6 +42,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
   onSuccess,
 }) => {
   const { t } = useTranslation();
+  const { lang } = useLanguage();
   const createRoom = useRoomStore((s) => s.createRoom);
   const isLoading = useRoomStore((s) => s.isLoading);
   const authUser = useAuthStore((s) => s.user) ?? useAuthStore.getState().user;
@@ -75,7 +77,6 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
     const endMinute = timeStringToMinute(endTime);
     if (!nickname.trim()) next.nickname = t('room.create.errNickname');
     if (!eventDate) next.date = t('room.create.errDate');
-    if (endMinute <= startMinute) next.time = t('room.create.errTime');
     setErrors(next);
     if (Object.keys(next).length > 0) {
       return;
@@ -214,6 +215,23 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                 onChange={(e) => setEndTime(e.target.value)}
               />
             </div>
+            {(() => {
+              const s = timeStringToMinute(startTime);
+              const e = timeStringToMinute(endTime);
+              if (e > s) return null;
+              const hint =
+                e === s
+                  ? t('room.create.fullDayHint', { end: formatTime(e, lang) })
+                  : t('room.create.overnightHint', {
+                      end: formatTime(e, lang),
+                      duration: formatDuration(e + 1440 - s, lang, 'short'),
+                    });
+              return (
+                <p className="text-caption text-accent-text font-medium" data-testid="create-room-overnight-hint">
+                  {hint}
+                </p>
+              );
+            })()}
           </fieldset>
 
           {SHOW_LEGACY_STRATEGIES && (

@@ -21,28 +21,31 @@ export const MAX_CARD_AVATARS = 8;
 const SKETCH_W = CARD_WIDTH - 72;
 const SKETCH_H = 100;
 
-// Coral `accent` (#FF6B4A) và chữ trên coral (#2B1B12) giống nhau ở cả hai palette nên viết thẳng trong thẻ.
-// Giá trị lấy nguyên từ token `--stage-*` (DESIGN gđ4 §2); lặp lại ở đây vì thẻ phải đổi palette độc lập với trang.
+// Bảng màu thẻ xuất ảnh: Cool Slate & Ocean/Mint Teal, độc lập với giao diện app để đổi sáng ↔ tối ngay trong modal.
 const PALETTES: Record<CardPalette, Record<string, string>> = {
   light: {
-    '--c-paper': '251 243 228',
-    '--c-paper-2': '243 227 199',
-    '--c-ink': '43 27 18',
-    '--c-ink-2': '107 74 54',
-    '--c-accent-text': '184 58 34',
+    '--c-paper': '248 250 252',
+    '--c-paper-2': '241 245 249',
+    '--c-ink': '15 23 42',
+    '--c-ink-2': '71 85 105',
+    '--c-accent': '13 133 123',
+    '--c-on-accent': '255 255 255',
+    '--c-accent-text': '15 118 110',
     '--c-sky': '31 111 168',
     '--c-sunlight':
-      'linear-gradient(115deg, rgb(255 107 74 / 0.18) 0%, rgb(233 164 0 / 0.14) 45%, rgb(251 243 228 / 0) 75%)',
+      'linear-gradient(115deg, rgb(13 148 136 / 0.14) 0%, rgb(56 189 248 / 0.12) 45%, rgb(248 250 252 / 0) 75%)',
   },
   dark: {
-    '--c-paper': '26 20 32',
-    '--c-paper-2': '39 29 44',
-    '--c-ink': '251 239 224',
-    '--c-ink-2': '205 182 164',
-    '--c-accent-text': '255 143 112',
+    '--c-paper': '15 23 42',
+    '--c-paper-2': '30 41 59',
+    '--c-ink': '241 245 249',
+    '--c-ink-2': '148 163 184',
+    '--c-accent': '20 184 166',
+    '--c-on-accent': '15 23 42',
+    '--c-accent-text': '45 212 191',
     '--c-sky': '134 189 232',
     '--c-sunlight':
-      'linear-gradient(115deg, rgb(255 107 74 / 0.16) 0%, rgb(124 58 140 / 0.14) 50%, rgb(26 20 32 / 0) 80%)',
+      'linear-gradient(115deg, rgb(20 184 166 / 0.16) 0%, rgb(56 189 248 / 0.12) 50%, rgb(15 23 42 / 0) 80%)',
   },
 };
 
@@ -156,8 +159,8 @@ export const TripCard = React.forwardRef<HTMLDivElement, TripCardProps>(function
                     height: 24,
                     flexShrink: 0,
                     borderRadius: 999,
-                    background: '#FF6B4A',
-                    color: '#2B1B12',
+                    background: col('accent'),
+                    color: col('on-accent'),
                     fontSize: 13,
                     fontWeight: 700,
                     lineHeight: '24px',
@@ -220,8 +223,8 @@ export const TripCard = React.forwardRef<HTMLDivElement, TripCardProps>(function
             <polyline points={sketch.points} fill="none" stroke={col('sky')} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="1 7" />
             {sketch.nodes.map((n) => (
               <g key={n.index}>
-                <circle cx={n.x} cy={n.y} r={11} fill="#FF6B4A" stroke={col('ink')} strokeWidth={1.5} />
-                <text x={n.x} y={n.y + 4.5} textAnchor="middle" fontSize={13} fontWeight={700} fill="#2B1B12" style={{ fontFamily: BODY_FONT }}>
+                <circle cx={n.x} cy={n.y} r={11} fill={col('accent')} stroke={col('ink')} strokeWidth={1.5} />
+                <text x={n.x} y={n.y + 4.5} textAnchor="middle" fontSize={13} fontWeight={700} fill={col('on-accent')} style={{ fontFamily: BODY_FONT }}>
                   {n.index + 1}
                 </text>
               </g>

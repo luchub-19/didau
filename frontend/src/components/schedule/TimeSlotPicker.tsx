@@ -36,8 +36,8 @@ export const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
 
   const startTimeStr = minuteToTimeString(startMinute);
   const endTimeStr = minuteToTimeString(endMinute);
-  const duration = endMinute - startMinute;
-  const isInvalid = startMinute >= endMinute;
+  const isInvalid = startMinute === endMinute;
+  const duration = isInvalid ? 0 : endMinute > startMinute ? endMinute - startMinute : endMinute + 1440 - startMinute;
 
   const resolvedLabel = label ?? t('schedule.timeSlotLabel');
 
@@ -54,7 +54,7 @@ export const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
   };
 
   const handlePresetDuration = (minutes: number) => {
-    const newEnd = Math.min(1439, startMinute + minutes);
+    const newEnd = (startMinute + minutes) % 1440;
     onChange(startMinute, newEnd);
   };
 

@@ -179,30 +179,30 @@ async def test_create_schedule_item_success_and_publishes_event(
 async def test_create_schedule_item_validation_start_gte_end(
     client: AsyncClient,
 ) -> None:
-    """Ràng buộc start_minute >= end_minute trả về 422 VALIDATION_ERROR."""
+    """Ràng buộc start_minute == end_minute trả về 422 VALIDATION_ERROR; slot qua đêm (start > end) hợp lệ."""
     room_data = await _create_room(client, "HostCheck")
     room_id = room_data["room"]["id"]
     token = room_data["member_token"]
 
-    place_data = await _create_place(client, room_id, token, "Quán ăn trưa")
+    place_data = await _create_place(client, room_id, token, "Quán ăn đêm")
     place_id = place_data["id"]
 
-    # start_minute = 600, end_minute = 540 (ngược giờ)
-    response = await client.post(
+    # start_minute = 1380 (23:00), end_minute = 60 (01:00 hôm sau) -> hợp lệ (201)
+    overnight = await client.post(
         f"/api/v1/rooms/{room_id}/schedule",
         headers={"X-Member-Token": token},
         json={
             "place_id": place_id,
             "day_offset": 0,
-            "start_minute": 600,
-            "end_minute": 540,
+            "start_minute": 1380,
+            "end_minute": 60,
         },
     )
-    assert response.status_code == 422
-    err = response.json()["error"]
-    assert err["code"] == "VALIDATION_ERROR"
+    assert overnight.status_code == 201
+    assert overnight.json()["start_minute"] == 1380
+    assert overnight.json()["end_minute"] == 60
 
-    # start_minute == end_minute
+    # start_minute == end_minute -> 422
     response_eq = await client.post(
         f"/api/v1/rooms/{room_id}/schedule",
         headers={"X-Member-Token": token},
@@ -214,6 +214,7 @@ async def test_create_schedule_item_validation_start_gte_end(
         },
     )
     assert response_eq.status_code == 422
+    assert response_eq.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
 @pytest.mark.asyncio
@@ -406,7 +407,7 @@ async def test_bulk_update_validation_invalid_minutes(client: AsyncClient) -> No
                 "id": res1.json()["id"],
                 "day_offset": 0,
                 "start_minute": 600,
-                "end_minute": 500,
+                "end_minute": 600,
                 "order_index": 0,
             }
         ]

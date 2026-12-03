@@ -45,7 +45,7 @@ export function OriginPin({
       ';width:36px;height:44px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 4px 6px rgba(0,0,0,0.25));';
 
     // SVG Pin bieu tuong diem hen voi mau accent
-    const accent = getCssColor('--color-accent', '#FF6B4A');
+    const accent = getCssColor('--color-accent', '#0D9488');
     const ink = getCssColor('--color-ink', '#1C1917');
     const surface = getCssColor('--color-surface', '#FFFFFF');
     el.innerHTML = `

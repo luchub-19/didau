@@ -80,11 +80,6 @@ class RoomService:
             start_minute = 1020
         if end_minute is None:
             end_minute = 1380
-        if start_minute >= end_minute:
-            raise ValidationError(
-                "Giờ bắt đầu phải nhỏ hơn giờ kết thúc.",
-                details={"start_minute": start_minute, "end_minute": end_minute},
-            )
 
         # 1. Tạo bản ghi Room
         room_dict = {
@@ -275,14 +270,6 @@ class RoomService:
 
         if "title" in changes and not str(changes["title"]).strip():
             raise ValidationError("Tiêu đề phòng không được để trống.", details={"field": "title"})
-
-        start = changes.get("start_minute", room.start_minute)
-        end = changes.get("end_minute", room.end_minute)
-        if start >= end:
-            raise ValidationError(
-                "Giờ bắt đầu phải nhỏ hơn giờ kết thúc.",
-                details={"start_minute": start, "end_minute": end},
-            )
 
         updated = await self.room_repo.update(room_id, changes) if changes else room
         if updated is None:

@@ -20,6 +20,7 @@ export default {
           hover: 'rgb(var(--color-accent-hover) / <alpha-value>)',
           soft: 'rgb(var(--color-accent-soft) / <alpha-value>)',
           text: 'rgb(var(--color-accent-text) / <alpha-value>)',
+          ink: 'rgb(var(--color-on-accent) / <alpha-value>)',
         },
         success: {
           DEFAULT: 'rgb(var(--color-success) / <alpha-value>)',

@@ -9,12 +9,15 @@ import type { RefObject } from 'react';
 import type { PlaceCategory, Room, ScheduleItem } from '../types';
 import {
   addToCalendarSlot,
+  fromLinearSlot,
   gridRange,
+  isOnCalendarGrid,
   minuteAtY,
   moveSlot,
   placeDropAction,
   placeScheduleItem,
   resizeSlot,
+  toLinearSlot,
   SNAP_MIN,
   DEFAULT_WINDOW,
   type CalendarGrid,
@@ -534,18 +537,19 @@ export interface PlacedResult {
 export async function placeOnCalendar(roomId: string, info: PlaceDragInfo, slot: Slot): Promise<PlacedResult | null> {
   if (channelState.pending.some((p) => p.placeId === info.placeId)) return null;
   const store = useScheduleStore.getState();
-  const action = placeDropAction(info.placeId, slot, store.items);
+  const normalized = fromLinearSlot(slot);
+  const action = placeDropAction(info.placeId, { start_minute: normalized.start_minute, end_minute: normalized.end_minute }, store.items);
   const evaluate = () => void useConflictStore.getState().evaluateConflicts(roomId).catch(() => {});
   if (action.kind === 'none') return { itemId: action.itemId, slot, added: false };
   if (action.kind === 'move') {
-    await store.moveItems(roomId, [{ id: action.itemId, day_offset: 0, ...action.slot }]);
+    await store.moveItems(roomId, [{ id: action.itemId, ...normalized }]);
     evaluate();
-    return { itemId: action.itemId, slot: action.slot, added: false };
+    return { itemId: action.itemId, slot, added: false };
   }
-  const pend: PendingDrop = { placeId: info.placeId, name: info.name, category: info.category, slot: action.slot };
+  const pend: PendingDrop = { placeId: info.placeId, name: info.name, category: info.category, slot };
   calendarChannel.set({ pending: [...channelState.pending, pend] });
   try {
-    const item = await store.addItem(roomId, { place_id: info.placeId, day_offset: 0, ...action.slot });
+    const item = await store.addItem(roomId, { place_id: info.placeId, ...normalized });
     // WS `SCHEDULE_UPDATED` có thể tới trước kết quả POST → `addItem` nối trùng id: gộp lại
     const s = useScheduleStore.getState();
     if (s.items.filter((i) => i.id === item.id).length > 1) {
@@ -569,8 +573,13 @@ export async function addToFirstFree(
 ): Promise<PlacedResult | null> {
   const items = useScheduleStore.getState().items;
   const existing = items.find((i) => i.place_id === info.placeId);
-  if (existing) return { itemId: existing.id, slot: { start_minute: existing.start_minute, end_minute: existing.end_minute }, added: false };
-  return placeOnCalendar(roomId, info, addToCalendarSlot(items, currentGrid(room, items), info.duration));
+  if (existing) {
+    const lin = toLinearSlot(existing);
+    return { itemId: existing.id, slot: lin, added: false };
+  }
+  const grid = currentGrid(room, items);
+  const gridItems = items.filter((i) => isOnCalendarGrid(i, grid));
+  return placeOnCalendar(roomId, info, addToCalendarSlot(gridItems, grid, info.duration));
 }
 
 export interface UsePlaceDragSourceOptions {

@@ -100,17 +100,18 @@
 
 .fs-app {
   color-scheme: light;
-  --color-bg: 250 250 249;
+  --color-bg: 241 245 249;
   --color-surface: 255 255 255;
-  --color-surface-2: 245 245 244;
-  --color-line: 231 229 228;
-  --color-ink: 28 25 23;
-  --color-ink-2: 87 83 78;
-  --color-ink-3: 120 113 108;
-  --color-accent: 255 107 74;
-  --color-accent-hover: 242 92 60;
-  --color-accent-soft: 255 241 236;
-  --color-accent-text: 199 62 38;
+  --color-surface-2: 229 236 244;
+  --color-line: 203 213 225;
+  --color-ink: 15 23 42;
+  --color-ink-2: 71 85 105;
+  --color-ink-3: 82 97 118;
+  --color-accent: 13 133 123;
+  --color-accent-hover: 15 118 110;
+  --color-accent-soft: 224 247 244;
+  --color-accent-text: 15 118 110;
+  --color-on-accent: 255 255 255;
   --color-success: 4 120 87;
   --color-success-soft: 236 253 245;
   --color-cat-food: 194 65 12;
@@ -448,7 +449,7 @@ button.fs-pill {
   margin: 0 auto;
   border-radius: 50%;
   background: rgb(var(--color-accent));
-  color: rgb(var(--color-ink));
+  color: rgb(var(--color-on-accent));
   animation: fs-stamp 620ms var(--landing-ease) both;
 }
 

@@ -28,9 +28,9 @@ class ScheduleItemBase(BaseModel):
 
     @model_validator(mode="after")
     def validate_minutes(self) -> "ScheduleItemBase":
-        if self.start_minute >= self.end_minute:
+        if self.start_minute == self.end_minute:
             raise ValidationError(
-                message="Thời điểm bắt đầu (start_minute) phải nhỏ hơn thời điểm kết thúc (end_minute).",
+                message="Thời điểm bắt đầu (start_minute) và kết thúc (end_minute) không được trùng nhau.",
                 details={
                     "start_minute": self.start_minute,
                     "end_minute": self.end_minute,
@@ -57,9 +57,9 @@ class ScheduleItemReorderItem(BaseModel):
 
     @model_validator(mode="after")
     def validate_minutes(self) -> "ScheduleItemReorderItem":
-        if self.start_minute >= self.end_minute:
+        if self.start_minute == self.end_minute:
             raise ValidationError(
-                message="Thời điểm bắt đầu (start_minute) phải nhỏ hơn thời điểm kết thúc (end_minute).",
+                message="Thời điểm bắt đầu (start_minute) và kết thúc (end_minute) không được trùng nhau.",
                 details={
                     "item_id": str(self.id),
                     "start_minute": self.start_minute,

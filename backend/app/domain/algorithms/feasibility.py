@@ -9,7 +9,6 @@ Quyết định của T-87 (ghi ở PROGRESS):
 """
 
 import math
-from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
@@ -89,7 +88,21 @@ class PlanItem:
 
     @property
     def duration_min(self) -> int:
-        return max(0, self.end_minute - self.start_minute)
+        return (
+            self.end_minute - self.start_minute
+            if self.end_minute > self.start_minute
+            else self.end_minute + DAY_MIN - self.start_minute
+        )
+
+    @property
+    def abs_start(self) -> int:
+        return self.day_offset * DAY_MIN + self.start_minute
+
+    @property
+    def abs_end(self) -> int:
+        return self.day_offset * DAY_MIN + (
+            self.end_minute if self.end_minute > self.start_minute else self.end_minute + DAY_MIN
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,21 +159,22 @@ def plan_items_from_dicts(items: Iterable[dict[str, Any]], coords: dict[str, Coo
 
 
 def consecutive_pairs(items: Sequence[PlanItem]) -> list[tuple[PlanItem, PlanItem]]:
-    """Các cặp mục liên tiếp CÙNG NGÀY, sắp theo (giờ bắt đầu, order_index). Không có chặng từ nhà tới điểm đầu."""
-    by_day: dict[int, list[PlanItem]] = defaultdict(list)
-    for it in items:
-        by_day[it.day_offset].append(it)
+    """Các cặp mục liên tiếp trong cùng chặng (cùng ngày hoặc nối tiếp qua đêm), sắp theo thời gian thực."""
+    ordered = sorted(items, key=lambda x: (x.abs_start, x.order_index))
     pairs: list[tuple[PlanItem, PlanItem]] = []
-    for day in sorted(by_day):
-        ordered = sorted(by_day[day], key=lambda x: (x.start_minute, x.order_index))
-        pairs.extend(pairwise(ordered))
+    for curr, nxt in pairwise(ordered):
+        if curr.day_offset == nxt.day_offset or (
+            nxt.day_offset == curr.day_offset + 1 and nxt.abs_start - curr.abs_end <= 360
+        ):
+            pairs.append((curr, nxt))
     return pairs
 
 
 def assess_leg(curr: PlanItem, nxt: PlanItem, leg: Leg, event_date: date | None) -> LegAssessment:
     """eta = chặng curr → next khởi hành lúc `end_curr`; required = eta + biên + gửi xe; slack = gap − required."""
-    gap = nxt.start_minute - curr.end_minute
-    on = day_of(event_date, curr.day_offset)
+    gap = nxt.abs_start - curr.abs_end
+    depart_day = curr.day_offset + (1 if curr.end_minute <= curr.start_minute else 0)
+    on = day_of(event_date, depart_day)
     peak = is_peak(curr.end_minute, on)
     eta = int(leg.minutes)
     if eta <= 0 and leg.distance_km <= 0:

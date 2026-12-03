@@ -110,7 +110,7 @@ describe('T-124: page skeleton, landmarks, i18n', () => {
     expect(html).not.toContain('stage-paper');
     const css = fs.readFileSync(path.resolve(__dirname, '../../../styles/tokens.css'), 'utf8');
     const darkBlocks = css.split(/:root\[data-theme="dark"\]|prefers-color-scheme: dark/).slice(1).join('');
-    expect(css).toContain('--night: 22 17 28;');
+    expect(css).toContain('--night: 15 23 42;');
     expect(darkBlocks).not.toMatch(/--night|--lamp|--coral-on-dark|--house-/);
   });
 });

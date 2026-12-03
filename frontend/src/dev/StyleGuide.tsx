@@ -529,37 +529,37 @@ export const StyleGuide: React.FC = () => {
         </div>
 
         <div className="mb-6">
-          <h3 className="text-label font-semibold text-ink-2 mb-2">Màu nhấn Coral (Accent)</h3>
+          <h3 className="text-label font-semibold text-ink-2 mb-2">Màu nhấn Ocean Teal (Accent)</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
             <ColorSwatch
               name="Accent (Nút/Pin)"
-              token="--color-accent: #FF6B4A"
+              token="--color-accent: #0D857B"
               bgClass="bg-accent"
-              textClass="text-ink"
-              contrast="6.2:1 (ink)"
-              description="Nút dùng chữ ink"
+              textClass="text-accent-ink"
+              contrast="4.56:1 (trắng)"
+              description="Nút dùng chữ trắng"
             />
             <ColorSwatch
               name="Accent Hover"
-              token="--color-accent-hover: #F25C3C"
+              token="--color-accent-hover: #0F766E"
               bgClass="bg-accent-hover"
-              textClass="text-ink"
-              contrast="5.3:1 (ink)"
+              textClass="text-accent-ink"
+              contrast="5.47:1 (trắng)"
             />
             <ColorSwatch
               name="Accent Soft"
-              token="--color-accent-soft: #FFF1EC"
+              token="--color-accent-soft: #F0FDFA"
               bgClass="bg-accent-soft"
               textClass="text-accent-text"
               description="Nền chip/thẻ chọn"
             />
             <ColorSwatch
               name="Accent Text"
-              token="--color-accent-text: #C73E26"
+              token="--color-accent-text: #0F766E"
               bgClass="bg-accent-text"
               textClass="text-surface"
-              contrast="5.1:1"
-              description="Chữ coral trên nền sáng"
+              contrast="5.47:1"
+              description="Chữ teal trên nền sáng"
             />
           </div>
         </div>

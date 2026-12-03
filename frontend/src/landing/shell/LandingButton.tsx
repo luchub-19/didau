@@ -13,7 +13,7 @@ const BASE =
   'active:scale-[0.97] motion-reduce:active:scale-100';
 
 const VARIANT = {
-  primary: 'bg-accent text-night [@media(hover:hover)]:hover:bg-accent-hover',
+  primary: 'bg-accent text-accent-ink [@media(hover:hover)]:hover:bg-accent-hover',
   ghost:
     'border border-night-line bg-transparent text-night-moon [@media(hover:hover)]:hover:border-night-moon-3 [@media(hover:hover)]:hover:bg-night-3',
 } as const;

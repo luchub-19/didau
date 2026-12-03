@@ -245,7 +245,9 @@ class AutoPlanService:
         # Nếu có quán bị rơi vì tổng thời lượng vượt khung giờ phòng (VD: 5 quán trong 6 tiếng),
         # tự động co đều thời lượng (tối thiểu 30p/quán) để cố gắng xếp đủ tất cả các quán đang có trên lịch.
         if dropped_places and len(candidates) > len(planned_slots):
-            window_min = max(60, end_minute - start_minute)
+            from app.domain.algorithms.feasibility import window_minutes
+
+            window_min = max(60, window_minutes(start_minute, end_minute))
             est_travel_reserve = max(0, (len(candidates) - 1) * 18)
             usable_min = max(len(candidates) * 30, window_min - est_travel_reserve)
             base_durs = {

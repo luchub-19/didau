@@ -18,17 +18,15 @@ body {
   outline-offset: 2px;
 }
 
-/* Trong dark mode, nút primary (bg-accent text-ink) đổi text sang màu rất tối để đạt độ tương phản 6.6:1 trên coral */
-:root[data-theme="dark"] .bg-accent,
-:root[data-theme="dark"] button.bg-accent {
-  color: rgb(20 18 16) !important;
+/* Chữ trên nền accent luôn dùng --color-on-accent (trắng trên Ocean Teal ở Light, Slate đậm trên Mint Teal ở Dark) */
+.bg-accent,
+button.bg-accent {
+  color: rgb(var(--color-on-accent)) !important;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .bg-accent,
-  :root:not([data-theme="light"]) button.bg-accent {
-    color: rgb(20 18 16) !important;
-  }
+/* Tạo chiều sâu nhẹ để các thẻ bề mặt tách bạch rõ trên nền sáng mà không bị gắt */
+:where(.rounded-card.bg-surface):not(.shadow-float) {
+  box-shadow: var(--shadow-card);
 }
 
 /* Scrollbar mảnh màu line */

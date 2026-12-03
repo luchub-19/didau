@@ -8,7 +8,9 @@ import { tokenStorage } from '../services/storage/tokenStorage';
 import { useScheduleStore } from '../store/useScheduleStore';
 import {
   dropSlot,
+  findTimeOverlaps,
   firstFreeSlot,
+  fromLinearSlot,
   gridRange,
   layoutColumns,
   minuteAtY,
@@ -18,6 +20,8 @@ import {
   resizeSlot,
   snap,
   toBulkPayload,
+  toLinearSlot,
+  validateEdit,
   yAtMinute,
   type CalendarGrid,
 } from '../room/calendar';
@@ -68,8 +72,8 @@ describe('T-78: room/calendar — lưới, snap, toạ độ', () => {
     expect(g.windowEnd).toBe(1380);
   });
 
-  it('gridRange: khung phòng hỏng dùng khung mặc định 17–23h', () => {
-    expect(gridRange({ start_minute: 600, end_minute: 600 }, [])).toMatchObject({ start: 1020, end: 1380 });
+  it('gridRange: khung phòng hỏng (ngoài 0..1439) dùng khung mặc định 17–23h', () => {
+    expect(gridRange({ start_minute: -10, end_minute: 2000 }, [])).toMatchObject({ start: 1020, end: 1380 });
   });
 });
 
@@ -416,5 +420,55 @@ describe('T-78: useScheduleStore.moveItems (qua MSW)', () => {
       items: [{ id: bId, day_offset: 0, start_minute: 710, end_minute: 770, order_index: 1 }],
     });
     expect(res.find((i) => i.id === bId)?.note).toBeNull();
+  });
+
+  it('khung giờ qua đêm & 24h: gridRange kéo dài qua 1440, toLinearSlot/fromLinearSlot và overlap xuyên đêm', () => {
+    // Qua đêm 20:00 → 03:00 (1200 → 180)
+    const overnightGrid = gridRange({ start_minute: 1200, end_minute: 180 }, []);
+    expect(overnightGrid).toEqual({ start: 1200, end: 1620, windowStart: 1200, windowEnd: 1620 });
+
+    // Trùng giờ (18:00 → 18:00) = cả 24h tới 18:00 hôm sau
+    const fullDayGrid = gridRange({ start_minute: 1080, end_minute: 1080 }, []);
+    expect(fullDayGrid).toEqual({ start: 1080, end: 2520, windowStart: 1080, windowEnd: 2520 });
+
+    // Slot xuyên qua 00:00 (23:30 → 01:00) và slot sau 00:00 (ngày 1, 00:30 → 02:00)
+    expect(toLinearSlot({ day_offset: 0, start_minute: 1410, end_minute: 60 })).toEqual({
+      start_minute: 1410,
+      end_minute: 1500,
+    });
+    expect(fromLinearSlot({ start_minute: 1410, end_minute: 1500 })).toEqual({
+      day_offset: 0,
+      start_minute: 1410,
+      end_minute: 60,
+    });
+    expect(fromLinearSlot({ start_minute: 1470, end_minute: 1560 })).toEqual({
+      day_offset: 1,
+      start_minute: 30,
+      end_minute: 120,
+    });
+
+    // Chồng giờ giữa ngày 0 (23:30–01:00) và ngày 1 (00:30–02:00) phải bị phát hiện
+    const ov = findTimeOverlaps([
+      item('night-1', 1410, 60, { day_offset: 0, place_name: 'Bar A' }),
+      item('night-2', 30, 120, { day_offset: 1, place_name: 'Bar B' }),
+    ]);
+    expect(ov.pairCount).toBe(1);
+    expect(ov.itemIds.has('night-1')).toBe(true);
+    expect(ov.itemIds.has('night-2')).toBe(true);
+
+    // validateEdit cho phép slot qua đêm (23:30 -> 01:00), chỉ chặn khi trùng hệt nhau (01:00 -> 01:00)
+    const okNight = validateEdit(
+      { start: '23:30', end: '01:00', note: '' },
+      { itemId: 'x', window: { start_minute: 1200, end_minute: 180 }, others: [] },
+    );
+    expect(okNight.canSave).toBe(true);
+    expect(okNight.notices).toEqual([]);
+
+    const badEq = validateEdit(
+      { start: '01:00', end: '01:00', note: '' },
+      { itemId: 'x', window: { start_minute: 1200, end_minute: 180 }, others: [] },
+    );
+    expect(badEq.canSave).toBe(false);
+    expect(badEq.errors).toContain('endNotAfterStart');
   });
 });

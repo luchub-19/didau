@@ -259,9 +259,9 @@ describe('T-125: hero markup', () => {
     const css = fs.readFileSync(path.resolve(__dirname, '../hero.css'), 'utf8');
     const block = css.slice(css.indexOf('.hero-app {'), css.indexOf('}', css.indexOf('.hero-app {')));
     expect(block).toContain('color-scheme: light');
-    expect(block).toContain('--color-bg: 250 250 249;');
-    expect(block).toContain('--color-ink: 28 25 23;');
-    expect(block).toContain('--color-accent-text: 199 62 38;');
+    expect(block).toContain('--color-bg: 241 245 249;');
+    expect(block).toContain('--color-ink: 15 23 42;');
+    expect(block).toContain('--color-accent-text: 15 118 110;');
     // heart and lock buttons have 44px touch targets
     expect(css).toMatch(/\.hero-heart \{[^}]*min-width: 44px;[^}]*min-height: 44px;/);
     expect(css).toMatch(/\.hero-chot \{[^}]*min-height: 44px;/);

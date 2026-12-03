@@ -117,7 +117,7 @@ export function buildRouteFeatures(
 
 function colors() {
   return {
-    mine: getCssColor('--color-accent', '#FF6B4A'),
+    mine: getCssColor('--color-accent', '#0D9488'),
     schedule: getCssColor('--color-info', '#2563EB'),
     casing: getCssColor('--color-surface', '#FFFFFF'),
   };

@@ -1,27 +1,28 @@
 :root {
   color-scheme: light;
 
-  /* Màu nền & bề mặt (DESIGN.md §2) */
-  --color-bg: 250 250 249;         /* #FAFAF9 */
-  --color-surface: 255 255 255;    /* #FFFFFF */
-  --color-surface-2: 245 245 244;  /* #F5F5F4 */
-  --color-line: 231 229 228;       /* #E7E5E4 */
+  /* Màu nền & bề mặt — Cool Slate (tách tầng rõ nét giữa nền phòng / thẻ nổi / ô phụ) */
+  --color-bg: 241 245 249;         /* #F1F5F9 Slate 100 — nền chính giúp thẻ #FFFFFF bật lên êm mắt */
+  --color-surface: 255 255 255;    /* #FFFFFF — thẻ nội dung & bảng nổi */
+  --color-surface-2: 229 236 244;  /* #E5ECF4 — ô lồng, nút phụ, khung input phân tầng rõ */
+  --color-line: 203 213 225;       /* #CBD5E1 Slate 300 — viền gọn mắt nhưng tách bạch rõ */
 
-  /* Màu chữ / mực (DESIGN.md §2) */
-  --color-ink: 28 25 23;           /* #1C1917 (16.7:1 trên bg) */
-  --color-ink-2: 87 83 78;         /* #57534E (7.3:1) */
-  --color-ink-3: 120 113 108;      /* #78716C (4.8:1 trên trắng) */
+  /* Màu chữ / mực — Cool Slate */
+  --color-ink: 15 23 42;           /* #0F172A */
+  --color-ink-2: 71 85 105;        /* #475569 */
+  --color-ink-3: 82 97 118;        /* #526176 (đạt ≥5.0:1 ngay cả trên #E5ECF4) */
 
-  /* Màu nhấn - Coral (DESIGN.md §2) */
-  --color-accent: 255 107 74;      /* #FF6B4A (chữ ink trên nó: 6.2:1) */
-  --color-accent-hover: 242 92 60; /* #F25C3C (chữ ink trên nó: 5.3:1) */
-  --color-accent-soft: 255 241 236;/* #FFF1EC */
-  --color-accent-text: 199 62 38;  /* #C73E26 (5.1:1 trên trắng) */
+  /* Màu nhấn - Ocean Teal */
+  --color-accent: 13 133 123;      /* #0D857B (chữ trắng trên nó: 4.56:1 WCAG AA) */
+  --color-accent-hover: 15 118 110;/* #0F766E (chữ trắng trên nó: 5.47:1) */
+  --color-accent-soft: 224 247 244;/* #E0F7F4 (nền chip chọn nổi rõ trên trắng, chữ #0F766E đạt 4.89:1) */
+  --color-accent-text: 15 118 110; /* #0F766E (5.47:1 trên trắng) */
+  --color-on-accent: 255 255 255;  /* #FFFFFF */
 
   /* Ô logo "H." (T-98): luôn nền tối ở cả hai theme, nên chỉ khai báo một lần ở :root */
-  --brand-mark-bg: 28 25 23;       /* #1C1917 */
-  --brand-mark-ink: 250 250 249;   /* #FAFAF9 (16.7:1) */
-  --brand-mark-dot: 255 133 102;   /* #FF8566 (6.9:1) */
+  --brand-mark-bg: 15 23 42;       /* #0F172A */
+  --brand-mark-ink: 248 250 252;   /* #F8FAFC */
+  --brand-mark-dot: 45 212 191;    /* #2DD4BF */
 
   /* Trạng thái (DESIGN.md §2) */
   --color-success: 4 120 87;         /* #047857 */
@@ -46,8 +47,8 @@
   --color-cat-accommodation-soft: 255 241 242; /* #FFF1F2 */
   --color-cat-shopping: 15 118 110;            /* #0F766E (5.47:1 trắng, 5.25:1 soft) */
   --color-cat-shopping-soft: 240 253 250;      /* #F0FDFA */
-  --color-cat-other: 87 83 78;                 /* #57534E (7.63:1 trắng, 6.99:1 soft) */
-  --color-cat-other-soft: 245 245 244;         /* #F5F5F4 */
+  --color-cat-other: 71 85 105;                 /* #475569 */
+  --color-cat-other-soft: 241 245 249;         /* #F1F5F9 */
 
   /* Alias danh mục */
   --cat-food: rgb(var(--color-cat-food));
@@ -72,11 +73,12 @@
   --z-sheet: 40;
   --z-toast: 50;
 
-  /* Bóng mềm nổi (DESIGN.md §4) */
-  --shadow-float: 0 8px 24px rgb(28 25 23 / 0.12);
+  /* Bóng mềm nhẹ cho thẻ + bóng nổi cho popover/sheet (DESIGN.md §4) */
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.06), 0 1px 3px rgb(15 23 42 / 0.04);
+  --shadow-float: 0 8px 24px rgb(15 23 42 / 0.12);
 
   /* Nền mờ sau Sheet: luôn tối, không dùng ink vì ink đảo sang sáng ở theme tối (T-56) */
-  --scrim: rgb(28 25 23 / 0.4);
+  --scrim: rgb(15 23 42 / 0.45);
 
   /* Bán kính bo góc (DESIGN.md §4) */
   --radius-card: 16px;
@@ -93,21 +95,21 @@
   --t-moment: 600ms;
 
   /* ===== Vùng Stage (giai đoạn 4, docs/phase4/DESIGN.md §2, §4). Chỉ file Stage dùng. ===== */
-  /* Palette "Sài Gòn nắng"; tương phản đo trên --stage-paper */
-  --stage-paper: 251 243 228;      /* #FBF3E4 giấy nắng, nền Stage */
-  --stage-paper-2: 243 227 199;    /* #F3E3C7 khối phụ, dải chú thích */
-  --stage-ink: 43 27 18;           /* #2B1B12 (15.0:1) */
-  --stage-ink-2: 107 74 54;        /* #6B4A36 (7.2:1) */
-  --stage-accent-text: 184 58 34;  /* #B83A22 (5.2:1) chữ coral trên giấy */
-  --stage-on-accent: 43 27 18;     /* #2B1B12 chữ trên nút coral, cả sáng lẫn tối (5.9:1) */
-  --stage-sun: 233 164 0;          /* #E9A400 vàng hoa sứ: chỉ làm mảng/ánh sáng, không làm chữ (1.95:1) */
+  /* Palette Stage sáng: Cool Slate & Ocean Teal */
+  --stage-paper: 248 250 252;      /* #F8FAFC */
+  --stage-paper-2: 241 245 249;    /* #F1F5F9 */
+  --stage-ink: 15 23 42;           /* #0F172A */
+  --stage-ink-2: 71 85 105;        /* #475569 */
+  --stage-accent-text: 15 118 110; /* #0F766E */
+  --stage-on-accent: 255 255 255;  /* #FFFFFF */
+  --stage-sun: 233 164 0;          /* #E9A400 vàng hoa sứ */
   --stage-sky: 31 111 168;         /* #1F6FA8 xanh trời trưa (4.9:1) */
   --stage-leaf: 59 122 58;         /* #3B7A3A xanh lá me (4.7:1) */
   --stage-brick: 168 72 42;        /* #A8482A terracotta (5.3:1) */
-  /* Dải "nắng chiều": gradient chỉ được dùng trong Stage */
-  --stage-sunlight: linear-gradient(115deg, rgb(255 107 74 / 0.18) 0%, rgb(233 164 0 / 0.14) 45%, rgb(251 243 228 / 0) 75%);
-  /* Bóng dài một hướng cố định (nắng từ tây nam, đổ về đông bắc) */
-  --stage-shadow-long: 14px -10px 32px rgb(107 74 54 / 0.18);
+  /* Dải ánh sáng dịu trong Stage */
+  --stage-sunlight: linear-gradient(115deg, rgb(13 148 136 / 0.14) 0%, rgb(56 189 248 / 0.12) 45%, rgb(248 250 252 / 0) 75%);
+  /* Bóng dài một hướng cố định */
+  --stage-shadow-long: 14px -10px 32px rgb(15 23 42 / 0.14);
   --stage-font-display: "Bricolage Grotesque", "Be Vietnam Pro", system-ui, sans-serif;
 
   /* Motion v2 (Stage) */
@@ -119,23 +121,21 @@
   --t-shot: 1400ms;
   --t-reveal: 1800ms;
 
-  /* ===== Landing "Sài Gòn về đêm" (giai đoạn 11, docs/phase11/PLAN.md §4.2). Chỉ landing dùng. =====
-     Landing luôn tối (một cảnh cố định) nên chỉ khai báo ở :root, KHÔNG lặp lại trong khối dark.
-     Tương phản đo trên --night. */
-  --night: 22 17 28;               /* #16111C nền đêm */
-  --night-2: 32 25 38;             /* #201926 khối phụ, nút trên nền đêm */
-  --night-3: 43 34 51;             /* #2B2233 hover, núm đang chọn */
-  --night-line: 61 50 71;          /* #3D3247 viền, ngăn cách */
-  --night-moon: 244 236 226;       /* #F4ECE2 chữ chính (15.9:1) */
-  --night-moon-2: 194 180 196;     /* #C2B4C4 chữ phụ (9.4:1) */
-  --night-moon-3: 154 140 158;     /* #9A8C9E chữ mờ (5.9:1) */
-  --lamp: 242 181 68;              /* #F2B544 đèn natri: chữ nhấn trên đêm (10.1:1) và nền dải số đo */
-  --lamp-ink: 42 26 12;            /* #2A1A0C chữ trên nền lamp (9.2:1) */
-  --lamp-ink-2: 90 59 23;          /* #5A3B17 chữ phụ trên nền lamp (5.5:1) */
-  --coral-on-dark: 255 133 102;    /* #FF8566 coral làm chữ/viền focus trên đêm (7.8:1) */
-  --house-1: 36 27 46;             /* #241B2E nhà ống phố đêm */
-  --house-2: 44 34 56;             /* #2C2238 */
-  --house-3: 30 23 38;             /* #1E1726 */
+  /* ===== Landing: đồng bộ họ Deep Slate (#0F172A) & Mint Teal (#2DD4BF) ===== */
+  --night: 15 23 42;               /* #0F172A nền đêm */
+  --night-2: 30 41 59;             /* #1E293B khối phụ, nút trên nền đêm */
+  --night-3: 41 53 72;             /* #293548 hover, núm đang chọn */
+  --night-line: 51 65 85;          /* #334155 viền, ngăn cách */
+  --night-moon: 241 245 249;       /* #F1F5F9 chữ chính */
+  --night-moon-2: 148 163 184;     /* #94A3B8 chữ phụ */
+  --night-moon-3: 125 141 163;     /* #7D8DA3 chữ mờ */
+  --lamp: 245 196 81;              /* #F5C451 đèn vàng ấm trên nền slate */
+  --lamp-ink: 15 23 42;            /* #0F172A chữ trên nền lamp */
+  --lamp-ink-2: 51 65 85;          /* #334155 chữ phụ trên nền lamp */
+  --coral-on-dark: 45 212 191;     /* #2DD4BF Mint Teal nhấn trên đêm */
+  --house-1: 24 35 58;             /* #18233A nhà ống phố đêm */
+  --house-2: 30 43 68;             /* #1E2B44 */
+  --house-3: 19 29 49;             /* #131D31 */
 
   /* ===== Không gian phòng (giai đoạn 5, docs/phase5/DESIGN.md §2) ===== */
   --ws-left: 400px;          /* cột danh sách ≥1280, giai đoạn ②③④ */
@@ -181,27 +181,28 @@
   user-select: none;
 }
 
-/* Chế độ tối (DESIGN.md §2, T-54) */
+/* Chế độ tối — Cool Slate & Mint Teal */
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  /* Màu nền & bề mặt (DESIGN.md §2, T-54: ấm áp, không đen tuyệt đối) */
-  --color-bg: 20 18 16;            /* #141210 */
-  --color-surface: 31 29 26;       /* #1F1D1A sáng hơn nền một nấc */
-  --color-surface-2: 41 37 34;     /* #292522 vùng phụ, input, chip chưa chọn */
-  --color-line: 56 51 46;          /* #38332E viền input, ngăn cách */
+  /* Màu nền & bề mặt — Slate */
+  --color-bg: 15 23 42;            /* #0F172A */
+  --color-surface: 30 41 59;       /* #1E293B */
+  --color-surface-2: 41 53 72;     /* #293548 */
+  --color-line: 51 65 85;          /* #334155 */
 
-  /* Màu chữ / mực (đạt AAA) */
-  --color-ink: 245 245 244;        /* #F5F5F4 (17.1:1 trên bg, 15.4:1 trên surface) */
-  --color-ink-2: 168 162 158;      /* #A8A29E (7.4:1 trên bg, 6.7:1 trên surface) */
-  --color-ink-3: 140 133 127;      /* #8C857F (5.2:1 trên bg, 4.7:1 trên surface) */
+  /* Màu chữ / mực — Slate */
+  --color-ink: 241 245 249;        /* #F1F5F9 */
+  --color-ink-2: 148 163 184;      /* #94A3B8 */
+  --color-ink-3: 125 141 163;      /* #7D8DA3 */
 
-  /* Màu nhấn - Coral (giữ nhận diện) */
-  --color-accent: 255 107 74;      /* #FF6B4A */
-  --color-accent-hover: 242 92 60; /* #F25C3C */
-  --color-accent-soft: 58 31 24;   /* #3A1F18 */
-  --color-accent-text: 255 133 102;/* #FF8566 (7.8:1 trên bg, 7.0:1 trên surface) */
-  --brand-mark-bg: 46 40 36;       /* #2E2824 — ô "H." nhô lên khỏi nền tối thay vì chìm vào nó (T-98) */
+  /* Màu nhấn - Mint Teal */
+  --color-accent: 20 184 166;      /* #14B8A6 (chữ #0F172A trên nó: 6.54:1) */
+  --color-accent-hover: 45 212 191;/* #2DD4BF (chữ #0F172A trên nó: 8.74:1) */
+  --color-accent-soft: 19 78 74;   /* #134E4A */
+  --color-accent-text: 45 212 191; /* #2DD4BF */
+  --color-on-accent: 15 23 42;     /* #0F172A */
+  --brand-mark-bg: 30 41 59;       /* #1E293B */
 
   /* Trạng thái (đạt ≥4.5:1 chữ / ≥3:1 icon) */
   --color-success: 52 211 153;        /* #34D399 (9.7:1 trên bg, 8.7:1 trên surface) */
@@ -226,24 +227,26 @@
   --color-cat-accommodation-soft: 54 21 30;      /* #36151E */
   --color-cat-shopping: 45 212 191;             /* #2DD4BF (10.0:1 trên bg, 7.8:1 soft) */
   --color-cat-shopping-soft: 15 46 44;          /* #0F2E2C */
-  --color-cat-other: 168 162 158;               /* #A8A29E (7.4:1 trên bg, 6.2:1 soft) */
-  --color-cat-other-soft: 38 35 32;             /* #262320 */
+  --color-cat-other: 148 163 184;               /* #94A3B8 */
+  --color-cat-other-soft: 41 53 72;             /* #293548 */
 
   /* Bóng nổi chuyển sang bóng sâu kèm viền sáng mờ (DESIGN.md §4) */
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.25);
   --shadow-float: 0 8px 24px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.08);
   --scrim: rgb(0 0 0 / 0.6);
 
-  /* Stage "Sài Gòn chạng vạng" */
-  --stage-paper: 26 20 32;          /* #1A1420 chạng vạng */
-  --stage-paper-2: 39 29 44;        /* #271D2C */
-  --stage-ink: 251 239 224;         /* #FBEFE0 (15.9:1) */
-  --stage-ink-2: 205 182 164;       /* #CDB6A4 (9.3:1) */
-  --stage-accent-text: 255 143 112; /* #FF8F70 (8.1:1) */
+  /* Stage tối — Slate & Mint Teal */
+  --stage-paper: 15 23 42;          /* #0F172A */
+  --stage-paper-2: 30 41 59;        /* #1E293B */
+  --stage-ink: 241 245 249;         /* #F1F5F9 */
+  --stage-ink-2: 148 163 184;       /* #94A3B8 */
+  --stage-accent-text: 45 212 191;  /* #2DD4BF */
+  --stage-on-accent: 15 23 42;      /* #0F172A */
   --stage-sun: 255 201 77;          /* #FFC94D đèn đường (11.8:1) */
   --stage-sky: 134 189 232;         /* #86BDE8 (9.0:1) */
   --stage-leaf: 147 197 139;        /* #93C58B (9.1:1) */
   --stage-brick: 232 145 107;       /* #E8916B (7.5:1) */
-  --stage-sunlight: linear-gradient(115deg, rgb(255 107 74 / 0.16) 0%, rgb(124 58 140 / 0.14) 50%, rgb(26 20 32 / 0) 80%);
+  --stage-sunlight: linear-gradient(115deg, rgb(20 184 166 / 0.16) 0%, rgb(56 189 248 / 0.12) 50%, rgb(15 23 42 / 0) 80%);
   --stage-shadow-long: 14px -10px 32px rgb(0 0 0 / 0.5);
 }
 
@@ -251,23 +254,24 @@
   :root:not([data-theme="light"]) {
     color-scheme: dark;
 
-    /* Màu nền & bề mặt */
-    --color-bg: 20 18 16;
-    --color-surface: 31 29 26;
-    --color-surface-2: 41 37 34;
-    --color-line: 56 51 46;
+    /* Màu nền & bề mặt — Slate */
+    --color-bg: 15 23 42;
+    --color-surface: 30 41 59;
+    --color-surface-2: 41 53 72;
+    --color-line: 51 65 85;
 
-    /* Màu chữ / mực */
-    --color-ink: 245 245 244;
-    --color-ink-2: 168 162 158;
-    --color-ink-3: 140 133 127;
+    /* Màu chữ / mực — Slate */
+    --color-ink: 241 245 249;
+    --color-ink-2: 148 163 184;
+    --color-ink-3: 125 141 163;
 
-    /* Màu nhấn - Coral */
-    --color-accent: 255 107 74;
-    --color-accent-hover: 242 92 60;
-    --color-accent-soft: 58 31 24;
-    --color-accent-text: 255 133 102;
-    --brand-mark-bg: 46 40 36;
+    /* Màu nhấn - Mint Teal */
+    --color-accent: 20 184 166;
+    --color-accent-hover: 45 212 191;
+    --color-accent-soft: 19 78 74;
+    --color-accent-text: 45 212 191;
+    --color-on-accent: 15 23 42;
+    --brand-mark-bg: 30 41 59;
 
     /* Trạng thái */
     --color-success: 52 211 153;
@@ -292,23 +296,25 @@
     --color-cat-accommodation-soft: 54 21 30;
     --color-cat-shopping: 45 212 191;
     --color-cat-shopping-soft: 15 46 44;
-    --color-cat-other: 168 162 158;
-    --color-cat-other-soft: 38 35 32;
+    --color-cat-other: 148 163 184;
+    --color-cat-other-soft: 41 53 72;
 
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.25);
     --shadow-float: 0 8px 24px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.08);
     --scrim: rgb(0 0 0 / 0.6);
 
-    /* Stage "Sài Gòn chạng vạng" */
-    --stage-paper: 26 20 32;          /* #1A1420 chạng vạng */
-    --stage-paper-2: 39 29 44;        /* #271D2C */
-    --stage-ink: 251 239 224;         /* #FBEFE0 (15.9:1) */
-    --stage-ink-2: 205 182 164;       /* #CDB6A4 (9.3:1) */
-    --stage-accent-text: 255 143 112; /* #FF8F70 (8.1:1) */
-    --stage-sun: 255 201 77;          /* #FFC94D đèn đường (11.8:1) */
-    --stage-sky: 134 189 232;         /* #86BDE8 (9.0:1) */
-    --stage-leaf: 147 197 139;        /* #93C58B (9.1:1) */
-    --stage-brick: 232 145 107;       /* #E8916B (7.5:1) */
-    --stage-sunlight: linear-gradient(115deg, rgb(255 107 74 / 0.16) 0%, rgb(124 58 140 / 0.14) 50%, rgb(26 20 32 / 0) 80%);
+    /* Stage tối — Slate & Mint Teal */
+    --stage-paper: 15 23 42;
+    --stage-paper-2: 30 41 59;
+    --stage-ink: 241 245 249;
+    --stage-ink-2: 148 163 184;
+    --stage-accent-text: 45 212 191;
+    --stage-on-accent: 15 23 42;
+    --stage-sun: 255 201 77;
+    --stage-sky: 134 189 232;
+    --stage-leaf: 147 197 139;
+    --stage-brick: 232 145 107;
+    --stage-sunlight: linear-gradient(115deg, rgb(20 184 166 / 0.16) 0%, rgb(56 189 248 / 0.12) 50%, rgb(15 23 42 / 0) 80%);
     --stage-shadow-long: 14px -10px 32px rgb(0 0 0 / 0.5);
   }
 }

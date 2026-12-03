@@ -37,7 +37,7 @@ export function installRouteLayer(map: MapLibreMap): void {
   });
 
   const casingColor = getCssColor('--color-ink', '#1C1917');
-  const accentColor = getCssColor('--color-accent', '#FF6B4A');
+  const accentColor = getCssColor('--color-accent', '#0D9488');
 
   // Duong vien (casing)
   map.addLayer({
@@ -88,7 +88,7 @@ export function updateRouteSource(
 export function updateRouteLayerTheme(map: MapLibreMap): void {
   if (!map.isStyleLoaded()) return;
   const casingColor = getCssColor('--color-ink', '#1C1917');
-  const accentColor = getCssColor('--color-accent', '#FF6B4A');
+  const accentColor = getCssColor('--color-accent', '#0D9488');
 
   if (map.getLayer(ROUTE_CASING_LAYER)) {
     map.setPaintProperty(ROUTE_CASING_LAYER, 'line-color', casingColor);

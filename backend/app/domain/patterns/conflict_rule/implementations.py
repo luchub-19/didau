@@ -1,4 +1,3 @@
-from collections import defaultdict
 from difflib import SequenceMatcher
 from typing import Any
 from uuid import UUID
@@ -69,68 +68,68 @@ class TimeOverlapConflictRule(IConflictRule):
         if not context.schedule_items or len(context.schedule_items) < 2:
             return results
 
-        # Gom nhóm các mục lịch trình theo day_offset
-        items_by_day: dict[int, list[dict[str, Any]]] = defaultdict(list)
-        for item in context.schedule_items:
-            day = int(item.get("day_offset", 0))
-            items_by_day[day].append(item)
+        items = list(context.schedule_items)
+        count = len(items)
+        for i in range(count):
+            for j in range(i + 1, count):
+                item_a = items[i]
+                item_b = items[j]
 
-        for day, items in items_by_day.items():
-            count = len(items)
-            for i in range(count):
-                for j in range(i + 1, count):
-                    item_a = items[i]
-                    item_b = items[j]
+                day_a = int(item_a.get("day_offset", 0))
+                day_b = int(item_b.get("day_offset", 0))
+                start_a = int(item_a.get("start_minute", 0))
+                end_a = int(item_a.get("end_minute", 0))
+                start_b = int(item_b.get("start_minute", 0))
+                end_b = int(item_b.get("end_minute", 0))
 
-                    start_a = int(item_a.get("start_minute", 0))
-                    end_a = int(item_a.get("end_minute", 0))
-                    start_b = int(item_b.get("start_minute", 0))
-                    end_b = int(item_b.get("end_minute", 0))
+                abs_start_a = day_a * 1440 + start_a
+                abs_end_a = day_a * 1440 + (end_a if end_a > start_a else end_a + 1440)
+                abs_start_b = day_b * 1440 + start_b
+                abs_end_b = day_b * 1440 + (end_b if end_b > start_b else end_b + 1440)
 
-                    # Giao nhau khi max(start_a, start_b) < min(end_a, end_b)
-                    if start_a < end_b and start_b < end_a:
-                        place_a = find_place_by_id(item_a.get("place_id"), context.places)
-                        place_b = find_place_by_id(item_b.get("place_id"), context.places)
+                if abs_start_a < abs_end_b and abs_start_b < abs_end_a:
+                    place_a = find_place_by_id(item_a.get("place_id"), context.places)
+                    place_b = find_place_by_id(item_b.get("place_id"), context.places)
 
-                        name_a = (
-                            item_a.get("place_name")
-                            or (place_a.name if place_a else None)
-                            or f"Mục lịch {item_a.get('id', 'A')}"
+                    name_a = (
+                        item_a.get("place_name")
+                        or (place_a.name if place_a else None)
+                        or f"Mục lịch {item_a.get('id', 'A')}"
+                    )
+                    name_b = (
+                        item_b.get("place_name")
+                        or (place_b.name if place_b else None)
+                        or f"Mục lịch {item_b.get('id', 'B')}"
+                    )
+
+                    time_a_str = f"{format_minute(start_a)} - {format_minute(end_a)}"
+                    time_b_str = f"{format_minute(start_b)} - {format_minute(end_b)}"
+
+                    msg = (
+                        f"Trùng lặp thời gian: '{name_a}' ({time_a_str}) "
+                        f"bị đè khung giờ với '{name_b}' ({time_b_str}) "
+                        f"vào ngày {day_a + 1}"
+                    )
+
+                    params = {
+                        "item_ids": [str(item_a["id"]), str(item_b["id"])],
+                        "place_names": [name_a, name_b],
+                        "ranges": [
+                            {"start_minute": start_a, "end_minute": end_a, "day_offset": day_a},
+                            {"start_minute": start_b, "end_minute": end_b, "day_offset": day_b},
+                        ],
+                    }
+
+                    results.append(
+                        ConflictResult(
+                            rule_code=self.rule_code,
+                            level=ConflictLevel.CRITICAL,
+                            message=msg,
+                            entity_type="SCHEDULE",
+                            entity_ids=[to_uuid(item_a["id"]), to_uuid(item_b["id"])],
+                            params=params,
                         )
-                        name_b = (
-                            item_b.get("place_name")
-                            or (place_b.name if place_b else None)
-                            or f"Mục lịch {item_b.get('id', 'B')}"
-                        )
-
-                        time_a_str = f"{format_minute(start_a)} - {format_minute(end_a)}"
-                        time_b_str = f"{format_minute(start_b)} - {format_minute(end_b)}"
-
-                        msg = (
-                            f"Trùng lặp thời gian: '{name_a}' ({time_a_str}) "
-                            f"bị đè khung giờ với '{name_b}' ({time_b_str}) "
-                            f"vào ngày {day + 1}"
-                        )
-
-                        params = {
-                            "item_ids": [str(item_a["id"]), str(item_b["id"])],
-                            "place_names": [name_a, name_b],
-                            "ranges": [
-                                {"start_minute": start_a, "end_minute": end_a, "day_offset": day},
-                                {"start_minute": start_b, "end_minute": end_b, "day_offset": day},
-                            ],
-                        }
-
-                        results.append(
-                            ConflictResult(
-                                rule_code=self.rule_code,
-                                level=ConflictLevel.CRITICAL,
-                                message=msg,
-                                entity_type="SCHEDULE",
-                                entity_ids=[to_uuid(item_a["id"]), to_uuid(item_b["id"])],
-                                params=params,
-                            )
-                        )
+                    )
 
         return results
 
@@ -173,7 +172,7 @@ class TravelTimeConflictRule(IConflictRule):
 
         for curr, nxt in consecutive_pairs(items):
             # CR-07: cặp đã chồng giờ để TIME_OVERLAP báo, không báo trùng TRAVEL_TIME
-            if nxt.start_minute - curr.end_minute < 0:
+            if nxt.abs_start - curr.abs_end < 0:
                 continue
             # Thiếu toạ độ một trong hai quán thì không đoán
             if curr.coord is None or nxt.coord is None:
@@ -274,19 +273,22 @@ class OpeningHoursConflictRule(IConflictRule):
             )
 
             is_outside = False
+            s_end = end_min if end_min > start_min else end_min + 1440
             if open_min <= close_min:
                 # Giờ mở cửa thông thường trong ngày (ví dụ 08:00 - 22:00)
-                if start_min < open_min or end_min > close_min:
+                if start_min < open_min or s_end > close_min:
                     is_outside = True
             else:
                 # Giờ mở cửa qua đêm (ví dụ 20:00 tối đến 04:00 sáng hôm sau)
-                # Khoảng đóng cửa là từ close_min đến open_min
-                if (
-                    (close_min < start_min < open_min)
-                    or (close_min < end_min < open_min)
-                    or (start_min <= close_min and end_min >= open_min)
-                ):
-                    is_outside = True
+                open_end = close_min + 1440
+                if s_end > 1440:
+                    # Slot kéo dài qua 00:00 → kiểm tra nằm gọn trong [open_min, close_min + 1440]
+                    if start_min < open_min or s_end > open_end:
+                        is_outside = True
+                else:
+                    # Slot nằm trong 1 ngày → hợp lệ nếu nằm trong [open_min, 1440] hoặc [0, close_min]
+                    if not (start_min >= open_min or s_end <= close_min):
+                        is_outside = True
 
             if is_outside:
                 time_sched_str = f"{format_minute(start_min)} - {format_minute(end_min)}"

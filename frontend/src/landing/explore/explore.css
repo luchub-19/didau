@@ -96,7 +96,7 @@
 }
 
 .tie-legs line {
-  stroke: #78716c;
+  stroke: #64748b;
   stroke-width: 2;
   stroke-dasharray: 5 6;
   stroke-linecap: round;
@@ -104,7 +104,7 @@
 }
 
 .tie-legs line[data-sel] {
-  stroke: rgb(255 107 74);
+  stroke: rgb(13 133 123);
   stroke-width: 4;
   opacity: 1;
 }
@@ -122,14 +122,14 @@
   border-radius: 9999px;
   box-shadow:
     0 0 0 3px #fff,
-    0 6px 14px -4px rgb(28 25 23 / 0.5);
+    0 6px 14px -4px rgb(15 23 42 / 0.45);
 }
 
 .tie-friend span {
   font-size: 11px;
   font-weight: 600;
   line-height: 1;
-  color: rgb(28 25 23);
+  color: rgb(15 23 42);
   background: rgb(255 255 255 / 0.92);
   border-radius: 9999px;
   padding: 3px 7px;
@@ -145,11 +145,11 @@
   border-radius: 9999px;
   border: 2px solid #fff;
   background: #fff;
-  color: rgb(28 25 23);
+  color: rgb(15 23 42);
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
-  box-shadow: 0 6px 14px -6px rgb(28 25 23 / 0.55);
+  box-shadow: 0 6px 14px -6px rgb(15 23 42 / 0.48);
   transition:
     background-color var(--landing-t-bar) var(--landing-ease),
     border-color var(--landing-t-bar) var(--landing-ease);
@@ -172,14 +172,14 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: rgb(255 107 74);
-  color: rgb(28 25 23);
+  background: rgb(13 133 123);
+  color: #fff;
 }
 
 .tie-place[data-sel] {
   z-index: 3;
-  background: rgb(255 241 236);
-  border-color: rgb(255 107 74);
+  background: rgb(240 253 250);
+  border-color: rgb(13 133 123);
 }
 
 .tie-leg-min {
@@ -190,14 +190,14 @@
   padding: 4px 7px;
   border-radius: 9999px;
   background: #fff;
-  color: rgb(87 83 78);
-  box-shadow: 0 2px 8px -3px rgb(28 25 23 / 0.4);
+  color: rgb(71 85 105);
+  box-shadow: 0 2px 8px -3px rgb(15 23 42 / 0.35);
   white-space: nowrap;
 }
 
 .tie-leg-min[data-sel] {
-  background: rgb(255 107 74);
-  color: rgb(28 25 23);
+  background: rgb(13 133 123);
+  color: #fff;
 }
 
 /* Điểm "Bạn": tâm avatar đúng toạ độ (dịch lên nửa avatar), nhãn dưới */
@@ -220,7 +220,7 @@
 }
 
 .tie-you:focus-visible {
-  outline: 3px solid rgb(28 25 23);
+  outline: 3px solid rgb(15 23 42);
   outline-offset: 4px;
 }
 
@@ -234,17 +234,17 @@
 .tie-you img {
   border-radius: 9999px;
   box-shadow:
-    0 0 0 3px rgb(255 107 74),
+    0 0 0 3px rgb(13 133 123),
     0 0 0 6px #fff,
-    0 10px 20px -6px rgb(28 25 23 / 0.55);
+    0 10px 20px -6px rgb(15 23 42 / 0.5);
 }
 
 .tie-you-label {
   font-size: 11.5px;
   font-weight: 700;
   line-height: 1;
-  color: rgb(28 25 23);
-  background: rgb(255 107 74);
+  color: #fff;
+  background: rgb(13 133 123);
   border-radius: 9999px;
   padding: 4px 8px;
   white-space: nowrap;
@@ -278,8 +278,8 @@
   padding: 12px 14px;
   border-radius: 14px;
   background: #fff;
-  color: rgb(28 25 23);
-  box-shadow: 0 10px 24px -12px rgb(28 25 23 / 0.45);
+  color: rgb(15 23 42);
+  box-shadow: 0 10px 24px -12px rgb(15 23 42 / 0.4);
 }
 
 .tie-ask-q {
@@ -308,9 +308,9 @@
   min-height: 36px;
   padding: 0 13px;
   border-radius: 9999px;
-  border: 1px solid rgb(231 229 228);
-  background: rgb(245 245 244);
-  color: rgb(87 83 78);
+  border: 1px solid rgb(226 232 240);
+  background: rgb(241 245 249);
+  color: rgb(71 85 105);
   font-size: 12.5px;
   font-weight: 600;
   line-height: 1;
@@ -322,27 +322,27 @@
 }
 
 .tie-chips button[aria-pressed='true'] {
-  background: rgb(255 241 236);
-  color: rgb(199 62 38);
-  border-color: rgb(199 62 38 / 0.3);
+  background: rgb(240 253 250);
+  color: rgb(15 118 110);
+  border-color: rgb(15 118 110 / 0.35);
 }
 
 @media (hover: hover) {
   .tie-chips button:hover {
-    border-color: rgb(120 113 108);
-    color: rgb(28 25 23);
+    border-color: rgb(100 116 139);
+    color: rgb(15 23 42);
   }
 }
 
 .tie-chips button:focus-visible {
-  outline: 2px solid rgb(199 62 38);
+  outline: 2px solid rgb(15 118 110);
   outline-offset: 2px;
 }
 
 .tie-ask-hint {
   margin-top: 8px;
   font-size: 12px;
-  color: rgb(120 113 108);
+  color: rgb(100 116 139);
 }
 
 .tie-privacy {
@@ -357,8 +357,8 @@
   align-items: flex-start;
   padding: 8px 12px;
   border-radius: 12px;
-  background: rgb(28 25 23 / 0.88);
-  color: rgb(250 250 249);
+  background: rgb(15 23 42 / 0.88);
+  color: rgb(248 250 252);
   font-size: 12px;
   line-height: 1.45;
 }
@@ -458,8 +458,8 @@
 .tie-board {
   border-radius: 18px;
   padding: 20px;
-  background: rgb(250 250 249);
-  color: rgb(28 25 23);
+  background: rgb(248 250 252);
+  color: rgb(15 23 42);
 }
 
 .tie-board-head {
@@ -478,8 +478,7 @@
 
 .tie-board-head span {
   font-size: 12px;
-  /* ink-2: ở ≤ 960px đầu bảng nằm dưới bóng của thẻ bản đồ, ink-3 chỉ đạt 3,5–4,2:1 (T-130) */
-  color: rgb(87 83 78);
+  color: rgb(71 85 105);
 }
 
 .tie-rows {
@@ -501,7 +500,7 @@
   top: 0;
   height: var(--row-h);
   border-radius: 12px;
-  background: rgb(255 241 236);
+  background: rgb(240 253 250);
   transform: translateY(calc(var(--sel, 0) * var(--row-h)));
   transition: transform var(--tie-t-frame) var(--landing-ease);
 }
@@ -530,31 +529,30 @@
   white-space: nowrap;
   font-size: 14px;
   font-weight: 600;
-  color: rgb(87 83 78);
+  color: rgb(71 85 105);
   transition: color var(--landing-t-bar) var(--landing-ease);
 }
 
 .tie-row[data-sel] .tie-row-name {
-  color: rgb(28 25 23);
+  color: rgb(15 23 42);
 }
 
 .tie-row-km {
   flex: none;
   font-size: 12px;
-  color: rgb(120 113 108);
+  color: rgb(100 116 139);
   white-space: nowrap;
 }
 
-/* Hàng đang chọn có nền san hô nhạt (#FFF1EC): ink-3 chỉ đạt 4,35:1 ở 12px (axe, T-130) → ink-2 */
 .tie-row[data-sel] .tie-row-km {
-  color: rgb(87 83 78);
+  color: rgb(71 85 105);
 }
 
 .tie-track {
   position: relative;
   height: 30px;
   border-radius: 8px;
-  background: rgb(245 245 244);
+  background: rgb(241 245 249);
   overflow: hidden;
 }
 
@@ -566,14 +564,14 @@
   position: absolute;
   inset: 0 auto 0 0;
   border-radius: 8px;
-  background: #d6d3d1;
+  background: #cbd5e1;
   transition:
     width var(--tie-t-move) var(--landing-ease),
     background-color var(--landing-t-bar) var(--landing-ease);
 }
 
 .tie-row[data-sel] .tie-fill {
-  background: rgb(255 107 74);
+  background: rgb(45 212 191);
 }
 
 .tie-who {
@@ -586,7 +584,7 @@
   font-size: 12.5px;
   font-weight: 700;
   line-height: 1;
-  color: rgb(28 25 23);
+  color: rgb(15 23 42);
   white-space: nowrap;
   transform: translateX(calc(-100% - 6px));
   transition: left var(--tie-t-move) var(--landing-ease);
@@ -598,7 +596,7 @@
 }
 
 .tie-who[data-you] img {
-  box-shadow: 0 0 0 2px rgb(255 107 74);
+  box-shadow: 0 0 0 2px rgb(13 133 123);
 }
 
 .tie-row[data-sel] .tie-who[data-you] img {
@@ -610,7 +608,7 @@
   min-height: 4.4em;
   font-size: 12px;
   line-height: 1.45;
-  color: rgb(120 113 108);
+  color: rgb(100 116 139);
 }
 
 /* ---------- Màn hẹp ---------- */

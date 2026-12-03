@@ -176,10 +176,14 @@ class _DayState:
     ) -> None:
         self.places = places
         self.day_start = constraints.start_minute
-        self.day_end = min(constraints.end_minute, DAY_LAST_MINUTE)
+        raw_end = constraints.end_minute
+        self.day_end = raw_end if raw_end > self.day_start else raw_end + 1440
         self.meeting = constraints.meeting_point
         self.on = constraints.event_date + timedelta(days=day_offset)
         weekday = self.on.weekday()
+        next_weekday = (self.on + timedelta(days=1)).weekday()
+        overnight = self.day_end > 1440
+        max_axis = 2 * 1440 - 1 if overnight else DAY_LAST_MINUTE
         n = len(places)
         self.duration = [
             constraints.duration_overrides.get(p.place_id) or DEFAULT_DURATIONS[p.category]
@@ -190,9 +194,24 @@ class _DayState:
             raw = constraints.opening_hours_raw.get(p.place_id)
             wins = parse_opening_hours(raw, weekday) if raw else None
             if wins is None and p.open_minute is not None and p.close_minute is not None:
-                close = p.close_minute if p.close_minute >= p.open_minute else DAY_LAST_MINUTE
-                wins = [(p.open_minute, close)]
-            self.windows.append(wins if wins is not None else [(0, DAY_LAST_MINUTE)])
+                if p.close_minute >= p.open_minute:
+                    wins = [(p.open_minute, p.close_minute)]
+                else:
+                    wins = [(p.open_minute, p.close_minute + 1440 if overnight else DAY_LAST_MINUTE)]
+            if wins is None:
+                wins = [(0, max_axis)]
+            elif overnight:
+                next_wins = parse_opening_hours(raw, next_weekday) if raw else None
+                if (
+                    next_wins is None
+                    and p.open_minute is not None
+                    and p.close_minute is not None
+                    and p.close_minute >= p.open_minute
+                ):
+                    next_wins = [(p.open_minute, p.close_minute)]
+                if next_wins:
+                    wins = [*wins, *[(s + 1440, e + 1440) for s, e in next_wins]]
+            self.windows.append(wins)
         self.coords: list[tuple[float, float] | None] = [
             (p.latitude, p.longitude)
             if p.latitude is not None and p.longitude is not None
@@ -387,12 +406,15 @@ class HeuristicItineraryPlanner(IRouteOptimizationService):
         for idx, start, end, travel in placed:
             place = places[idx]
             reasons, reason_codes = self._reasons(state, idx, start, travel, prev_name)
+            slot_day = day + (start // 1440)
+            slot_start = start % 1440
+            slot_end = end % 1440
             slots.append(
                 PlannedSlot(
                     place_id=place.place_id,
-                    day_offset=day,
-                    start_minute=start,
-                    end_minute=end,
+                    day_offset=slot_day,
+                    start_minute=slot_start,
+                    end_minute=slot_end,
                     travel_from_prev_min=travel,
                     reasons=reasons,
                     reason_codes=reason_codes,
@@ -517,7 +539,7 @@ class HeuristicItineraryPlanner(IRouteOptimizationService):
 
     @staticmethod
     def _drop_reason(state: _DayState, idx: int) -> tuple[str, str, dict[str, Any]]:
-        if state.fit(idx, state.day_start, DAY_LAST_MINUTE) is None:
+        if state.fit(idx, state.day_start, state.day_end) is None:
             return (
                 "Quán không mở cửa hoặc không kịp giờ đóng cửa trong ngày này",
                 "CLOSED_OR_NO_FIT",

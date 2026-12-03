@@ -60,7 +60,7 @@ export function applyTheme(theme: Theme): void {
   const resolved = theme === 'system' ? getSystemTheme() : theme;
   const metaThemeColor = document.querySelector('meta[name="theme-color"]:not([media])');
   if (metaThemeColor) {
-    metaThemeColor.setAttribute('content', resolved === 'dark' ? '#141210' : '#FAFAF9');
+    metaThemeColor.setAttribute('content', resolved === 'dark' ? '#0F172A' : '#F1F5F9');
   }
 }
 

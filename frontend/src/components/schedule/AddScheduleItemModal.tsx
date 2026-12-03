@@ -11,7 +11,7 @@ import { WarningCircle, Clock } from '../ui/Icon';
 import { useScheduleStore } from '../../store/useScheduleStore';
 import { useConflictStore } from '../../store/useConflictStore';
 import { useAlgoStore } from '../../store/useAlgoStore';
-import { addToCalendarSlot } from '../../room/calendar';
+import { addToCalendarSlot, DAY_MINUTES, fromLinearSlot, toLinearSlot } from '../../room/calendar';
 import { formatTime } from '../../i18n/format';
 import { useLanguage } from '../../i18n/useLanguage';
 import { describeApiError } from '../../i18n/serverText';
@@ -51,9 +51,9 @@ export const AddScheduleItemModal: React.FC<AddScheduleItemModalProps> = ({
     typeof rawStart === 'number' &&
     typeof rawEnd === 'number' &&
     rawStart >= 0 &&
-    rawEnd > rawStart;
+    rawEnd >= 0;
   const roomStart: number = hasRoomWindow ? rawStart : 0;
-  const roomEnd: number = hasRoomWindow ? rawEnd : 1439;
+  const roomEnd: number = hasRoomWindow ? (rawEnd > rawStart ? rawEnd : rawEnd + DAY_MINUTES) : 1439;
 
   const computeInitialSlot = useCallback(() => {
     if (typeof initialStartMinute === 'number' && typeof initialEndMinute === 'number') {
@@ -66,7 +66,9 @@ export const AddScheduleItemModal: React.FC<AddScheduleItemModalProps> = ({
         windowStart: roomStart,
         windowEnd: roomEnd,
       };
-      return addToCalendarSlot(useScheduleStore.getState().items, roomGrid, 90);
+      const slot = addToCalendarSlot(useScheduleStore.getState().items, roomGrid, 90);
+      const norm = fromLinearSlot(slot);
+      return { start_minute: norm.start_minute, end_minute: norm.end_minute };
     }
     return { start_minute: 540, end_minute: 630 };
   }, [hasRoomWindow, roomStart, roomEnd, initialStartMinute, initialEndMinute]);
@@ -104,13 +106,18 @@ export const AddScheduleItemModal: React.FC<AddScheduleItemModalProps> = ({
 
   const selectedPlace = places.find((p) => p.id === selectedPlaceId);
 
+  const itemDayOffset =
+    hasRoomWindow && roomEnd > DAY_MINUTES && startMinute < roomStart ? 1 : 0;
+  const linSlot = toLinearSlot({
+    day_offset: itemDayOffset,
+    start_minute: startMinute,
+    end_minute: endMinute,
+  });
+
   // Chặn nếu khung giờ người dùng chọn nằm ngoài khung giờ buổi hẹn do Host cài đặt
   const isOutsideRoomWindow =
     hasRoomWindow &&
-    (startMinute < roomStart ||
-      startMinute > roomEnd ||
-      endMinute < roomStart ||
-      endMinute > roomEnd);
+    (linSlot.start_minute < roomStart || linSlot.end_minute > roomEnd);
 
   // Cảnh báo ngay nếu khung giờ nằm ngoài giờ mở cửa của quán
   const isOutsideHours =
@@ -130,7 +137,7 @@ export const AddScheduleItemModal: React.FC<AddScheduleItemModalProps> = ({
       setErrorMessage(t('schedule.selectPlacePlaceholder'));
       return;
     }
-    if (startMinute >= endMinute) {
+    if (startMinute === endMinute) {
       setErrorMessage(
         t('schedule.invalidTime', {
           start: formatTime(startMinute, language),
@@ -146,7 +153,7 @@ export const AddScheduleItemModal: React.FC<AddScheduleItemModalProps> = ({
     try {
       await addItem(roomId, {
         place_id: selectedPlaceId,
-        day_offset: 0,
+        day_offset: itemDayOffset,
         start_minute: startMinute,
         end_minute: endMinute,
         note: note.trim() || undefined,
@@ -172,7 +179,7 @@ export const AddScheduleItemModal: React.FC<AddScheduleItemModalProps> = ({
   };
 
   const isSubmitLocked =
-    places.length === 0 || startMinute >= endMinute || isOutsideRoomWindow;
+    places.length === 0 || startMinute === endMinute || isOutsideRoomWindow;
 
   const footerContent = (
     <div className="flex items-center justify-end gap-3 w-full">

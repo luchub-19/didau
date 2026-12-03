@@ -131,7 +131,7 @@ async def test_create_room_success(client: AsyncClient, db_session: AsyncSession
 async def test_create_room_persists_custom_time_window_and_validates(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
-    """Tạo phòng với khung giờ tùy chỉnh (VD: 06:00–22:00) lưu đúng vào DB; start >= end trả 422."""
+    """Tạo phòng với khung giờ tùy chỉnh (trong ngày, qua đêm, hoặc 24h) lưu đúng vào DB; ngoài 0..1439 trả 422."""
     payload = {
         "title": "Đi chơi từ sáng sớm",
         "event_date": "2026-10-24",
@@ -162,20 +162,57 @@ async def test_create_room_persists_custom_time_window_and_validates(
     assert detail["end_minute"] == 1320
     assert detail["city"] == "HN"
 
+    # Qua đêm (20:00 -> 03:00 hôm sau) và cả 24h (18:00 -> 18:00 hôm sau) đều hợp lệ
+    overnight = await client.post(
+        "/api/v1/rooms",
+        json={
+            "title": "Đi chơi qua đêm",
+            "event_date": "2026-10-24",
+            "creator_nickname": "NightOwl",
+            "start_minute": 1200,
+            "end_minute": 180,
+        },
+    )
+    assert overnight.status_code == 201
+    assert overnight.json()["room"]["start_minute"] == 1200
+    assert overnight.json()["room"]["end_minute"] == 180
+
+    full_day = await client.post(
+        "/api/v1/rooms",
+        json={
+            "title": "Đi chơi 24h",
+            "event_date": "2026-10-24",
+            "creator_nickname": "FullDay",
+            "start_minute": 1080,
+            "end_minute": 1080,
+        },
+    )
+    assert full_day.status_code == 201
+    assert full_day.json()["room"]["start_minute"] == 1080
+    assert full_day.json()["room"]["end_minute"] == 1080
+
     invalid = await client.post(
         "/api/v1/rooms",
         json={
-            "title": "Giờ không hợp lệ",
+            "title": "Giờ ngoài phạm vi",
             "event_date": "2026-10-24",
             "creator_nickname": "BadTime",
-            "start_minute": 1200,
+            "start_minute": 1500,
             "end_minute": 600,
         },
     )
     assert invalid.status_code == 422
     assert invalid.json()["error"]["code"] == "VALIDATION_ERROR"
 
-    await db_session.execute(delete(Room).where(Room.id == room_data["id"]))
+    await db_session.execute(
+        delete(Room).where(
+            Room.id.in_([
+                room_data["id"],
+                overnight.json()["room"]["id"],
+                full_day.json()["room"]["id"],
+            ])
+        )
+    )
     await db_session.commit()
 
 
@@ -552,18 +589,20 @@ async def test_update_room_member_forbidden_and_invalid_window(client: AsyncClie
         )
     ).json()
 
-    # Bình đẳng thành viên: mọi thành viên trong phòng đều được sửa phòng; start >= end vẫn 422
+    # Bình đẳng thành viên: mọi thành viên đều được sửa phòng, kể cả khung giờ qua đêm; ngoài 0..1439 mới 422
     allowed = await client.patch(
         f"/api/v1/rooms/{room_id}",
-        json={"title": "Đổi tên"},
+        json={"title": "Đổi tên", "start_minute": 1300, "end_minute": 180},
         headers={"X-Member-Token": joined["member_token"]},
     )
     assert allowed.status_code == 200
     assert allowed.json()["title"] == "Đổi tên"
+    assert allowed.json()["start_minute"] == 1300
+    assert allowed.json()["end_minute"] == 180
 
     invalid = await client.patch(
         f"/api/v1/rooms/{room_id}",
-        json={"start_minute": 1300, "end_minute": 1200},
+        json={"start_minute": 1300, "end_minute": 1500},
         headers={"X-Member-Token": created["member_token"]},
     )
     assert invalid.status_code == 422

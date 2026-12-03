@@ -21,33 +21,43 @@
   transition: background-color 240ms var(--ease-out), color 240ms var(--ease-out);
 }
 
-/* Chế độ Sáng (Light / System light) cho trang giới thiệu & đăng nhập: chuyển bảng màu trang trọng, rõ nét */
+/* Chế độ Sáng (Light / System light) cho trang giới thiệu & đăng nhập: Cool Slate + Ocean Teal */
 :root[data-theme="light"] .landing {
   color-scheme: light;
-  --night: 250 248 245;
-  --night-2: 242 238 232;
-  --night-3: 232 226 218;
-  --night-line: 214 206 196;
-  --night-moon: 28 24 34;
-  --night-moon-2: 86 78 94;
-  --night-moon-3: 122 114 130;
-  --lamp: 217 119 6;
-  --coral-on-dark: 229 77 46;
+  --night: 241 245 249;
+  --night-2: 255 255 255;
+  --night-3: 232 238 246;
+  --night-line: 203 213 225;
+  --night-moon: 15 23 42;
+  --night-moon-2: 71 85 105;
+  --night-moon-3: 82 97 118;
+  --lamp: 13 133 123;
+  --lamp-ink: 255 255 255;
+  --lamp-ink-2: 204 251 241;
+  --coral-on-dark: 15 118 110;
+  --house-1: 226 232 240;
+  --house-2: 203 213 225;
+  --house-3: 241 245 249;
 }
 
 @media (prefers-color-scheme: light) {
   :root[data-theme="system"] .landing,
   :root:not([data-theme]) .landing {
     color-scheme: light;
-    --night: 250 248 245;
-    --night-2: 242 238 232;
-    --night-3: 232 226 218;
-    --night-line: 214 206 196;
-    --night-moon: 28 24 34;
-    --night-moon-2: 86 78 94;
-    --night-moon-3: 122 114 130;
-    --lamp: 217 119 6;
-    --coral-on-dark: 229 77 46;
+    --night: 241 245 249;
+    --night-2: 255 255 255;
+    --night-3: 232 238 246;
+    --night-line: 203 213 225;
+    --night-moon: 15 23 42;
+    --night-moon-2: 71 85 105;
+    --night-moon-3: 82 97 118;
+    --lamp: 13 133 123;
+    --lamp-ink: 255 255 255;
+    --lamp-ink-2: 204 251 241;
+    --coral-on-dark: 15 118 110;
+    --house-1: 226 232 240;
+    --house-2: 203 213 225;
+    --house-3: 241 245 249;
   }
 }
 

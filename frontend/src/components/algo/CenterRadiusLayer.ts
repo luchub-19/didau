@@ -22,7 +22,7 @@ export function syncCenterRadius(map: MapLibreMap, center: LatLng | null): void 
     type: 'FeatureCollection',
     features: [circlePolygon(center, CENTER_RADIUS_KM)],
   };
-  const accent = getCssColor('--color-accent', '#FF6B4A');
+  const accent = getCssColor('--color-accent', '#0D9488');
   const existing = map.getSource(CENTER_RADIUS_SOURCE) as GeoJSONSource | undefined;
   if (existing) {
     existing.setData(data);
