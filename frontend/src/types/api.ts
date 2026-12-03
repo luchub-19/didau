@@ -298,6 +298,23 @@ export interface MyRoutes {
   to_home: RouteLeg;
 }
 
+/** Một đoạn quán → quán của vòng đường (mục 41). Không toạ độ: ghép với toạ độ quán qua `place_id`. */
+export interface ChainRouteLeg extends RouteLeg {
+  from_place_id: string;
+  to_place_id: string;
+}
+
+/**
+ * `GET /rooms/{id}/routes/me/chain?place_id=…` (mục 41): nhà mình → quán 1 → … → quán K → nhà mình.
+ * `place_ids` là danh sách ĐÃ gộp quán lặp liền nhau — ghép với `legs` bằng danh sách này, không dùng danh sách đã gửi.
+ */
+export interface ChainRoutes {
+  place_ids: string[];
+  to_first: RouteLeg;
+  legs: ChainRouteLeg[];
+  from_last: RouteLeg;
+}
+
 export interface ScheduleRouteLeg extends RouteLeg {
   from_item_id: string;
   to_item_id: string;

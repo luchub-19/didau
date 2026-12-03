@@ -4,6 +4,7 @@
 import { create } from 'zustand';
 import { algoApi } from '../services/api/algoApi';
 import type {
+  ChainRoutes,
   GroupCenterResponse,
   GroupCenterUpdatedPayload,
   MyRoutes,
@@ -27,6 +28,8 @@ interface AlgoState {
   feasibility: ScheduleFeasibility | null;
   /** Đường của mình tới từng quán đề xuất (theo place_id). Chỉ của người gọi (CR-11). */
   myRoutes: Record<string, MyRoutes>;
+  /** Vòng nhà → quán 1 → … → quán K → nhà (K ≥ 2, mục 41), kèm danh sách quán ĐÃ gửi để hook biết bản này còn đúng không. */
+  myChain: { key: string; routes: ChainRoutes } | null;
   /** Server trả `NO_ORIGIN`: mình chưa chia sẻ vị trí → bản đồ nhắc chia sẻ. */
   myRoutesNoOrigin: boolean;
   /** Đường giữa các mục liên tiếp trên lịch. Lỗi → giữ bản cũ. */
@@ -40,6 +43,8 @@ interface AlgoState {
   fetchFeasibility: (roomId: string) => Promise<void>;
   /** Tải lại đường của mình cho đúng tập quán này (bỏ quán không còn trong tập). */
   fetchMyRoutes: (roomId: string, placeIds: readonly string[]) => Promise<void>;
+  /** K ≥ 2: một lần gọi cho cả vòng (kể cả đoạn quán → quán). Cùng cờ `myRoutesNoOrigin` với `fetchMyRoutes`. */
+  fetchMyChain: (roomId: string, placeIds: readonly string[]) => Promise<void>;
   fetchScheduleRoutes: (roomId: string) => Promise<void>;
   clearMyRoutes: () => void;
   setShowRadius: (show: boolean) => void;
@@ -63,6 +68,7 @@ export const useAlgoStore = create<AlgoState>((set, get) => ({
   ompError: false,
   feasibility: null,
   myRoutes: {},
+  myChain: null,
   myRoutesNoOrigin: false,
   scheduleRoutes: null,
 
@@ -149,6 +155,27 @@ export const useAlgoStore = create<AlgoState>((set, get) => ({
     set({ myRoutes: noOrigin ? {} : next, myRoutesNoOrigin: noOrigin });
   },
 
+  fetchMyChain: async (roomId, placeIds) => {
+    // Dùng chung `mySeq` với fetchMyRoutes: đổi K từ 1 ↔ ≥ 2 thì phản hồi của bên kia bị bỏ
+    const seq = ++mySeq;
+    if (placeIds.length === 0) {
+      set({ myChain: null, myRoutesNoOrigin: false });
+      return;
+    }
+    const key = placeIds.join(',');
+    try {
+      const routes = await algoApi.getMyChainRoutes(roomId, placeIds);
+      if (seq !== mySeq) return;
+      set({ myChain: { key, routes }, myRoutesNoOrigin: false });
+    } catch (err) {
+      if (seq !== mySeq) return;
+      if ((err as { code?: string } | null)?.code === 'NO_ORIGIN') set({ myChain: null, myRoutesNoOrigin: true });
+      // Lỗi khác (mạng, quán thiếu toạ độ): giữ vòng cũ; hook bỏ qua nếu `key` không còn khớp đề xuất.
+      // Tắt cờ NO_ORIGIN như fetchMyRoutes — không thì vừa chia sẻ vị trí mà gặp lỗi mạng vẫn bị nhắc chia sẻ (R7)
+      else set({ myRoutesNoOrigin: false });
+    }
+  },
+
   fetchScheduleRoutes: async (roomId) => {
     const seq = ++schedSeq;
     try {
@@ -162,7 +189,7 @@ export const useAlgoStore = create<AlgoState>((set, get) => ({
 
   clearMyRoutes: () => {
     mySeq++;
-    set({ myRoutes: {}, myRoutesNoOrigin: false });
+    set({ myRoutes: {}, myChain: null, myRoutesNoOrigin: false });
   },
 
   setShowRadius: (showRadius) => set({ showRadius }),
@@ -182,6 +209,7 @@ export const useAlgoStore = create<AlgoState>((set, get) => ({
       ompError: false,
       feasibility: null,
       myRoutes: {},
+      myChain: null,
       myRoutesNoOrigin: false,
       scheduleRoutes: null,
     });

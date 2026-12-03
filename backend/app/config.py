@@ -52,6 +52,17 @@ class Settings(BaseSettings):
     # Timeout mỗi yêu cầu Valhalla (giây); quá hạn → ước lượng, không ghi cache
     VALHALLA_TIMEOUT_S: float = 4.0
 
+    # Loại máy chủ phía sau VALHALLA_URL: "self" (Valhalla tự host: /route + /sources_to_targets, header X-Route-Key)
+    # | "stadia" (Stadia Maps: /route/v1 + /matrix/v1, header Authorization: Stadia-Auth, tính credit)
+    VALHALLA_FLAVOR: str = "self"
+
+    # Chỉ flavor "stadia": trần credit mỗi ngày (giờ VN) trong process; vượt → không gọi, lùi về ước lượng.
+    # 6 000 ≈ 200 000 credit/tháng của gói Free chia 31 ngày.
+    VALHALLA_DAILY_CREDITS: int = 6000
+
+    # Chỉ flavor "stadia": nghỉ bao lâu (giây) sau HTTP 429 (hết credit/quá tốc độ) trước khi thử lại
+    VALHALLA_COOLDOWN_429_S: float = 900.0
+
     # Thư mục chứa snapshot POI (pois_*.json.gz); rỗng = database/backend/data
     POI_DATA_DIR: str = ""
 

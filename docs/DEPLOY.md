@@ -48,6 +48,12 @@ flowchart TD
 | `PLACES_PROVIDER` | Không | `osm` | `osm` (mặc định, không cần key) hoặc `google` (bật khớp `place_id`). Thiếu key hoặc vượt quota thì tự lùi về `osm`. |
 | `GOOGLE_MAPS_SERVER_KEY` | Chỉ khi `google` | _(trống)_ | Key phía server, chỉ bật *Places API (New)*. Để trống thì `/pois/google-match` trả `reason=NO_KEY`. |
 | `GOOGLE_MATCH_DAILY_LIMIT` | Không | `1000` | Trần số lần gọi Text Search mỗi ngày (giờ VN, đếm trong bộ nhớ tiến trình, reset khi restart). |
+| `ROUTING_PROVIDER` | Không | `valhalla` | Bật chỉ đường thật + cache `travel_legs`. Trống ⇒ chỉ ước lượng (nét thẳng). |
+| `VALHALLA_FLAVOR` | Không | `stadia` | `stadia` (Stadia Maps, đang dùng) hoặc `self` (Valhalla tự host qua tunnel, mặc định). Chi tiết: `docs/VALHALLA.md`. |
+| `VALHALLA_URL` | Chỉ khi `valhalla` | `https://api.stadiamaps.com` | Địa chỉ máy chủ chỉ đường; trống ⇒ chỉ đọc cache DB, không gọi mạng. |
+| `VALHALLA_KEY` | Chỉ khi `valhalla` | _(bí mật)_ | Flavor `stadia`: khoá Stadia (header `Authorization: Stadia-Auth`). Flavor `self`: `ROUTE_KEY` của Caddy (header `X-Route-Key`). Không commit, không dán chat. |
+| `VALHALLA_DAILY_CREDITS` | Không | `6000` | Chỉ `stadia`: trần credit/ngày (giờ VN, đếm trong RAM, reset khi restart). Gói Free 200 000/tháng ≈ 6 450/ngày. |
+| `VALHALLA_COOLDOWN_429_S` | Không | `900` | Chỉ `stadia`: nghỉ (giây) sau HTTP 429 trước khi thử lại. |
 | `POI_DATA_DIR` | Không | `database/backend/data` | Thư mục chứa snapshot `places_*.json.gz` / `pois_*.json.gz`. Thiếu snapshot thì `/pois` trả rỗng, không lỗi. |
 
 ### 2.2. Frontend (Vercel Project)

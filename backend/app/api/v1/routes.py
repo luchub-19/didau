@@ -21,7 +21,7 @@ from app.repositories import (
     IRoomRepository,
     IScheduleRepository,
 )
-from app.schemas.route import MyRoutesResponse, ScheduleRoutesResponse
+from app.schemas.route import ChainRoutesResponse, MyRoutesResponse, ScheduleRoutesResponse
 from app.services.route_service import RouteService
 
 router = APIRouter(prefix="/rooms/{room_id}", tags=["Routes"])
@@ -57,6 +57,25 @@ async def get_my_routes(
     """Chỉ vị trí người gọi TỰ chia sẻ; chưa chia sẻ → 404 `NO_ORIGIN`; quán thiếu toạ độ → 404 `NO_PLACE_COORDS`."""
     ensure_room_access(current_member, room_id)
     return await service.my_routes(room_id, current_member, place_id)
+
+
+@router.get(
+    "/routes/me/chain",
+    response_model=ChainRoutesResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Vòng của tôi: nhà → quán 1 → … → quán K → nhà",
+)
+async def get_my_chain_routes(
+    room_id: UUID,
+    current_member: Annotated[Member, Depends(get_current_member)],
+    service: Annotated[RouteService, Depends(get_route_service)],
+    place_id: Annotated[
+        list[UUID], Query(min_length=1, max_length=8, description="Quán theo đúng thứ tự đi (1–8)")
+    ],
+) -> ChainRoutesResponse:
+    """Cùng luật lỗi `/routes/me`; quá 8 / rỗng → 422. Không có toạ độ ai trong phản hồi (CR-11)."""
+    ensure_room_access(current_member, room_id)
+    return await service.my_chain_routes(room_id, current_member, place_id)
 
 
 @router.get(

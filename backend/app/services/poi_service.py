@@ -3,6 +3,7 @@ import hashlib
 import json
 import logging
 import math
+import threading
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
@@ -378,8 +379,20 @@ def _rank_key(poi: Poi) -> tuple[int, str, str]:
     return -poi.score, poi.norm_name, poi.external_id
 
 
+_poi_lock = threading.Lock()
+
+
 @lru_cache
-def get_poi_service() -> PoiService:
-    """Singleton nạp snapshot một lần lúc gọi đầu."""
+def _build_poi_service() -> PoiService:
     data_dir = get_settings().POI_DATA_DIR
     return PoiService(Path(data_dir) if data_dir else None)
+
+
+def get_poi_service() -> PoiService:
+    """Singleton nạp snapshot một lần (lifespan nạp sẵn lúc khởi động).
+
+    Có khoá vì FastAPI chạy dependency đồng bộ trong threadpool: `lru_cache` không chặn nạp song song, N yêu cầu
+    `/pois` đầu tiên cùng lúc thì mỗi luồng nạp một bản (đo R7: 4 yêu cầu ⇒ RSS đỉnh 604 MB thay vì 250 MB,
+    vượt 512 MB của Render free ⇒ process bị giết)."""
+    with _poi_lock:
+        return _build_poi_service()

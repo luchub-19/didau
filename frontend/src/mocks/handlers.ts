@@ -22,6 +22,7 @@ import type {
   ScheduleFeasibility,
   ScheduleItem,
   SelfMember,
+  ChainRoutes,
   MyRoutes,
   RouteLeg,
   ScheduleRoutes,
@@ -154,6 +155,12 @@ function mockShape(a: LatLngPoint, b: LatLngPoint, latFirst: boolean): string {
   pts.push([b.lng, b.lat]);
   return encodePolyline(pts);
 }
+
+/** Một chiều đường giả (km/phút ước lượng + shape chữ L) dùng cho routes/me và routes/me/chain. */
+const mockRouteLeg = (a: LatLngPoint, b: LatLngPoint, latFirst: boolean): RouteLeg => {
+  const km = mockKmEst(a, b);
+  return { km: round3(km), minutes: mockMin(km), shape: mockShape(a, b, latFirst), source: 'VALHALLA' };
+};
 
 const MOCK_OMP_PARAMS: Record<OmpRecommendRequest['fairness_mode'], { lambda: number; k: number }> = {
   minsum: { lambda: 0, k: 1 },
@@ -1016,11 +1023,45 @@ export const handlers = [
     if (!c) {
       return HttpResponse.json({ error: { code: 'NO_PLACE_COORDS', message: 'Quán chưa có toạ độ.' } }, { status: 404 });
     }
-    const leg = (a: LatLngPoint, b: LatLngPoint, latFirst: boolean): RouteLeg => {
-      const km = mockKmEst(a, b);
-      return { km: round3(km), minutes: mockMin(km), shape: mockShape(a, b, latFirst), source: 'VALHALLA' };
+    const body: MyRoutes = { place_id: place.id, to_place: mockRouteLeg(origin, c, true), to_home: mockRouteLeg(c, origin, true) };
+    return HttpResponse.json(body, { headers: versionHeaders() });
+  }),
+
+  // 11e'. Vòng đường của tôi qua 1–8 quán (mục 41): nhà → q1 → … → qK → nhà; quán lặp liền nhau gộp một; không toạ độ
+  http.get('*/api/v1/rooms/:roomId/routes/me/chain', ({ request }) => {
+    const token = request.headers.get('X-Member-Token');
+    if (!token) return unauthorized();
+    const asked = new URL(request.url).searchParams.getAll('place_id');
+    if (asked.length < 1 || asked.length > 8) {
+      return HttpResponse.json({ error: { code: 'VALIDATION_ERROR', message: 'Cần 1–8 quán.' } }, { status: 422 });
+    }
+    const ids = asked.filter((id, i) => i === 0 || id !== asked[i - 1]);
+    const coords: LatLngPoint[] = [];
+    for (const id of ids) {
+      const place = placesList.find((p) => p.id === id);
+      if (!place) {
+        return HttpResponse.json({ error: { code: 'PLACE_NOT_FOUND', message: 'Không tìm thấy quán.' } }, { status: 404 });
+      }
+      const c = coordOfPlace(place);
+      if (!c) {
+        return HttpResponse.json({ error: { code: 'NO_PLACE_COORDS', message: 'Quán chưa có toạ độ.' } }, { status: 404 });
+      }
+      coords.push(c);
+    }
+    const origin = memberOrigins.get(memberForToken(token).id);
+    if (!origin) {
+      return HttpResponse.json({ error: { code: 'NO_ORIGIN', message: 'Bạn chưa chia sẻ vị trí.' } }, { status: 404 });
+    }
+    const body: ChainRoutes = {
+      place_ids: ids,
+      to_first: mockRouteLeg(origin, coords[0], true),
+      legs: coords.slice(1).map((c, i) => ({
+        from_place_id: ids[i],
+        to_place_id: ids[i + 1],
+        ...mockRouteLeg(coords[i], c, false),
+      })),
+      from_last: mockRouteLeg(coords[coords.length - 1], origin, true),
     };
-    const body: MyRoutes = { place_id: place.id, to_place: leg(origin, c, true), to_home: leg(c, origin, true) };
     return HttpResponse.json(body, { headers: versionHeaders() });
   }),
 

@@ -21,9 +21,9 @@ import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta, timezone
 from enum import Enum
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from app.core import algo_config as cfg
 
@@ -414,13 +414,32 @@ class CachedEstimator(ITravelTimeEstimator):
         return [[x for x in row if x is not None] for row in result]
 
 
-class ValhallaEstimator(ITravelTimeEstimator):
-    """Valhalla tự host (`motor_scooter`, km), lùi về ước lượng — gđ7 §5, `docs/phase7/VALHALLA.md`.
+_VN_TZ = timezone(timedelta(hours=7))
 
-    `POST /sources_to_targets` cho km, `POST /route` cho hình dạng đường. Header `X-Route-Key` khi có khoá.
+
+def _today_vn() -> date:
+    return datetime.now(_VN_TZ).date()
+
+
+class ValhallaEstimator(ITravelTimeEstimator):
+    """Valhalla (`motor_scooter`, km), lùi về ước lượng — gđ7 §5, `docs/phase7/VALHALLA.md`; R2 thêm flavor Stadia.
+
+    Hai flavor (`flavor`), cùng dạng phản hồi Valhalla, khác ở:
+    - `self` (mặc định): Valhalla tự host — `POST /sources_to_targets` (km) + `POST /route` (shape), header `X-Route-Key`
+      khi có khoá, trần `VALHALLA_MAX_PAIRS` ô/yêu cầu, không tính credit.
+    - `stadia`: Stadia Maps — `POST /matrix/v1` + `POST /route/v1`, header `Authorization: Stadia-Auth <khoá>` (khoá
+      KHÔNG bao giờ nằm trong URL), trần 625 ô/yêu cầu; tính credit (route 20, matrix 10/ô) vào bộ đếm theo ngày
+      giờ VN: vượt `daily_credits` thì không ra mạng. HTTP 429 (hết credit tháng) → nghỉ `cooldown_429_s`.
+
     Không bao giờ ném lỗi ra ngoài: lỗi toàn yêu cầu / ô rỗng → ước lượng cho ô đó (nơi gọi KHÔNG ghi cache ô có
     `source = ESTIMATE`). Sau một lỗi mạng/HTTP thì nghỉ `VALHALLA_COOLDOWN_S` giây (PC tắt → không chờ timeout mãi).
+    Bộ đếm credit nằm trong RAM của process (mất khi khởi động lại; trần chỉ là phanh an toàn, không thay dashboard).
     """
+
+    _PATHS: ClassVar[dict[str, dict[str, str]]] = {
+        "self": {"route": "/route", "matrix": "/sources_to_targets"},
+        "stadia": {"route": "/route/v1", "matrix": "/matrix/v1"},
+    }
 
     def __init__(
         self,
@@ -431,7 +450,21 @@ class ValhallaEstimator(ITravelTimeEstimator):
         timeout_s: float = cfg.VALHALLA_TIMEOUT_S,
         cooldown_s: float = cfg.VALHALLA_COOLDOWN_S,
         clock: Callable[[], float] = time.monotonic,
+        flavor: str = "self",
+        daily_credits: int = cfg.STADIA_DAILY_CREDITS,
+        cooldown_429_s: float = cfg.VALHALLA_COOLDOWN_429_S,
+        today: Callable[[], date] | None = None,
     ) -> None:
+        flavor = (flavor or "self").strip().lower()
+        if flavor not in self._PATHS:
+            logger.warning("VALHALLA_FLAVOR=%r không hợp lệ, dùng 'self'", flavor)
+            flavor = "self"
+        self.flavor = flavor
+        self.daily_credits = daily_credits
+        self.cooldown_429_s = cooldown_429_s
+        self._today = today or _today_vn
+        self._credit_day: date | None = None
+        self._credits_used = 0
         self.url = url.rstrip("/")
         self.key = key
         self.fallback = fallback or HaversineTravelEstimator()
@@ -440,6 +473,36 @@ class ValhallaEstimator(ITravelTimeEstimator):
         self.cooldown_s = cooldown_s
         self._clock = clock
         self._down_until = 0.0
+
+    @property
+    def max_pairs(self) -> int:
+        """Trần ô (nguồn × đích) mỗi yêu cầu ma trận theo flavor."""
+        return cfg.STADIA_MAX_PAIRS if self.flavor == "stadia" else cfg.VALHALLA_MAX_PAIRS
+
+    @property
+    def credits_used_today(self) -> int:
+        """Credit Stadia đã tiêu hôm nay (giờ VN) trong process; luôn 0 ở flavor `self`."""
+        if self._credit_day != self._today():
+            return 0
+        return self._credits_used
+
+    def _reserve_credits(self, cost: int) -> bool:
+        """Trừ trước `cost` credit; False (không trừ) nếu vượt trần ngày. Flavor `self` không tính."""
+        if self.flavor != "stadia":
+            return True
+        today = self._today()
+        if self._credit_day != today:
+            self._credit_day, self._credits_used = today, 0
+        if self._credits_used + cost > self.daily_credits:
+            logger.warning(
+                "Stadia: chạm trần credit/ngày (%d/%d, cần thêm %d), lùi về ước lượng",
+                self._credits_used,
+                self.daily_credits,
+                cost,
+            )
+            return False
+        self._credits_used += cost
+        return True
 
     def leg(self, a: Coord, b: Coord, depart_at: datetime | None = None) -> Leg:
         # Đồng bộ không gọi mạng; `DbCachedEstimator` bọc ngoài trả số Valhalla đã lưu nếu có.
@@ -452,38 +515,75 @@ class ValhallaEstimator(ITravelTimeEstimator):
         depart_at: datetime | None = None,
     ) -> list[list[Leg]]:
         result = self.fallback.matrix(origins, dests, depart_at)
-        if not origins or not dests or len(dests) > cfg.VALHALLA_MAX_PAIRS:
+        max_pairs = self.max_pairs
+        if not origins or not dests or len(dests) > max_pairs:
             return result
-        rows_per_call = max(1, cfg.VALHALLA_MAX_PAIRS // len(dests))
+        rows_per_call = max(1, max_pairs // len(dests))
         for start in range(0, len(origins), rows_per_call):
             chunk = origins[start : start + rows_per_call]
-            for i, j, leg in await self._fetch_matrix(chunk, dests):
+            for i, j, leg in await self._fetch_matrix(chunk, dests) or []:
                 result[start + i][j] = leg
         return result
 
+    async def amatrix_cells(
+        self, origins: Sequence[Coord], dests: Sequence[Coord]
+    ) -> list[tuple[int, int, Leg]] | None:
+        """MỘT yêu cầu ma trận (≤ `max_pairs` ô): các ô có km `(i, j, leg)`. None = không có phản hồi dùng được
+        (đang nghỉ / chạm trần credit / lỗi / quá trần ô) — khác phản hồi hợp lệ có ô `null` (ô đó vắng trong danh
+        sách). `DbCachedEstimator.warm` dựa vào khác biệt này để chỉ nhớ ô null thật (R3)."""
+        if not origins or not dests or len(origins) * len(dests) > self.max_pairs:
+            return None
+        return await self._fetch_matrix(origins, dests)
+
     async def aroute(self, a: Coord, b: Coord) -> Route | None:
         """Chặng a → b kèm `shape` (polyline 6); None khi lỗi / không có đường (nơi gọi lùi về ước lượng)."""
+        r = await self.aroute_checked(a, b)
+        return r if isinstance(r, Route) else None
+
+    async def aroute_checked(self, a: Coord, b: Coord) -> "Route | NoRoute | None":
+        """Như `aroute` nhưng tách `NO_ROUTE` (máy chủ trả lời: cặp này không có đường — nơi gọi được phép nhớ)
+        khỏi None (lỗi / đang nghỉ / hết credit / phản hồi hỏng — lần sau hỏi lại). R7."""
         body = {
             "locations": [_loc(a), _loc(b)],
             "costing": cfg.VALHALLA_COSTING,
             "units": "kilometers",
             "directions_type": "none",  # không cần chỉ dẫn từng ngã rẽ, chỉ cần hình dạng + tổng km
         }
-        payload = await self._call("/route", body)
+        payload = await self._call(
+            self._PATHS[self.flavor]["route"], body, cost=cfg.STADIA_ROUTE_CREDITS
+        )
+        if payload is NO_ROUTE:
+            return NO_ROUTE
         return self._parse_route(payload)
 
     def _available(self) -> bool:
         return self._clock() >= self._down_until
 
-    async def _call(self, path: str, body: dict[str, Any]) -> Any:
-        """JSON trả về, hoặc None khi đang nghỉ / lỗi (lỗi thì bắt đầu nghỉ)."""
-        if not self._available():
+    async def _call(self, path: str, body: dict[str, Any], cost: int = 0) -> Any:
+        """JSON trả về, hoặc None khi đang nghỉ / hết trần credit / lỗi (lỗi thì bắt đầu nghỉ), hoặc `NO_ROUTE`
+        khi máy chủ trả HTTP 400 kèm `error_code` của Valhalla (vd 442 "No path could be found", 171 không bám được
+        đường): lỗi của CẶP ĐIỂM, không phải của dịch vụ ⇒ KHÔNG nghỉ (trước R7 một cặp không có đường làm mọi
+        đường khác lùi ước lượng 60 s).
+
+        `cost` = credit Stadia của yêu cầu này, trừ TRƯỚC khi gọi (lỗi/timeout vẫn tính — thận trọng)."""
+        if not self._available() or not self._reserve_credits(cost):
             return None
         try:
             return await asyncio.wait_for(self._post(path, body), self.timeout_s)
         except Exception as exc:  # noqa: BLE001 — hợp đồng: không ném lỗi ra ngoài, lùi về ước lượng
-            self._down_until = self._clock() + self.cooldown_s
-            logger.warning("Valhalla %s lỗi, lùi về ước lượng: %s", path, type(exc).__name__)
+            response = getattr(exc, "response", None)
+            status = getattr(response, "status_code", None)
+            if status == 400 and _valhalla_error_code(response) is not None:
+                logger.info("Valhalla %s: cặp điểm không có đường (error_code %s)", path, _valhalla_error_code(response))
+                return NO_ROUTE
+            rate_limited = self.flavor == "stadia" and status == 429
+            self._down_until = self._clock() + (self.cooldown_429_s if rate_limited else self.cooldown_s)
+            logger.warning(
+                "Valhalla %s lỗi%s, lùi về ước lượng: %s",
+                path,
+                " (429: hết credit/quá tốc độ, nghỉ dài)" if rate_limited else "",
+                type(exc).__name__,
+            )
             return None
 
     async def _post(self, path: str, body: dict[str, Any]) -> Any:
@@ -491,7 +591,10 @@ class ValhallaEstimator(ITravelTimeEstimator):
 
         headers = {"Content-Type": "application/json"}
         if self.key:
-            headers["X-Route-Key"] = self.key
+            if self.flavor == "stadia":
+                headers["Authorization"] = f"Stadia-Auth {self.key}"  # header, không bao giờ ?api_key= (khỏi lọt log URL)
+            else:
+                headers["X-Route-Key"] = self.key
         url = self.url + path
         if self._client is not None:
             resp = await self._client.post(url, json=body, headers=headers)
@@ -503,17 +606,22 @@ class ValhallaEstimator(ITravelTimeEstimator):
 
     async def _fetch_matrix(
         self, origins: Sequence[Coord], dests: Sequence[Coord]
-    ) -> list[tuple[int, int, Leg]]:
+    ) -> list[tuple[int, int, Leg]] | None:
+        """Các ô có km; None khi không có phản hồi hoặc phản hồi không có `sources_to_targets` dạng mảng/đối tượng."""
         body = {
             "sources": [_loc(c) for c in origins],
             "targets": [_loc(c) for c in dests],
             "costing": cfg.VALHALLA_COSTING,
             "units": "kilometers",
         }
-        payload = await self._call("/sources_to_targets", body)
-        if not isinstance(payload, dict):
-            return []
-        return self._parse_matrix(payload.get("sources_to_targets"), len(origins), len(dests))
+        payload = await self._call(
+            self._PATHS[self.flavor]["matrix"],
+            body,
+            cost=len(origins) * len(dests) * cfg.STADIA_MATRIX_CELL_CREDITS,
+        )
+        if not isinstance(payload, dict) or not isinstance(payload.get("sources_to_targets"), list | dict):
+            return None
+        return self._parse_matrix(payload["sources_to_targets"], len(origins), len(dests))
 
     @staticmethod
     def _parse_matrix(data: Any, n_origins: int, n_dests: int) -> list[tuple[int, int, Leg]]:
@@ -570,8 +678,72 @@ class ValhallaEstimator(ITravelTimeEstimator):
         return Route(Leg(minutes_for_km(float(km)), float(km), TravelSource.VALHALLA), shape)
 
 
+class NoRoute(Enum):
+    """Máy chủ định tuyến trả lời rõ: cặp điểm này không có đường (khác lỗi / không phản hồi). R7."""
+
+    NO_ROUTE = "NO_ROUTE"
+
+
+NO_ROUTE = NoRoute.NO_ROUTE
+
+
+def _valhalla_error_code(response: Any) -> int | None:
+    """`error_code` (số) trong thân lỗi JSON kiểu Valhalla, None nếu không đọc được."""
+    try:
+        code = response.json().get("error_code")
+    except Exception:  # noqa: BLE001 — thân không phải JSON / không phải đối tượng
+        return None
+    return code if isinstance(code, int) and not isinstance(code, bool) else None
+
+
 def _loc(c: Coord) -> dict[str, float]:
     return {"lat": c[0], "lon": c[1]}
+
+
+def plan_matrix_blocks(
+    pairs: Sequence[tuple[Coord, Coord]], max_pairs: int
+) -> list[tuple[list[Coord], list[Coord]]]:
+    """Chia các cặp (nguồn → đích) thành các hình chữ nhật nguồn × đích phủ ĐÚNG các cặp đó (R3, D2).
+
+    Gom cặp theo nguồn → các nguồn có CÙNG tập đích thành một hình chữ nhật → cắt cột rồi hàng sao cho mỗi khối
+    ≤ `max_pairs` ô. Mỗi khối = một yêu cầu ma trận. Không ô thừa (Stadia tính credit theo ô), không cặp nào lặp;
+    cặp trùng khoá (`coord_key`) gộp một, cặp cùng điểm bỏ. Thứ tự theo lần xuất hiện đầu (tất định).
+    Ví dụ thêm 1 quán X vào phòng đã ấm (5 nhà + 10 quán): mọi nguồn cũ có tập đích {X} → một khối 15 × 1, X có
+    tập đích 15 điểm → một khối 1 × 15 ⇒ 30 ô thay vì hình chữ nhật bao 16 × 16 = 256 ô.
+    """
+    by_src: dict[str, tuple[Coord, dict[str, Coord]]] = {}
+    for a, b in pairs:
+        ka, kb = coord_key(a), coord_key(b)
+        if ka != kb:
+            by_src.setdefault(ka, (a, {}))[1].setdefault(kb, b)
+    groups: dict[frozenset[str], tuple[list[Coord], list[Coord]]] = {}
+    for a, dsts in by_src.values():
+        groups.setdefault(frozenset(dsts), ([], list(dsts.values())))[0].append(a)
+    cap = max(1, max_pairs)
+    blocks: list[tuple[list[Coord], list[Coord]]] = []
+    for srcs, dsts in groups.values():
+        for c in range(0, len(dsts), cap):
+            cols = dsts[c : c + cap]
+            rows_per_block = max(1, cap // len(cols))
+            for r in range(0, len(srcs), rows_per_block):
+                blocks.append((srcs[r : r + rows_per_block], cols))
+    return blocks
+
+
+@dataclass(slots=True)
+class FetchStats:
+    """Số việc đã GIAO cho Valhalla/Stadia trong một lượt (log credit R3). Gồm cả yêu cầu bị bỏ vì đang nghỉ /
+    chạm trần credit, nên `stadia_credits` là trần trên ước tính, không phải số Stadia thật sự trừ."""
+
+    matrix_cells: int = 0
+    matrix_requests: int = 0
+    routes: int = 0
+    known_null: int = 0
+    """Cặp thiếu nhưng KHÔNG hỏi vì vừa trả `null` / `/route` NO_ROUTE (đang nhớ trong RAM, `ROUTE_NULL_CELL_TTL_S`)."""
+
+    @property
+    def stadia_credits(self) -> int:
+        return self.matrix_cells * cfg.STADIA_MATRIX_CELL_CREDITS + self.routes * cfg.STADIA_ROUTE_CREDITS
 
 
 class DbCachedEstimator(ITravelTimeEstimator):
@@ -579,7 +751,8 @@ class DbCachedEstimator(ITravelTimeEstimator):
 
     - Đồng bộ `leg`/`matrix`: bản sao RAM của những dòng đã đọc/ghi trong process, rồi ước lượng.
     - `amatrix`/`acached_matrix`: đọc RAM → DB, ô thiếu → ước lượng. KHÔNG gọi mạng (lúc tính hoà không chờ mạng).
-    - `warm`: hỏi Valhalla các cặp còn thiếu bằng MỘT yêu cầu ma trận (hình chữ nhật nhỏ nhất), ghi ô thành công.
+    - `warm`: hỏi Valhalla ĐÚNG các cặp còn thiếu (`plan_matrix_blocks`: nhiều hình chữ nhật, không ô thừa — R3),
+      ghi ô thành công; ô được trả lời `null` nhớ trong RAM `null_ttl_s` giây để không hỏi lại mỗi lượt.
     - `routes`: chặng + `shape`; thiếu `shape` thì gọi `/route` (song song, có trần) và ghi lại.
     `fetcher` None (URL trống) = chỉ đọc cache. Lỗi DB không làm hỏng thao tác chính: coi như cache trống.
     """
@@ -590,12 +763,44 @@ class DbCachedEstimator(ITravelTimeEstimator):
         fetcher: ValhallaEstimator | None = None,
         fallback: ITravelTimeEstimator | None = None,
         memory_limit: int = cfg.ROUTE_MEMORY_LIMIT,
+        null_ttl_s: float = cfg.ROUTE_NULL_CELL_TTL_S,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.store = store
         self.fetcher = fetcher
         self.fallback = fallback or HaversineTravelEstimator()
         self.memory_limit = memory_limit
+        self.null_ttl_s = null_ttl_s
+        self._clock = clock
         self._mem: dict[tuple[str, str], CachedLeg] = {}
+        self._null_until: dict[tuple[str, str], float] = {}  # cặp đã trả `null` → hết nhớ lúc (đồng hồ `clock`)
+        # Cặp `/route` trả NO_ROUTE (R7) — tách khỏi ô ma trận null: đo R1 thấy ô ma trận null mà `/route` cùng cặp
+        # vẫn có đường (Bùi Viện → Landmark 81), nên ô null KHÔNG được chặn `/route`.
+        self._no_route_until: dict[tuple[str, str], float] = {}
+
+    def _known_null(
+        self, k: tuple[str, str], now: float, memo: dict[tuple[str, str], float] | None = None
+    ) -> bool:
+        memo = self._null_until if memo is None else memo
+        until = memo.get(k)
+        if until is None:
+            return False
+        if now >= until:
+            del memo[k]
+            return False
+        return True
+
+    def _remember_null(
+        self,
+        keys: Sequence[tuple[str, str]],
+        now: float,
+        memo: dict[tuple[str, str], float] | None = None,
+    ) -> None:
+        memo = self._null_until if memo is None else memo
+        if len(memo) + len(keys) > self.memory_limit:
+            memo.clear()
+        for k in keys[: self.memory_limit]:
+            memo[k] = now + self.null_ttl_s
 
     @property
     def can_fetch(self) -> bool:
@@ -651,10 +856,16 @@ class DbCachedEstimator(ITravelTimeEstimator):
     ) -> list[list[Leg]]:
         return await self.amatrix(origins, dests, depart_at)
 
-    async def warm(self, pairs: Sequence[tuple[Coord, Coord]]) -> int:
-        """Lấy km Valhalla cho các cặp chưa có trong cache bằng MỘT yêu cầu ma trận; trả số dòng đã ghi.
+    async def warm(
+        self, pairs: Sequence[tuple[Coord, Coord]], stats: FetchStats | None = None
+    ) -> int:
+        """Lấy km Valhalla cho ĐÚNG các cặp chưa có trong cache; trả số dòng đã ghi.
 
-        Cặp trùng điểm (cùng khoá) bỏ qua — ước lượng đã là 0. Ô lỗi/rỗng không ghi (lần sau thử lại).
+        Cặp thiếu được chia bằng `plan_matrix_blocks` (mỗi khối một yêu cầu ≤ trần ô của flavor, chạy song song
+        `ROUTE_WARM_MATRIX_CONCURRENCY`) — không hỏi ô thừa, không hỏi cặp nào hai lần (R3, D2). Cặp trùng điểm
+        (cùng khoá) bỏ qua — ước lượng đã là 0. Ô không ghi DB khi: yêu cầu không có phản hồi (lỗi/nghỉ/hết credit —
+        lần sau hỏi lại) hoặc phản hồi trả `null` (nhớ trong RAM `null_ttl_s` giây, trong lúc đó không hỏi lại).
+        `stats` (nếu có) được cộng số ô/yêu cầu đã giao cho fetcher và số cặp bỏ qua vì đang nhớ null.
         """
         if self.fetcher is None:
             return 0
@@ -664,20 +875,41 @@ class DbCachedEstimator(ITravelTimeEstimator):
         if not wanted:
             return 0
         found = await self.load(list(wanted.values()))
-        todo = [ab for k, ab in wanted.items() if k not in found]
+        now = self._clock()
+        missing = [k for k in wanted if k not in found]
+        todo = [wanted[k] for k in missing if not self._known_null(k, now)]
+        if stats is not None:
+            stats.known_null += len(missing) - len(todo)
         if not todo:
             return 0
-        # Hình chữ nhật nhỏ nhất chứa mọi cặp còn thiếu (theo khoá, để không hỏi trùng điểm)
-        srcs = list({coord_key(a): a for a, _ in todo}.values())
-        dsts = list({coord_key(b): b for _, b in todo}.values())
-        grid = await self.fetcher.amatrix(srcs, dsts)
-        row = {coord_key(c): i for i, c in enumerate(srcs)}
-        col = {coord_key(c): j for j, c in enumerate(dsts)}
+        fetcher = self.fetcher
+        blocks = plan_matrix_blocks(todo, fetcher.max_pairs)
+        if stats is not None:
+            stats.matrix_requests += len(blocks)
+            stats.matrix_cells += sum(len(s) * len(d) for s, d in blocks)
+        sem = asyncio.Semaphore(cfg.ROUTE_WARM_MATRIX_CONCURRENCY)
+
+        async def one(srcs: list[Coord], dsts: list[Coord]) -> list[tuple[int, int, Leg]] | None:
+            async with sem:
+                return await fetcher.amatrix_cells(srcs, dsts)
+
+        results = await asyncio.gather(*(one(s, d) for s, d in blocks))
         fresh: list[CachedLeg] = []
-        for a, b in todo:
-            got = grid[row[coord_key(a)]][col[coord_key(b)]]
-            if got.source is TravelSource.VALHALLA:
-                fresh.append(CachedLeg(coord_key(a), coord_key(b), got.distance_km))
+        nulls: list[tuple[str, str]] = []
+        for (srcs, dsts), cells in zip(blocks, results, strict=True):
+            if cells is None:  # không có phản hồi: không ghi, không nhớ null — lần sau hỏi lại
+                continue
+            got = {(i, j): leg for i, j, leg in cells}
+            # Khối phủ đúng các cặp cần: mọi ô của khối đều là một cặp thiếu
+            for i, a in enumerate(srcs):
+                for j, b in enumerate(dsts):
+                    leg = got.get((i, j))
+                    if leg is not None and leg.source is TravelSource.VALHALLA:
+                        fresh.append(CachedLeg(coord_key(a), coord_key(b), leg.distance_km))
+                    else:
+                        nulls.append((coord_key(a), coord_key(b)))
+        if nulls:
+            self._remember_null(nulls, self._clock())
         if fresh:
             try:
                 await self.store.save_legs(fresh)
@@ -693,31 +925,47 @@ class DbCachedEstimator(ITravelTimeEstimator):
         *,
         fetch: bool = True,
         limit: int | None = None,
+        stats: FetchStats | None = None,
     ) -> list[Route]:
         """Chặng + hình dạng cho từng cặp (cùng thứ tự). Thiếu `shape` và `fetch` → gọi `/route` cho tối đa `limit`
-        cặp (song song `ROUTE_SHAPE_CONCURRENCY`), ghi lại; còn lại trả km cache/ước lượng với `shape` None."""
+        cặp (song song `ROUTE_SHAPE_CONCURRENCY`), ghi lại; còn lại trả km cache/ước lượng với `shape` None.
+        Cặp `/route` trả lời "không có đường" (NO_ROUTE) nhớ trong RAM `null_ttl_s` giây, trong lúc đó không hỏi lại
+        (R7: mỗi lượt xem vòng không tốn lại 20 credit Stadia/cặp). Lỗi / không phản hồi thì KHÔNG nhớ.
+        `stats` (nếu có) được cộng số `/route` đã giao cho fetcher và số cặp bỏ qua vì đang nhớ NO_ROUTE."""
         found = await self.load(pairs)
         need: dict[tuple[str, str], tuple[Coord, Coord]] = {}
         if fetch and self.fetcher is not None:
+            now = self._clock()
             for a, b in pairs:
                 k = (coord_key(a), coord_key(b))
                 if k[0] != k[1] and (k not in found or found[k].shape is None):
-                    need.setdefault(k, (a, b))
+                    if k in need:
+                        continue
+                    if self._known_null(k, now, self._no_route_until):
+                        if stats is not None:
+                            stats.known_null += 1
+                        continue
+                    need[k] = (a, b)
             if limit is not None:
                 need = dict(list(need.items())[: max(0, limit)])
         if need:
             fetcher = self.fetcher
             assert fetcher is not None
+            if stats is not None:
+                stats.routes += len(need)
             sem = asyncio.Semaphore(cfg.ROUTE_SHAPE_CONCURRENCY)
 
-            async def one(a: Coord, b: Coord) -> Route | None:
+            async def one(a: Coord, b: Coord) -> Route | NoRoute | None:
                 async with sem:
-                    return await fetcher.aroute(a, b)
+                    return await fetcher.aroute_checked(a, b)
 
             got = await asyncio.gather(*(one(a, b) for a, b in need.values()))
             fresh: list[CachedLeg] = []
+            no_route = [k for k, r in zip(need, got, strict=True) if r is NO_ROUTE]
+            if no_route:
+                self._remember_null(no_route, self._clock(), self._no_route_until)
             for k, r in zip(need, got, strict=True):
-                if r is None:
+                if not isinstance(r, Route):
                     continue
                 old = found.get(k)
                 km = old.distance_km if old is not None else r.leg.distance_km
@@ -761,6 +1009,9 @@ def get_travel_estimator(settings: "Settings | None" = None) -> ITravelTimeEstim
         s.VALHALLA_URL,
         s.VALHALLA_KEY,
         s.VALHALLA_TIMEOUT_S,
+        s.VALHALLA_FLAVOR,
+        s.VALHALLA_DAILY_CREDITS,
+        s.VALHALLA_COOLDOWN_429_S,
     )
     if _instance is not None and _instance_key == key:
         return _instance
@@ -771,7 +1022,13 @@ def get_travel_estimator(settings: "Settings | None" = None) -> ITravelTimeEstim
 
         fetcher = (
             ValhallaEstimator(
-                s.VALHALLA_URL, s.VALHALLA_KEY, fallback=base, timeout_s=s.VALHALLA_TIMEOUT_S
+                s.VALHALLA_URL,
+                s.VALHALLA_KEY,
+                fallback=base,
+                timeout_s=s.VALHALLA_TIMEOUT_S,
+                flavor=s.VALHALLA_FLAVOR,
+                daily_credits=s.VALHALLA_DAILY_CREDITS,
+                cooldown_429_s=s.VALHALLA_COOLDOWN_429_S,
             )
             if s.VALHALLA_URL.strip()
             else None

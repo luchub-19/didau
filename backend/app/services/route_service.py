@@ -1,6 +1,6 @@
 """Đường đi + làm ấm cache km (gđ7, CR-15 phần B, `docs/phase7/ALGORITHMS.md` §5, §7).
 
-- `RouteService`: `GET /routes/me` (chỉ đường của người gọi — CR-11) và `GET /schedule/routes` (giữa các quán).
+- `RouteService`: `GET /routes/me` + `/routes/me/chain` (chỉ đường của người gọi — CR-11) và `GET /schedule/routes` (giữa các quán).
 - Làm ấm: `warm_after_commit(repo, room_id)` gắn hook `after_commit` vào session của request; chỉ khi transaction
   commit xong mới tạo task nền (`RouteWarmer`) với session RIÊNG — tránh bẫy gđ6 T-87 (session riêng đọc dữ liệu chưa
   commit / chờ khoá hàng của request). Rollback → huỷ. Mỗi phòng tối đa một task; yêu cầu tới trong lúc chạy được
@@ -9,6 +9,7 @@
 """
 
 import asyncio
+import itertools
 import logging
 from collections.abc import Sequence
 from typing import Any
@@ -27,6 +28,7 @@ from app.domain.models.schedule import ScheduleItem
 from app.domain.patterns.itinerary.travel import (
     Coord,
     DbCachedEstimator,
+    FetchStats,
     ITravelTimeEstimator,
     Route,
     TravelSource,
@@ -44,6 +46,8 @@ from app.repositories import (
 )
 from app.repositories.travel_leg_repo import get_session_factory
 from app.schemas.route import (
+    ChainRouteLeg,
+    ChainRoutesResponse,
     MyRoutesResponse,
     RouteLegOut,
     ScheduleRouteLeg,
@@ -116,12 +120,16 @@ async def warm_room(room_id: UUID, session_factory: Any = None) -> int:
     """Một lượt làm ấm cho phòng (session riêng, chỉ đọc dữ liệu đã commit). Trả số dòng km mới.
 
     Cặp cần: thành viên tự chia sẻ (+ điểm hẹn host, ALGO-04 dùng) ↔ quán hai chiều, quán ↔ quán (mọi cặp có hướng)
-    → MỘT yêu cầu ma trận. Rồi lấy hình dạng (tối đa `ROUTE_WARM_SHAPE_LIMIT`): chặng liên tiếp trên lịch trước,
-    sau đó nhà ↔ quán.
+    → `est.warm` chỉ hỏi đúng các cặp còn thiếu (R3, D2). Rồi lấy hình dạng (tối đa `ROUTE_WARM_SHAPE_LIMIT`): chặng
+    liên tiếp trên lịch trước, sau đó nhà ↔ quán — trừ flavor `stadia` (R3, D3): chỉ chặng lịch, đường nhà ↔ quán
+    lấy khi có người xem (`routes/me`, `routes/me/chain`) vì mỗi `/route` tốn 20 credit. Ô ma trận trả `null` được
+    nhớ trong RAM (`ROUTE_NULL_CELL_TTL_S`), không hỏi lại mỗi lượt. Log một dòng số ô + credit.
     """
     est = _fetching_estimator()
     if est is None:
         return 0
+    assert est.fetcher is not None  # `_fetching_estimator` chỉ trả estimator có fetcher
+    flavor = est.fetcher.flavor
     factory = session_factory or get_session_factory()
     async with factory() as session:
         room = await RoomRepository(session).get_by_id(room_id)
@@ -151,14 +159,31 @@ async def warm_room(room_id: UUID, session_factory: Any = None) -> int:
     pts = list(place_coords.values())
     home_pairs = [pair for h in homes for p in pts for pair in ((h, p), (p, h))]
     place_pairs = [(p, q) for p in pts for q in pts if p != q]
-    added = await est.warm(home_pairs + place_pairs)
+    stats = FetchStats()
+    added = await est.warm(home_pairs + place_pairs, stats=stats)
     sched_pairs = [
         (a.coord, b.coord)
         for a, b in consecutive_pairs(items)
         if a.coord is not None and b.coord is not None
     ]
-    await est.routes(sched_pairs + home_pairs, limit=cfg.ROUTE_WARM_SHAPE_LIMIT)
-    logger.info("Đã làm ấm đường đi phòng %s: %d chặng km mới", room_id, added)
+    shape_pairs = sched_pairs if flavor == "stadia" else sched_pairs + home_pairs
+    await est.routes(shape_pairs, limit=cfg.ROUTE_WARM_SHAPE_LIMIT, stats=stats)
+    logger.info(
+        "Làm ấm phòng %s (%s, %d nhà, %d quán): ma trận %d ô / %d yêu cầu, %d route ⇒ ~%d credit Stadia;"
+        " %d chặng km mới, %d ô null đang nhớ bỏ qua; hôm nay %d/%d credit",
+        room_id,
+        flavor,
+        len(homes),
+        len(pts),
+        stats.matrix_cells,
+        stats.matrix_requests,
+        stats.routes,
+        stats.stadia_credits,
+        added,
+        stats.known_null,
+        est.fetcher.credits_used_today,
+        est.fetcher.daily_credits,
+    )
     return added
 
 
@@ -284,6 +309,52 @@ class RouteService:
         if TravelSource.ESTIMATE in (go.leg.source, back.leg.source):
             request_warm(room_id)
         return MyRoutesResponse(place_id=place_id, to_place=_leg_out(go), to_home=_leg_out(back))
+
+    async def my_chain_routes(
+        self, room_id: UUID, member: Member, place_ids: Sequence[UUID]
+    ) -> ChainRoutesResponse:
+        """Vòng nhà người gọi → quán 1 → … → quán K → nhà người gọi, theo đúng thứ tự `place_ids` (đã validate 1–8).
+
+        Quán lặp LIỀN NHAU gộp thành một (không có đoạn rỗng). Mọi đoạn đi qua MỘT lần `routes_for`. Đoạn quán →
+        quán không chứa toạ độ ai; hai đầu vòng chỉ là nhà của người gọi (CR-11).
+        """
+        await self._room(room_id)
+        chain: list[UUID] = []
+        for pid in place_ids:
+            if not chain or chain[-1] != pid:
+                chain.append(pid)
+        coords: dict[UUID, Coord] = {}
+        for pid in chain:
+            if pid in coords:
+                continue
+            place: Place | None = await self.place_repo.get_by_id(pid)
+            if place is None or place.room_id != room_id:
+                raise PlaceNotFoundError(
+                    message="Không tìm thấy địa điểm được yêu cầu trong phòng này.",
+                    details={"place_id": str(pid), "room_id": str(room_id)},
+                )
+            dest = _coord(place.latitude, place.longitude)
+            if dest is None:
+                raise NoPlaceCoordsError(details={"place_id": str(pid)})
+            coords[pid] = dest
+        home = _coord(member.origin_lat, member.origin_lng)
+        if home is None:
+            raise NoOriginError()
+        stops = [coords[pid] for pid in chain]
+        pairs = [(home, stops[0]), *itertools.pairwise(stops), (stops[-1], home)]
+        routes = await routes_for(get_travel_estimator(), pairs)
+        if any(r.leg.source is TravelSource.ESTIMATE for r in routes):
+            request_warm(room_id)
+        first, *middle, last = routes
+        return ChainRoutesResponse(
+            place_ids=chain,
+            to_first=_leg_out(first),
+            legs=[
+                ChainRouteLeg(from_place_id=a, to_place_id=b, **_leg_out(r).model_dump())
+                for (a, b), r in zip(itertools.pairwise(chain), middle, strict=True)
+            ],
+            from_last=_leg_out(last),
+        )
 
     async def schedule_routes(self, room_id: UUID) -> ScheduleRoutesResponse:
         """Đường giữa các mục liên tiếp trên lịch ngày đầu (`day_offset = 0`, như ALGO-03)."""
