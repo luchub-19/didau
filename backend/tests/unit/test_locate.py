@@ -190,12 +190,21 @@ async def test_search_address_bounded_to_city() -> None:
     assert call["viewbox"] == (10.35, 106.35, 11.17, 107.05)
     assert call["bounded"] is False
     assert call["country_codes"] == "vn"
-    assert call["limit"] == 5
+    assert call["limit"] == 15
 
-    await search_address(fake, "cau rong", None, lat=16.06, lng=108.22)
-    assert fake.calls[1]["bounded"] is False
-    assert fake.calls[1]["country_codes"] == "vn"
-    assert fake.calls[1]["viewbox"] == pytest.approx((15.71, 107.87, 16.41, 108.57))
+    # Sắp xếp gần -> xa theo toạ độ người dùng chia sẻ
+    fake_near = FakeNominatim(
+        [
+            {"name": "Xa", "address": "Xa", "latitude": 16.50, "longitude": 108.50},
+            {"name": "Gần", "address": "Gần", "latitude": 16.061, "longitude": 108.221},
+        ]
+    )
+    sorted_out = await search_address(fake_near, "cau rong", None, lat=16.06, lng=108.22)
+    assert sorted_out[0]["name"] == "Gần"
+    assert sorted_out[1]["name"] == "Xa"
+    assert fake_near.calls[0]["bounded"] is False
+    assert fake_near.calls[0]["country_codes"] == "vn"
+    assert fake_near.calls[0]["viewbox"] == pytest.approx((15.71, 107.87, 16.41, 108.57))
 
 
 @pytest.mark.asyncio

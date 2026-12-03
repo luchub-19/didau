@@ -18,7 +18,6 @@ import {
   ChatCircleText,
   Check,
   Clock,
-  LockSimple,
   LockSimpleOpen,
   PencilSimple,
   Plus,
@@ -38,6 +37,7 @@ export interface ActivityCardProps {
   onUnlockActivity: (activityId: string) => void;
   onAddPlaceForActivity?: (activityId: string) => void;
   onDeletePlace?: (placeId: string) => void;
+  onDeleteActivity?: (activityId: string, placeIds: string[]) => void;
 }
 
 export const ActivityCard: React.FC<ActivityCardProps> = ({
@@ -53,6 +53,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
   onUnlockActivity,
   onAddPlaceForActivity,
   onDeletePlace,
+  onDeleteActivity,
 }) => {
   const { t } = useTranslation();
   const activities = useActivityStore((s) => s.activities);
@@ -324,10 +325,18 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
             type="button"
             aria-label={t('workspace.activities.deleteActivity')}
             title={t('workspace.activities.deleteActivity')}
-            onClick={() => deleteActivity(activity.id)}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-field text-ink-2 transition-colors hover:bg-danger-soft hover:text-danger"
+            data-testid="activity-delete-btn"
+            onClick={() => {
+              if (onDeleteActivity) {
+                onDeleteActivity(activity.id, activity.placeIds);
+              } else {
+                deleteActivity(activity.id);
+              }
+            }}
+            className="inline-flex h-8 items-center gap-1 rounded-field border border-danger/35 bg-danger-soft/75 px-2.5 text-xs font-semibold text-danger transition-all hover:border-danger hover:bg-danger hover:text-white active:scale-95"
           >
-            <Trash size={14} aria-hidden="true" />
+            <Trash size={14} weight="bold" aria-hidden="true" />
+            <span>{t('workspace.activities.deleteShort')}</span>
           </button>
         </div>
       </div>
@@ -388,7 +397,9 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                 >
                   <ChatCircleText size={14} weight={isActive ? 'fill' : 'regular'} aria-hidden="true" />
                   <span className="truncate">
-                    {t('workspace.discussion.ctaWithCount', { count: unread })}
+                    {unread > 0
+                      ? t('workspace.discussion.ctaWithCount', { count: unread })
+                      : t('workspace.discussion.cta')}
                   </span>
                 </button>
               );
@@ -536,9 +547,10 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                         title={t('place.deletePlace')}
                         aria-label={t('place.deletePlace')}
                         onClick={() => onDeletePlace(place.id)}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-field text-ink-2 transition-colors hover:bg-danger-soft hover:text-danger"
+                        className="inline-flex h-8 items-center gap-1 rounded-field border border-danger/30 bg-danger-soft/65 px-2 text-xs font-semibold text-danger transition-all hover:border-danger hover:bg-danger hover:text-white active:scale-95"
                       >
-                        <Trash size={14} aria-hidden="true" />
+                        <Trash size={14} weight="bold" aria-hidden="true" />
+                        <span>{t('workspace.activities.deleteShort')}</span>
                       </button>
                     )}
                   </div>
@@ -576,7 +588,9 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                       className="shrink-0"
                     />
                     <span className="truncate">
-                      {t('workspace.discussion.ctaWithCount', { count: unreadCount })}
+                      {unreadCount > 0
+                        ? t('workspace.discussion.ctaWithCount', { count: unreadCount })
+                        : t('workspace.discussion.cta')}
                     </span>
                   </button>
 
@@ -587,9 +601,9 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                       aria-label={t('workspace.activities.lockPlace')}
                       onClick={() => onLockPlace(activity.id, place.id)}
                       data-testid="activity-lock-place"
-                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-field border border-line bg-surface px-2.5 text-xs font-semibold text-ink transition-colors hover:border-success hover:bg-success-soft hover:text-success"
+                      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-field border border-success/45 bg-success-soft px-3 text-xs font-bold text-success shadow-xs transition-all hover:border-success hover:bg-success hover:text-white active:scale-95"
                     >
-                      <LockSimple size={13} aria-hidden="true" />
+                      <Check size={14} weight="bold" aria-hidden="true" />
                       <span>{t('workspace.activities.lockShort')}</span>
                     </button>
                   )}

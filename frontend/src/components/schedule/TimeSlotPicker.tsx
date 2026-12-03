@@ -19,6 +19,8 @@ export interface TimeSlotPickerProps {
   outOfRange?: boolean;
   /** Hiển thị khung giờ cho phép của phòng (VD: "17:00 – 23:00"). */
   windowHint?: string;
+  /** Chỉ cho phép giờ kết thúc nhỏ hơn giờ bắt đầu khi phòng có khung giờ qua đêm. */
+  allowOvernight?: boolean;
 }
 
 export const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
@@ -30,14 +32,19 @@ export const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
   error,
   outOfRange = false,
   windowHint,
+  allowOvernight = false,
 }) => {
   const { t } = useTranslation();
   const { lang: language } = useLanguage();
 
   const startTimeStr = minuteToTimeString(startMinute);
   const endTimeStr = minuteToTimeString(endMinute);
-  const isInvalid = startMinute === endMinute;
-  const duration = isInvalid ? 0 : endMinute > startMinute ? endMinute - startMinute : endMinute + 1440 - startMinute;
+  const isInvalid = allowOvernight ? startMinute === endMinute : startMinute >= endMinute;
+  const duration = isInvalid
+    ? 0
+    : endMinute > startMinute
+      ? endMinute - startMinute
+      : endMinute + 1440 - startMinute;
 
   const resolvedLabel = label ?? t('schedule.timeSlotLabel');
 
@@ -151,7 +158,9 @@ export const TimeSlotPicker: React.FC<TimeSlotPickerProps> = ({
         <div className="flex items-center gap-1.5 text-caption text-danger font-medium">
           <WarningCircle size={16} className="shrink-0" />
           <span>
-            {t('schedule.invalidTime', { start: startTimeStr, end: endTimeStr })}
+            {startMinute === endMinute
+              ? t('schedule.equalTime', { start: startTimeStr, end: endTimeStr })
+              : t('schedule.invalidTime', { start: startTimeStr, end: endTimeStr })}
           </span>
         </div>
       )}

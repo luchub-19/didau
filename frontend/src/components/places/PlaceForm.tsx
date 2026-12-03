@@ -1,19 +1,15 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePlaceStore } from '../../store/usePlaceStore';
 import { useActivityStore } from '../../store/useActivityStore';
 import { useRoomStore } from '../../store/useRoomStore';
 import { usePinPickStore } from '../../store/usePinPickStore';
-import { locateApi } from '../../services/api/locateApi';
-import { domainOf, looksLikeUrl, type PlaceLocation } from '../../room/placeLocation';
+import { formatCoords, type PlaceLocation } from '../../room/placeLocation';
 import { LocationField } from './LocationField';
 import { ActivityTargetPicker } from '../activities/ActivityTargetPicker';
 import { Sheet } from '../ui/Sheet';
 import { Button } from '../ui/Button';
-import { TextField } from '../ui/TextField';
-import { Chip } from '../ui/Chip';
-import { PRICE_TIERS, type PriceTier } from '../../room/budget';
-import { MapTrifold, CaretDown, CaretUp } from '../ui/Icon';
+import { MapTrifold } from '../ui/Icon';
 import { toast } from '../ui/toastStore';
 import { useRoomTab } from '../shell/useRoomTab';
 import { describeApiError } from '../../i18n/serverText';
@@ -30,18 +26,14 @@ export interface PlaceFormProps {
   onRevealMap?: () => void;
 }
 
-/** Chờ người dùng dán xong link rồi mới đọc vị trí. */
-const LINK_DEBOUNCE_MS = 500;
-
-// Chuyển chuỗi "HH:mm" thành số phút nguyên (0 - 1439)
-function timeToMinutes(timeStr: string): number | undefined {
-  if (!timeStr) return undefined;
-  const parts = timeStr.split(':');
-  if (parts.length !== 2) return undefined;
-  const hours = parseInt(parts[0], 10);
-  const mins = parseInt(parts[1], 10);
-  if (isNaN(hours) || isNaN(mins)) return undefined;
-  return hours * 60 + mins;
+function derivePlaceName(location: PlaceLocation, fallbackPrefix: string): string {
+  const addr = location.address?.trim();
+  if (addr) {
+    const firstPart = addr.split(',')[0]?.trim();
+    if (firstPart && firstPart.length >= 2) return firstPart.slice(0, 120);
+    return addr.slice(0, 120);
+  }
+  return `${fallbackPrefix} (${formatCoords(location.lat, location.lng)})`;
 }
 
 export const PlaceForm: React.FC<PlaceFormProps> = ({
@@ -59,26 +51,14 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
   const isLoading = usePlaceStore((s) => s.isLoading);
   const hasLockedActivity = Boolean(initialActivityId);
 
-  const [nameOrUrl, setNameOrUrl] = useState('');
   const [targetActivityId, setTargetActivityId] = useState<string>(() => initialActivityId ?? '');
   const [activityError, setActivityError] = useState<string | null>(null);
-  const [address, setAddress] = useState('');
-  const [url, setUrl] = useState('');
-  const [estimatedCost, setEstimatedCost] = useState('');
-  // Mức giá chọn nhanh (lưu giá giữa khoảng); 'custom' = tự nhập số
-  const [costTier, setCostTier] = useState<PriceTier['id'] | 'custom' | null>(null);
-  const [openTime, setOpenTime] = useState('');
-  const [closeTime, setCloseTime] = useState('');
-  const [notes, setNotes] = useState('');
-  const [showDetails, setShowDetails] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // T4.2: vị trí bắt buộc (link bản đồ / địa chỉ / ghim)
+
+  // Vị trí bắt buộc (tìm theo địa chỉ hoặc ghim trên bản đồ)
   const city = useRoomStore((s) => s.room?.city);
   const [location, setLocation] = useState<PlaceLocation | null>(null);
   const [locationError, setLocationError] = useState<string | null>(null);
-  const [linkNotice, setLinkNotice] = useState<string | null>(null);
-  const [readingLink, setReadingLink] = useState(false);
-  const resolvedLinkRef = useRef<string | null>(null);
   const picking = usePinPickStore((s) => s.active);
   const pinResult = usePinPickStore((s) => s.result);
 
@@ -88,47 +68,6 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
       setActivityError(null);
     }
   }, [isOpen, initialActivityId]);
-
-  // Dán link bản đồ vào ô tên → đọc vị trí (+ tên quán nếu link có) qua backend
-  useEffect(() => {
-    const link = nameOrUrl.trim();
-    if (!isOpen || !looksLikeUrl(link) || resolvedLinkRef.current === link) return;
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      resolvedLinkRef.current = link;
-      setReadingLink(true);
-      setLinkNotice(null);
-      try {
-        const res = await locateApi.resolveLink(roomId, link);
-        if (cancelled) return;
-        const hasCoords = res.latitude != null && res.longitude != null;
-        if (hasCoords) {
-          setLocation({ lat: res.latitude as number, lng: res.longitude as number, via: 'link', address: null });
-          setLocationError(null);
-        }
-        if (res.name) {
-          // Ô tên giữ tên quán; link chuyển xuống "Link tham khảo"
-          setNameOrUrl(res.name);
-          setUrl((u) => u || link);
-          if (!hasCoords) setLinkNotice(t('place.form.location.linkNoCoords'));
-        } else if (hasCoords) {
-          setNameOrUrl('');
-          setUrl((u) => u || link);
-          setLinkNotice(t('place.form.location.linkNameFallback'));
-        } else {
-          setLinkNotice(t('place.form.location.linkNoCoords'));
-        }
-      } catch (err: unknown) {
-        if (!cancelled) setLinkNotice(describeApiError(err, t, 'place.form.errGeneric'));
-      } finally {
-        if (!cancelled) setReadingLink(false);
-      }
-    }, LINK_DEBOUNCE_MS);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [nameOrUrl, isOpen, roomId, t]);
 
   // Ghim xong trên bản đồ → nhận toạ độ, form hiện lại
   useEffect(() => {
@@ -157,23 +96,11 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
   };
 
   const resetForm = () => {
-    setNameOrUrl('');
     setTargetActivityId(initialActivityId ?? '');
     setActivityError(null);
-    setAddress('');
-    setUrl('');
-    setEstimatedCost('');
-    setCostTier(null);
-    setOpenTime('');
-    setCloseTime('');
-    setNotes('');
-    setShowDetails(false);
     setError(null);
     setLocation(null);
     setLocationError(null);
-    setLinkNotice(null);
-    setReadingLink(false);
-    resolvedLinkRef.current = null;
   };
 
   const handleSwitchToMap = () => {
@@ -194,40 +121,28 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
     if (isLoading) return;
     setError(null);
 
-    const trimmedInput = nameOrUrl.trim();
-    if (!trimmedInput) {
-      setError(t('place.form.errName'));
-      return;
-    }
-
+    let hasErr = false;
     if (!location) {
       setLocationError(t('place.form.location.errRequired'));
-      return;
+      hasErr = true;
     }
-
     if (!targetActivityId) {
       setActivityError(t('workspace.activities.pickActivityRequired'));
-      return;
+      hasErr = true;
     }
+    if (hasErr || !location) return;
 
-    const isUrl = looksLikeUrl(trimmedInput);
-    const finalUrl = isUrl ? trimmedInput : (url.trim() || undefined);
-    const finalName = isUrl ? domainOf(trimmedInput) : trimmedInput;
+    const finalName = derivePlaceName(location, t('place.form.location.viaPin'));
 
     useActivityStore.getState().setPendingTargetActivity(targetActivityId);
     try {
       const created = await addPlace(roomId, {
         name: finalName,
         category: 'OTHER',
-        address: address.trim() || location.address || undefined,
+        address: location.address || undefined,
         latitude: location.lat,
         longitude: location.lng,
         coords_source: 'MANUAL',
-        url: finalUrl,
-        estimated_cost: estimatedCost ? Number(estimatedCost) : undefined,
-        open_minute: timeToMinutes(openTime),
-        close_minute: timeToMinutes(closeTime),
-        notes: notes.trim() || undefined,
       });
 
       onPlaceCreated?.(created, targetActivityId || null);
@@ -250,6 +165,7 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
         resetForm();
         onClose();
       }}
+      centered
       title={t('place.form.title')}
       footer={
         <>
@@ -282,17 +198,7 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
           </div>
         )}
 
-        {/* Ô đầu tiên: Tên quán hoặc link */}
-        <TextField
-          label={t('place.form.nameOrUrlLabel')}
-          placeholder={t('place.form.nameOrUrlPlaceholder')}
-          value={nameOrUrl}
-          onChange={(e) => setNameOrUrl(e.target.value)}
-          required
-          autoFocus
-        />
-
-        {/* Vị trí bắt buộc (T4.2) */}
+        {/* 1. Vị trí quán (bắt buộc) */}
         <LocationField
           roomId={roomId}
           city={city}
@@ -302,12 +208,10 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
             if (loc) setLocationError(null);
           }}
           onPickOnMap={startPinPick}
-          readingLink={readingLink}
-          notice={linkNotice}
           error={locationError}
         />
 
-        {/* Chặng hoạt động — chỉ hiện khi mở từ nút "Thêm quán" chung; khi bấm "+ Thêm quán" trong từng hoạt động thì đã cố định chặng đó nên ẩn đi */}
+        {/* 2. Thuộc hoạt động (bắt buộc — chọn có sẵn hoặc nhập mới) */}
         {!hasLockedActivity && (
           <ActivityTargetPicker
             selectedId={targetActivityId || null}
@@ -315,120 +219,15 @@ export const PlaceForm: React.FC<PlaceFormProps> = ({
               setTargetActivityId(actId);
               setActivityError(null);
             }}
-            label={t('workspace.activities.formActivityLabel')}
+            label={`${t('workspace.activities.formActivityLabel')} *`}
             error={activityError}
             compact
             testId="place-form-activity-picker"
           />
         )}
 
-        {/* Nút bật/tắt Thêm chi tiết */}
-        <div className="pt-1">
-          <button
-            type="button"
-            onClick={() => setShowDetails(!showDetails)}
-            className="inline-flex items-center gap-1.5 text-label font-medium text-ink-2 [@media(hover:hover)]:hover:text-ink cursor-pointer select-none"
-          >
-            {showDetails ? <CaretUp size={16} /> : <CaretDown size={16} />}
-            <span>{showDetails ? t('place.form.hideDetails') : t('place.form.moreDetails')}</span>
-          </button>
-        </div>
-
-        {/* Vùng chi tiết thu gọn */}
-        {showDetails && (
-          <div className="space-y-3 pt-1 border-t border-line/60">
-            <TextField
-              label={t('place.form.addressLabel')}
-              placeholder={t('place.form.addressPlaceholder')}
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-            />
-
-            <div role="group" aria-labelledby="place-form-cost-label" className="space-y-2">
-              <p id="place-form-cost-label" className="text-label font-medium text-ink">
-                {t('place.form.costLabel')}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {PRICE_TIERS.map((tier) => (
-                  <Chip
-                    key={tier.id}
-                    selected={costTier === tier.id}
-                    onClick={() => {
-                      // Bấm lại mức đang chọn = bỏ chọn (giá chưa rõ)
-                      const next = costTier === tier.id ? null : tier.id;
-                      setCostTier(next);
-                      setEstimatedCost(next ? String(tier.value) : '');
-                    }}
-                  >
-                    {t(`place.form.tier.${tier.id}`)}
-                  </Chip>
-                ))}
-                <Chip
-                  selected={costTier === 'custom'}
-                  onClick={() => {
-                    setCostTier(costTier === 'custom' ? null : 'custom');
-                    if (costTier !== 'custom') setEstimatedCost('');
-                  }}
-                >
-                  {t('place.form.tier.custom')}
-                </Chip>
-              </div>
-              {costTier === 'custom' && (
-                <TextField
-                  label={t('place.form.costCustomLabel')}
-                  type="number"
-                  min="0"
-                  step="5000"
-                  placeholder={t('place.form.costPlaceholder')}
-                  value={estimatedCost}
-                  onChange={(e) => setEstimatedCost(e.target.value)}
-                />
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <TextField
-                label={t('place.form.openTimeLabel')}
-                type="time"
-                value={openTime}
-                onChange={(e) => setOpenTime(e.target.value)}
-              />
-              <TextField
-                label={t('place.form.closeTimeLabel')}
-                type="time"
-                value={closeTime}
-                onChange={(e) => setCloseTime(e.target.value)}
-              />
-            </div>
-
-            <TextField
-              label={t('place.form.urlLabel')}
-              placeholder={t('place.form.urlPlaceholder')}
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-            />
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="place-notes"
-                className="block text-label font-medium text-ink"
-              >
-                {t('place.form.notesLabel')}
-              </label>
-              <textarea
-                id="place-notes"
-                rows={2}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder={t('place.form.notesPlaceholder')}
-                className="block w-full rounded-field border border-line bg-surface p-3 text-body text-ink placeholder:text-ink-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
-              />
-            </div>
-          </div>
-        )}
-
         {/* Gợi ý chọn trên bản đồ */}
-        <div className="pt-2 text-center">
+        <div className="pt-1 text-center">
           <button
             type="button"
             onClick={handleSwitchToMap}

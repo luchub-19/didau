@@ -44,7 +44,7 @@ import { useLanguage } from '../../i18n/useLanguage';
 import { PlaceDetail } from '../places/PlaceDetail';
 import { useWorkspaceLayout } from '../shell/workspace';
 import { usePlaceUrlSync } from '../shell/useRoomTab';
-import { Button, EmptyState, IconButton, Skeleton, toast } from '../ui';
+import { Button, EmptyState, Skeleton, toast } from '../ui';
 import { MapPin, Moped, WarningCircle } from '../ui/Icon';
 
 /** Ghi công dữ liệu quán (Overture Maps Places, CDLA-Permissive-2.0) — tên riêng, không dịch. */
@@ -455,15 +455,6 @@ export function MapView({
     [map, selectPoi],
   );
 
-  const setPinAtCenter = () => {
-    if (!isHost) {
-      toast.error(t('map.onlyHostCanChangeOrigin'));
-      return;
-    }
-    const c = getCenter();
-    onOriginChange(c.lat, c.lng);
-  };
-
   const selectedPoi = selection?.kind === 'poi' ? poisById[selection.id] : undefined;
   const selectedPlace =
     selection?.kind === 'place' ? places.find((p) => p.id === selection.id) : undefined;
@@ -605,20 +596,6 @@ export function MapView({
         <span className="sr-only" role="status">
           {t('algo.center.radiusAria', { radius: formatDistance(CENTER_RADIUS_KM, lang) })}
         </span>
-      )}
-
-      {/* Nut dat diem hen tai giua ban do */}
-      {isHost && (
-        <div className="absolute bottom-3 left-3 z-10">
-          <IconButton
-            icon={<MapPin size={20} weight="fill" />}
-            aria-label={t('map.setOriginAtCenter')}
-            title={t('map.setOriginAtCenter')}
-            variant="secondary"
-            className="shadow-float bg-surface border border-line text-accent"
-            onClick={setPinAtCenter}
-          />
-        </div>
       )}
 
       {isLoading && (

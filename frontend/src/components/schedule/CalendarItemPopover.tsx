@@ -4,14 +4,12 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import type { Member, Place, PlaceCategory, Room, ScheduleItem } from '../../types';
+import type { Member, Place, PlaceCategory, Room, ScheduleItem, SelfMember } from '../../types';
 import { scheduleApi } from '../../services/api/scheduleApi';
 import {
   DEFAULT_WINDOW,
   DURATION_CHIPS,
   MAX_END_MINUTE,
-  NOTE_COUNTER_FROM,
-  NOTE_MAX,
   minuteToInput,
   parseTimeInput,
   validateEdit,
@@ -25,10 +23,13 @@ import {
   type CuratedData,
 } from '../../room/curated';
 import { formatPriceShort } from '../../room/placeView';
-import { directionsUrl } from '../../stage/reveal/actions';
+import { directionsUrl, googleMapsPlaceUrl, type GeoPoint } from '../../stage/reveal/actions';
 import { useScheduleStore } from '../../store/useScheduleStore';
 import { useConflictStore } from '../../store/useConflictStore';
 import { useMapStore } from '../../store/useMapStore';
+import { useRoomStore } from '../../store/useRoomStore';
+import { useActivityStore } from '../../store/useActivityStore';
+import { usePlaceStore } from '../../store/usePlaceStore';
 import { formatDuration, formatTime, formatTimeWindow } from '../../i18n/format';
 import { useLanguage, type Language } from '../../i18n/useLanguage';
 import { CATEGORY_METADATA } from '../common/categoryMetadata';
@@ -41,7 +42,7 @@ import { TextField } from '../ui/TextField';
 import { formatMinutes } from '../../i18n/format';
 import { TravelWhy, type TravelNote } from './TravelStrip';
 import { toast } from '../ui/toastStore';
-import { ArrowLeft, Heart, MapPin, PencilSimple, Trash, WarningCircle, X } from '../ui/Icon';
+import { ArrowLeft, Heart, MapPin, MapTrifold, PencilSimple, Trash, WarningCircle, X } from '../ui/Icon';
 
 /* Hình học định vị + gom dữ liệu hiển thị ở lại file này (chunk lười) để không phình bundle chính. */
 /* eslint-disable react-refresh/only-export-components */
@@ -114,7 +115,8 @@ export interface ItemInfo {
   intro: string | null;
   submitter: { name: string; avatarUrl?: string | null; seed?: string } | null;
   wantCount: number;
-  directionsHref: string | null;
+  directionsHref: string;
+  googleMapsHref: string;
   placeId: string | null;
 }
 
@@ -125,6 +127,7 @@ export function buildItemInfo(
   members: readonly Member[],
   curatedData: CuratedData | null,
   lang: Language,
+  userOrigin?: GeoPoint | null,
 ): ItemInfo {
   const name = item.place_name || place?.name || '';
   const curated = place ? findCurated(place, curatedData) : null;
@@ -132,6 +135,7 @@ export function buildItemInfo(
   const member = place ? members.find((m) => m.id === place.submitted_by_id) : undefined;
   const submitterName = member?.nickname || place?.submitted_by_nickname || '';
   const address = place?.address || item.place_address || null;
+  const mapTarget = place ?? { name, address, latitude: null, longitude: null };
   return {
     name,
     category: place?.category ?? 'OTHER',
@@ -141,11 +145,8 @@ export function buildItemInfo(
     intro: curated ? curated.intro[lang] || null : null,
     submitter: submitterName ? { name: submitterName, avatarUrl: member?.avatar_url, seed: member?.id } : null,
     wantCount: place?.upvotes ?? 0,
-    directionsHref: place
-      ? directionsUrl(place)
-      : address
-        ? directionsUrl({ name, address, latitude: null, longitude: null })
-        : null,
+    directionsHref: directionsUrl(mapTarget, userOrigin),
+    googleMapsHref: googleMapsPlaceUrl(mapTarget),
     placeId: place?.id ?? null,
   };
 }
@@ -196,7 +197,6 @@ export const ItemView: React.FC<ItemViewProps> = ({
   onClose,
   onEdit,
   onRemove,
-  onOpenPlace,
 }) => {
   const { t } = useTranslation();
   const { lang } = useLanguage();
@@ -214,20 +214,28 @@ export const ItemView: React.FC<ItemViewProps> = ({
 
   return (
     <div data-testid="popover-view" className="space-y-3">
-      <div className="flex items-center gap-1">
-        <IconButton
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
           data-autofocus
           data-testid="popover-edit"
           aria-label={t('calendar.pop.edit')}
-          icon={<PencilSimple size={20} />}
           onClick={onEdit}
-        />
-        <IconButton
+          className="inline-flex h-9 items-center gap-1.5 rounded-field border border-line bg-surface-2 px-3 text-xs font-semibold text-ink transition-all hover:border-accent-text hover:bg-accent-soft hover:text-accent-text active:scale-95"
+        >
+          <PencilSimple size={16} weight="bold" aria-hidden="true" />
+          <span>{t('calendar.pop.editShort')}</span>
+        </button>
+        <button
+          type="button"
           data-testid="popover-remove"
           aria-label={t('calendar.pop.remove')}
-          icon={<Trash size={20} />}
           onClick={onRemove}
-        />
+          className="inline-flex h-9 items-center gap-1.5 rounded-field border border-danger/35 bg-danger-soft/75 px-3 text-xs font-semibold text-danger transition-all hover:border-danger hover:bg-danger hover:text-white active:scale-95"
+        >
+          <Trash size={16} weight="bold" aria-hidden="true" />
+          <span>{t('calendar.pop.removeShort')}</span>
+        </button>
         {onClose && (
           <IconButton
             data-testid="popover-close"
@@ -299,29 +307,11 @@ export const ItemView: React.FC<ItemViewProps> = ({
       )}
 
       {info.address && (
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start gap-2">
           <p className="flex min-w-0 items-start gap-1.5 text-label text-ink-2">
             <MapPin size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
             <span data-testid="popover-address">{info.address}</span>
           </p>
-          {info.directionsHref && (
-            <a
-              href={info.directionsHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={t('calendar.pop.directionsLabel', { name: info.name })}
-              className="inline-flex min-h-[44px] shrink-0 items-center text-label font-semibold text-accent-text hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
-            >
-              {t('calendar.pop.directions')}
-            </a>
-          )}
-        </div>
-      )}
-
-      {item.note && (
-        <div data-testid="popover-note" className="rounded-field bg-surface-2 px-3 py-2">
-          <p className="text-caption font-semibold text-ink-2">{t('calendar.pop.note')}</p>
-          <p className="whitespace-pre-wrap break-words text-label text-ink">{item.note}</p>
         </div>
       )}
 
@@ -347,16 +337,29 @@ export const ItemView: React.FC<ItemViewProps> = ({
         </ul>
       )}
 
-      {onOpenPlace && info.placeId && (
-        <button
-          type="button"
-          data-testid="popover-open-place"
-          onClick={onOpenPlace}
-          className="inline-flex min-h-[44px] items-center text-label font-semibold text-accent-text hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
+      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2.5">
+        <a
+          href={info.directionsHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="popover-directions"
+          aria-label={t('calendar.pop.directionsLabel', { name: info.name })}
+          className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-field bg-accent px-3 text-xs font-bold text-ink shadow-xs transition-all hover:bg-accent-hover active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
         >
-          {t('calendar.pop.viewPlace')}
-        </button>
-      )}
+          <MapTrifold size={16} weight="bold" aria-hidden="true" />
+          <span>{t('calendar.pop.directions')}</span>
+        </a>
+        <a
+          href={info.googleMapsHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="popover-open-place"
+          className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-field border border-line bg-surface-2 px-3 text-xs font-semibold text-ink transition-all hover:border-accent-text hover:bg-accent-soft hover:text-accent-text active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
+        >
+          <MapPin size={16} weight="bold" aria-hidden="true" />
+          <span>{t('calendar.pop.viewPlace')}</span>
+        </a>
+      </div>
     </div>
   );
 };
@@ -399,9 +402,8 @@ export const ItemEdit: React.FC<ItemEditProps> = ({
   const { lang } = useLanguage();
   const [start, setStart] = useState(() => minuteToInput(item.start_minute));
   const [end, setEnd] = useState(() => minuteToInput(item.end_minute));
-  const [note, setNote] = useState(item.note ?? '');
 
-  const v = validateEdit({ start, end, note }, { itemId: item.id, window: roomWindow, others: items });
+  const v = validateEdit({ start, end, note: '' }, { itemId: item.id, window: roomWindow, others: items });
   const startMin = parseTimeInput(start);
   const duration = v.slot ? v.slot.end_minute - v.slot.start_minute : null;
   const windowText = formatTimeWindow(
@@ -421,13 +423,11 @@ export const ItemEdit: React.FC<ItemEditProps> = ({
       : v.errors.includes('endNotAfterStart')
         ? t('calendar.pop.errEnd')
         : undefined;
-  const counter = t('calendar.pop.noteCount', { count: v.noteLength, max: NOTE_MAX });
-  const noteTooLong = v.errors.includes('noteTooLong');
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (saving || !v.canSave || !v.slot) return;
-    onSave(v.slot, note.trim() || null);
+    onSave(v.slot, null);
   };
 
   return (
@@ -508,19 +508,6 @@ export const ItemEdit: React.FC<ItemEditProps> = ({
         </ul>
       )}
 
-      <TextField
-        as="textarea"
-        data-testid="popover-note-input"
-        label={t('calendar.pop.noteLabel')}
-        rows={3}
-        value={note}
-        placeholder={t('calendar.pop.notePlaceholder')}
-        onChange={(e) => setNote((e.target as HTMLTextAreaElement).value)}
-        error={noteTooLong ? `${t('calendar.pop.errNote', { max: NOTE_MAX })} ${counter}` : undefined}
-        hint={!noteTooLong && v.noteLength > NOTE_COUNTER_FROM ? counter : undefined}
-        disabled={saving}
-      />
-
       <div className="flex items-center justify-end gap-2 pt-1">
         <Button variant="ghost" data-testid="popover-cancel" onClick={onCancel} disabled={saving}>
           {t('calendar.pop.cancel')}
@@ -595,9 +582,17 @@ export const CalendarItemPopover: React.FC<CalendarItemPopoverProps> = ({
       alive = false;
     };
   }, [curatedData]);
+  const currentMember = useRoomStore((s) => s.currentMember) as SelfMember | null;
+  const userOrigin = useMemo<GeoPoint | null>(
+    () =>
+      currentMember?.origin_lat != null && currentMember?.origin_lng != null
+        ? { lat: currentMember.origin_lat, lng: currentMember.origin_lng }
+        : null,
+    [currentMember?.origin_lat, currentMember?.origin_lng],
+  );
   const info = useMemo(
-    () => buildItemInfo(item, place, members, curatedData, lang),
-    [item, place, members, curatedData, lang],
+    () => buildItemInfo(item, place, members, curatedData, lang, userOrigin),
+    [item, place, members, curatedData, lang, userOrigin],
   );
 
   const roomWindow = {
@@ -809,21 +804,21 @@ export const UndoRemoveBar: React.FC<UndoRemoveBarProps> = ({ name, onUndo, onDo
     return () => clearTimeout(id);
   }, [ms]);
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-36 z-toast flex justify-center px-4 md:bottom-20">
+    <div className="pointer-events-none fixed inset-x-0 top-16 z-toast flex justify-center px-4">
       <div
         role="status"
         aria-live="polite"
         data-testid="undo-remove"
-        className="pointer-events-auto flex w-full max-w-md items-center justify-between gap-3 rounded-card border border-line bg-surface p-3.5 shadow-float toast-enter"
+        className="pointer-events-auto flex w-full max-w-md items-center justify-between gap-3 rounded-card border border-sky-400/50 bg-sky-600 p-3.5 text-white shadow-xl toast-enter"
       >
-        <span className="min-w-0 flex-1 truncate text-label font-medium text-ink">
+        <span className="min-w-0 flex-1 truncate text-label font-semibold text-white">
           {t('calendar.pop.removed', { name })}
         </span>
         <button
           type="button"
           data-testid="undo-remove-btn"
           onClick={onUndo}
-          className="inline-flex min-h-[44px] shrink-0 items-center rounded-field px-3 text-label font-semibold text-accent-text hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
+          className="inline-flex min-h-[44px] shrink-0 items-center rounded-field bg-white/20 px-3 text-label font-bold text-white transition-colors hover:bg-white/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
         >
           {t('common.undo')}
         </button>
@@ -903,7 +898,7 @@ export const CalendarItemLayer: React.FC<CalendarItemLayerProps> = ({
   onClose,
 }) => {
   const { t } = useTranslation();
-  const [removed, setRemoved] = useState<ScheduleItem | null>(null);
+  const [removed, setRemoved] = useState<{ item: ScheduleItem; unlockedActivityIds: string[] } | null>(null);
   const item = popup ? items.find((i) => i.id === popup.id) : undefined;
   const popupId = popup?.id;
 
@@ -938,9 +933,29 @@ export const CalendarItemLayer: React.FC<CalendarItemLayerProps> = ({
     const store = useScheduleStore.getState();
     onClose();
     store.removeItem(snapshot.id); // xoá ngay trên màn, server theo sau
+    const stillScheduled = useScheduleStore
+      .getState()
+      .items.some((it) => it.place_id === snapshot.place_id);
+    const activityStore = useActivityStore.getState();
+    const unlockedIds = stillScheduled
+      ? []
+      : activityStore.activities
+          .filter((a) => a.lockedPlaceId === snapshot.place_id)
+          .map((a) => a.id);
+
     try {
       await scheduleApi.deleteScheduleItem(roomId, snapshot.id);
-      setRemoved(snapshot);
+      if (unlockedIds.length > 0) {
+        for (const actId of unlockedIds) {
+          useActivityStore.getState().unlockActivity(actId);
+        }
+        try {
+          await usePlaceStore.getState().updatePlace(roomId, snapshot.place_id, { status: 'VOTING' });
+        } catch {
+          // Giữ trạng thái mở lại bình chọn phía hoạt động
+        }
+      }
+      setRemoved({ item: snapshot, unlockedActivityIds: unlockedIds });
       evaluate();
     } catch {
       useScheduleStore.getState().upsertItem(snapshot);
@@ -949,9 +964,10 @@ export const CalendarItemLayer: React.FC<CalendarItemLayerProps> = ({
   }, [item, onClose, roomId, evaluate, t]);
 
   const undo = useCallback(async () => {
-    const snapshot = removed;
+    const entry = removed;
     setRemoved(null);
-    if (!snapshot) return;
+    if (!entry) return;
+    const { item: snapshot, unlockedActivityIds } = entry;
     try {
       const created = await scheduleApi.createScheduleItem(roomId, {
         place_id: snapshot.place_id,
@@ -965,6 +981,16 @@ export const CalendarItemLayer: React.FC<CalendarItemLayerProps> = ({
       // Mục mới nhận `order_index` cuối: sắp lại theo giờ; ghi chú server không nhận ở POST thì bù lại
       const fix = (created.note ?? null) !== (snapshot.note ?? null) ? [{ id: created.id, note: snapshot.note ?? null }] : [];
       await store.moveItems(roomId, fix).catch(() => {});
+      if (unlockedActivityIds.length > 0) {
+        for (const actId of unlockedActivityIds) {
+          useActivityStore.getState().lockActivity(actId, snapshot.place_id);
+        }
+        try {
+          await usePlaceStore.getState().updatePlace(roomId, snapshot.place_id, { status: 'ACCEPTED' });
+        } catch {
+          // Bỏ qua lỗi mạng khi đồng bộ lại trạng thái chốt
+        }
+      }
       evaluate();
     } catch {
       toast.error(t('calendar.pop.restoreFailed'));
@@ -1002,8 +1028,8 @@ export const CalendarItemLayer: React.FC<CalendarItemLayerProps> = ({
       )}
       {removed && (
         <UndoRemoveBar
-          key={removed.id}
-          name={removed.place_name}
+          key={removed.item.id}
+          name={removed.item.place_name}
           onUndo={() => void undo()}
           onDone={() => setRemoved(null)}
         />

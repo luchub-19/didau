@@ -1,13 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../ui/Button';
 import { TextField } from '../ui/TextField';
 import { Crosshair, MagnifyingGlass, MapPin, CircleNotch } from '../ui/Icon';
 import { locateApi, type LocateCandidate } from '../../services/api/locateApi';
+import { poiApi } from '../../services/api/poiApi';
 import { useRoomStore } from '../../store/useRoomStore';
 import { cityFromCoords } from '../../room/city';
 import type { SelfMember } from '../../types';
 import { describeApiError, errorMessageKey } from '../../i18n/serverText';
+import { formatDistance } from '../../i18n/format';
+import { useLanguage } from '../../i18n/useLanguage';
 import {
   formatCoords,
   shortNominatimAddress,
@@ -28,9 +31,54 @@ export interface LocationFieldProps {
   error?: string | null;
 }
 
+interface RankedCandidate extends LocateCandidate {
+  distanceKm: number | null;
+}
+
+function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+}
+
+function mergeAndSortByDistance(
+  candidates: LocateCandidate[],
+  refLat: number | undefined,
+  refLng: number | undefined,
+): RankedCandidate[] {
+  const deduped: RankedCandidate[] = [];
+  for (const c of candidates) {
+    if (!Number.isFinite(c.latitude) || !Number.isFinite(c.longitude)) continue;
+    const duplicate = deduped.find(
+      (existing) => haversineKm(existing.latitude, existing.longitude, c.latitude, c.longitude) < 0.06,
+    );
+    if (duplicate) {
+      if (!duplicate.name && c.name) duplicate.name = c.name;
+      if (!duplicate.address && c.address) duplicate.address = c.address;
+      continue;
+    }
+    const distanceKm =
+      refLat != null && refLng != null
+        ? haversineKm(refLat, refLng, c.latitude, c.longitude)
+        : null;
+    deduped.push({ ...c, distanceKm });
+  }
+
+  if (refLat != null && refLng != null) {
+    deduped.sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
+  }
+  return deduped.slice(0, 8);
+}
+
 /**
- * Vị trí BẮT BUỘC của quán tự thêm (T4.2): không có toạ độ thì quán không tính được đường/OMP.
- * Ba cách: link bản đồ (dán ở ô tên), địa chỉ (Nominatim, chỉ gọi khi bấm Tìm), ghim trên bản đồ.
+ * Vị trí BẮT BUỘC của quán tự thêm (T4.2):
+ * Gợi ý sát tên quán thật trên bản đồ & sắp xếp theo khoảng cách ngắn nhất từ vị trí người dùng đã chia sẻ.
  */
 export const LocationField: React.FC<LocationFieldProps> = ({
   roomId,
@@ -43,48 +91,147 @@ export const LocationField: React.FC<LocationFieldProps> = ({
   error = null,
 }) => {
   const { t } = useTranslation();
+  const { lang } = useLanguage();
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
-  const [results, setResults] = useState<LocateCandidate[] | null>(null);
+  const [results, setResults] = useState<RankedCandidate[] | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const searchSeqRef = useRef(0);
 
   const currentMember = useRoomStore((s) => s.currentMember) as SelfMember | null;
+  const room = useRoomStore((s) => s.room);
+
+  // Ưu tiên vị trí người dùng chia sẻ (GPS hoặc chọn bất kỳ trên bản đồ), fallback về tâm phòng
+  const refLat = useMemo(
+    () => currentMember?.origin_lat ?? room?.origin_lat ?? undefined,
+    [currentMember?.origin_lat, room?.origin_lat],
+  );
+  const refLng = useMemo(
+    () => currentMember?.origin_lng ?? room?.origin_lng ?? undefined,
+    [currentMember?.origin_lng, room?.origin_lng],
+  );
+  const refCity = useMemo(
+    () => (refLat != null && refLng != null ? (cityFromCoords(refLat, refLng) ?? city) : city),
+    [refLat, refLng, city],
+  );
+
+  // Gợi ý live các quán thật trên bản đồ khi người dùng đang gõ (sắp gần -> xa từ vị trí chia sẻ)
+  useEffect(() => {
+    const q = query.trim();
+    if (location || q.length < 2) {
+      if (q.length < 2) {
+        setResults(null);
+        setSearchError(null);
+      }
+      return;
+    }
+
+    const seq = ++searchSeqRef.current;
+    const timer = setTimeout(() => {
+      void (async () => {
+        try {
+          const pois = await poiApi.searchPois({
+            q,
+            lat: refLat,
+            lng: refLng,
+            city: refCity,
+            limit: 12,
+          });
+          if (searchSeqRef.current !== seq) return;
+          if (pois.length > 0) {
+            const mapped: LocateCandidate[] = pois.map((p) => ({
+              name: p.name,
+              address: p.address ?? null,
+              latitude: p.lat,
+              longitude: p.lng,
+            }));
+            setResults(mergeAndSortByDistance(mapped, refLat, refLng));
+            setSearchError(null);
+          }
+        } catch {
+          // Giữ yên trạng thái để người dùng có thể bấm nút Tìm đầy đủ
+        }
+      })();
+    }, 260);
+
+    return () => clearTimeout(timer);
+  }, [query, location, refLat, refLng, refCity]);
 
   const runSearch = async () => {
     const q = query.trim();
     if (q.length < 3 || searching) return;
+    const seq = ++searchSeqRef.current;
     setSearching(true);
     setSearchError(null);
     try {
-      const myLat = currentMember?.origin_lat ?? undefined;
-      const myLng = currentMember?.origin_lng ?? undefined;
-      const myCity = myLat != null && myLng != null ? (cityFromCoords(myLat, myLng) ?? undefined) : city;
-      setResults(
-        await locateApi.searchAddress(roomId, q, {
-          city: myCity,
-          lat: myLat,
-          lng: myLng,
+      const [poisRes, nomRes] = await Promise.allSettled([
+        poiApi.searchPois({
+          q,
+          lat: refLat,
+          lng: refLng,
+          city: refCity,
+          limit: 12,
         }),
-      );
+        locateApi.searchAddress(roomId, q, {
+          city: refCity,
+          lat: refLat,
+          lng: refLng,
+        }),
+      ]);
+      if (searchSeqRef.current !== seq) return;
+
+      const combined: LocateCandidate[] = [];
+      if (poisRes.status === 'fulfilled') {
+        for (const p of poisRes.value) {
+          combined.push({
+            name: p.name,
+            address: p.address ?? null,
+            latitude: p.lat,
+            longitude: p.lng,
+          });
+        }
+      }
+      if (nomRes.status === 'fulfilled') {
+        combined.push(...nomRes.value);
+      }
+
+      if (combined.length === 0 && nomRes.status === 'rejected') {
+        throw nomRes.reason;
+      }
+
+      setResults(mergeAndSortByDistance(combined, refLat, refLng));
     } catch (err) {
+      if (searchSeqRef.current !== seq) return;
       setResults(null);
-      // Mã server đã biết (GEOCODER_UNAVAILABLE, mạng…) → câu của mã đó; còn lại → câu riêng của ô tìm
       setSearchError(
         errorMessageKey(err).startsWith('errors.generic')
           ? t('place.form.location.errSearch')
           : describeApiError(err, t),
       );
     } finally {
-      setSearching(false);
+      if (searchSeqRef.current === seq) {
+        setSearching(false);
+      }
     }
   };
 
-  const choose = (c: LocateCandidate) => {
+  const choose = (c: RankedCandidate) => {
+    const shortAddr = c.address ? shortNominatimAddress(c.address) : '';
+    const cleanName = c.name?.trim() || '';
+    let formattedAddress: string | null = null;
+    if (cleanName && shortAddr) {
+      formattedAddress = shortAddr.toLowerCase().startsWith(cleanName.toLowerCase())
+        ? shortAddr
+        : `${cleanName}, ${shortAddr}`;
+    } else {
+      formattedAddress = cleanName || shortAddr || null;
+    }
+
     onChange({
       lat: c.latitude,
       lng: c.longitude,
       via: 'address',
-      address: c.address ? shortNominatimAddress(c.address) : null,
+      address: formattedAddress,
     });
     setResults(null);
   };
@@ -177,7 +324,7 @@ export const LocationField: React.FC<LocationFieldProps> = ({
           {results && results.length > 0 && (
             <ul
               aria-label={t('place.form.location.resultsLabel')}
-              className="divide-y divide-line/60 overflow-hidden rounded-card border border-line"
+              className="max-h-60 divide-y divide-line/60 overflow-y-auto rounded-card border border-line bg-surface"
               data-testid="place-location-results"
             >
               {results.map((c) => (
@@ -185,15 +332,27 @@ export const LocationField: React.FC<LocationFieldProps> = ({
                   <button
                     type="button"
                     onClick={() => choose(c)}
-                    className="flex w-full min-h-11 items-start gap-2 px-3 py-2 text-left hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text cursor-pointer"
+                    className="flex w-full min-h-11 items-start justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text cursor-pointer"
                   >
-                    <MapPin size={16} className="mt-0.5 shrink-0 text-ink-3" aria-hidden="true" />
-                    <span className="min-w-0">
-                      {c.name && <span className="block text-label font-medium text-ink">{c.name}</span>}
-                      {c.address && (
-                        <span className="block text-caption text-ink-2">{shortNominatimAddress(c.address)}</span>
-                      )}
+                    <span className="flex min-w-0 items-start gap-2">
+                      <MapPin size={16} className="mt-0.5 shrink-0 text-accent-text" aria-hidden="true" />
+                      <span className="min-w-0">
+                        {c.name && <span className="block truncate text-label font-semibold text-ink">{c.name}</span>}
+                        {c.address && (
+                          <span className="block truncate text-caption text-ink-2">
+                            {shortNominatimAddress(c.address)}
+                          </span>
+                        )}
+                      </span>
                     </span>
+                    {c.distanceKm != null && (
+                      <span
+                        data-testid="place-location-distance"
+                        className="mt-0.5 shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold tabular-nums text-accent-text"
+                      >
+                        {formatDistance(c.distanceKm, lang)}
+                      </span>
+                    )}
                   </button>
                 </li>
               ))}

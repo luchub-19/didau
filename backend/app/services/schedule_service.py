@@ -515,10 +515,8 @@ class ScheduleService:
                 if not isinstance(slot["place_id"], UUID)
                 else slot["place_id"]
             )
-            reasons = slot.get("reasons") or []
+            # Chỉ giữ ghi chú do người dùng nhập; không chép lý do tự xếp lịch vào ô ghi chú.
             note = slot.get("note")
-            if note is None and reasons:
-                note = ", ".join(reasons)
 
             create_data = {
                 "room_id": room_id,

@@ -82,6 +82,9 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
   const updateRoom = useRoomStore((s) => s.updateRoom);
   const addScheduleItem = useScheduleStore((s) => s.addItem);
   const deleteScheduleItem = useScheduleStore((s) => s.deleteItem);
+  const fetchSchedule = useScheduleStore((s) => s.fetchSchedule);
+  const previewAutoPlan = useScheduleStore((s) => s.previewAutoPlan);
+  const applyAutoPlan = useScheduleStore((s) => s.applyAutoPlan);
   const fetchHistory = useHistoryStore((s) => s.fetchHistory);
   const recordHistory = useHistoryStore((s) => s.recordAction);
 
@@ -90,6 +93,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
   const assignNewPlace = useActivityStore((s) => s.assignNewPlace);
   const lockActivity = useActivityStore((s) => s.lockActivity);
   const unlockActivity = useActivityStore((s) => s.unlockActivity);
+  const deleteActivityFromStore = useActivityStore((s) => s.deleteActivity);
 
   // Focus Discussion (T2.1)
   const activeChatVenueId = useDiscussionStore((s) => s.activeChatVenueId);
@@ -287,6 +291,95 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
     }
   };
 
+  const syncAndAutoReplanAfterDelete = async (deletedPlaceIds: string[]) => {
+    const deletedSet = new Set(deletedPlaceIds);
+    // Remove any schedule items for deleted places if backend cascade hasn't synced yet
+    const lingering = useScheduleStore
+      .getState()
+      .items.filter((it) => deletedSet.has(it.place_id));
+    for (const item of lingering) {
+      try {
+        await deleteScheduleItem(roomId, item.id);
+      } catch {
+        useScheduleStore.getState().removeItem(item.id);
+      }
+    }
+    try {
+      await fetchSchedule(roomId);
+    } catch {
+      // Ignore fetch errors
+    }
+    const remainingItems = useScheduleStore.getState().items;
+    if (canEdit && remainingItems.length > 0) {
+      try {
+        const preview = await previewAutoPlan(roomId);
+        if (preview.slots.length > 0) {
+          await applyAutoPlan(roomId, {
+            plan_hash: preview.plan_hash,
+            slots: preview.slots,
+          });
+        }
+      } catch {
+        // Fallback: keep the cleaned schedule without crashing
+      }
+    }
+  };
+
+  const handleDeleteActivity = async (activityId: string, placeIds: string[]) => {
+    const targetActivity = activities.find((a) => a.id === activityId);
+    const uniquePlaceIds = Array.from(new Set(placeIds));
+    const beforeSchedule = useScheduleStore.getState().items.map((it) => ({
+      place_id: it.place_id,
+      day_offset: it.day_offset ?? 0,
+      start_minute: it.start_minute,
+      end_minute: it.end_minute,
+      order_index: it.order_index,
+      note: it.note ?? null,
+    }));
+    const beforeActivities = useActivityStore.getState().activities.map((a) => ({
+      ...a,
+      placeIds: [...a.placeIds],
+    }));
+
+    try {
+      for (const pid of uniquePlaceIds) {
+        try {
+          await deletePlace(roomId, pid);
+        } catch {
+          // Continue deleting remaining places even if one was already removed
+        }
+      }
+      deleteActivityFromStore(activityId);
+      await syncAndAutoReplanAfterDelete(uniquePlaceIds);
+
+      if (currentMember) {
+        const actTitle =
+          targetActivity?.customTitle?.trim() ||
+          (targetActivity?.presetKey
+            ? t(`workspace.activities.presets.${targetActivity.presetKey}`)
+            : t('workspace.activities.deleteActivity'));
+        void recordHistory(roomId, {
+          actionType: 'place_deleted',
+          summary: t('history.entries.placeDeleted', { name: actTitle }),
+          details: {
+            activityId,
+            placeIds: uniquePlaceIds,
+            before_snapshot: {
+              schedule_items: beforeSchedule,
+              activities: beforeActivities,
+            },
+          },
+          actorNickname: currentMember.nickname,
+          actorAvatarUrl: currentMember.avatar_url,
+          memberId: currentMember.id,
+        });
+      }
+      toast.success(t('room.deletePlaceSuccess'));
+    } catch (err: unknown) {
+      toast.error(describeApiError(err, t, 'DELETE_PLACE_FAILED'));
+    }
+  };
+
   const handleRequestDeletePlace = (placeId: string) => {
     setPlaceToDelete(placeId);
   };
@@ -309,6 +402,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
     setIsDeletingPlace(true);
     try {
       await deletePlace(roomId, placeToDelete);
+      await syncAndAutoReplanAfterDelete([placeToDelete]);
       if (currentMember) {
         void recordHistory(roomId, {
           actionType: 'place_deleted',
@@ -553,6 +647,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
             onOriginChange={handleOriginChange}
             onOpenAddModal={handleOpenAddModal}
             onDeletePlace={handleRequestDeletePlace}
+            onDeleteActivity={handleDeleteActivity}
             onViewOnMap={handleViewOnMap}
             onSwitchToMap={handleSwitchToMap}
             onLockPlace={handleLockActivityPlace}

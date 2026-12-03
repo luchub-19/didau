@@ -98,7 +98,7 @@ describe('LocationField', () => {
     expect(html).toContain('Vị trí quán');
     expect(html).toContain('Tìm theo địa chỉ');
     expect(html).toContain('Ghim trên bản đồ');
-    expect(html).toContain('Dán link Google Maps vào ô tên');
+    expect(html).toContain('Tìm theo địa chỉ hoặc ghim trực tiếp trên bản đồ.');
     expect(html).not.toContain('data-testid="place-location-chosen"');
   });
 

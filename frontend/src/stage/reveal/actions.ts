@@ -4,16 +4,57 @@ import type { Place, Room, ScheduleItem } from '../../types';
 const DEFAULT_START_MINUTE = 1020; // 17:00
 const DEFAULT_END_MINUTE = 1380; // 23:00
 
+export interface GeoPoint {
+  lat: number;
+  lng: number;
+}
+
 /**
- * Link chỉ đường mở ở tab mới (chỉ là liên kết công khai của Google Maps, không gọi API, không cần key).
- * Có toạ độ thì dùng toạ độ, không thì tìm theo tên + địa chỉ.
+ * Link chỉ đường mở ở tab mới (liên kết công khai của Google Maps, không gọi API, không cần key).
+ * Nếu người dùng đã chia sẻ vị trí (`origin`), điền sẵn điểm xuất phát vào Google Maps để dẫn đường trực tiếp.
  */
-export function directionsUrl(place: Pick<Place, 'name' | 'address' | 'latitude' | 'longitude'>): string {
+export function directionsUrl(
+  place: Pick<Place, 'name' | 'address' | 'latitude' | 'longitude'> & { google_place_id?: string | null },
+  origin?: GeoPoint | null,
+): string {
+  const params = new URLSearchParams({ api: '1' });
+  if (origin && Number.isFinite(origin.lat) && Number.isFinite(origin.lng)) {
+    params.set('origin', `${origin.lat},${origin.lng}`);
+  }
   const destination =
     place.latitude != null && place.longitude != null
       ? `${place.latitude},${place.longitude}`
-      : [place.name, place.address].filter(Boolean).join(', ');
-  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;
+      : [place.name, place.address].filter(Boolean).join(', ').trim();
+  if (destination) {
+    params.set('destination', destination);
+  }
+  if (place.google_place_id) {
+    params.set('destination_place_id', place.google_place_id);
+  }
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
+}
+
+/**
+ * Link mở trang chi tiết quán trực tiếp trên Google Maps (thông tin quán, đánh giá, hình ảnh, thực đơn).
+ * Luôn hoạt động cho mọi quán kể cả khi chỉ có tên hoặc toạ độ.
+ */
+export function googleMapsPlaceUrl(
+  place: Pick<Place, 'name' | 'address' | 'latitude' | 'longitude'> & { google_place_id?: string | null },
+): string {
+  const params = new URLSearchParams({ api: '1' });
+  const namedQuery = [place.name, place.address].filter(Boolean).join(', ').trim();
+  const query =
+    namedQuery ||
+    (place.latitude != null && place.longitude != null
+      ? `${place.latitude},${place.longitude}`
+      : place.name || '');
+  if (query) {
+    params.set('query', query);
+  }
+  if (place.google_place_id) {
+    params.set('query_place_id', place.google_place_id);
+  }
+  return `https://www.google.com/maps/search/?${params.toString()}`;
 }
 
 // RFC 5545: thoát \ ; , và xuống dòng trong giá trị văn bản

@@ -7,6 +7,7 @@
 """
 
 import logging
+import math
 import re
 from dataclasses import dataclass
 from urllib.parse import parse_qs, unquote_plus, urlsplit
@@ -23,7 +24,19 @@ logger = logging.getLogger(__name__)
 SHORT_HOSTS = frozenset({"maps.app.goo.gl", "goo.gl"})
 MAX_REDIRECTS = 5
 REDIRECT_TIMEOUT_S = 5.0
-SEARCH_LIMIT = 5
+SEARCH_LIMIT = 8
+NOMINATIM_FETCH_LIMIT = 15
+
+
+def _haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    r = 6371.0
+    d_lat = math.radians(lat2 - lat1)
+    d_lng = math.radians(lng2 - lng1)
+    a = (
+        math.sin(d_lat / 2) ** 2
+        + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(d_lng / 2) ** 2
+    )
+    return 2 * r * math.atan2(math.sqrt(a), math.sqrt(max(0.0, 1.0 - a)))
 
 _NUM = r"(-?\d{1,3}(?:\.\d+)?)"
 # `!3d<lat>!4d<lng>` = ghim của chính quán trong link Google (chính xác hơn `@lat,lng` là tâm khung nhìn).
@@ -201,7 +214,7 @@ async def search_address(
     try:
         rows = await service.search(
             query,
-            limit=SEARCH_LIMIT,
+            limit=NOMINATIM_FETCH_LIMIT,
             viewbox=box,
             bounded=False,
             country_codes="vn",
@@ -214,15 +227,22 @@ async def search_address(
         ) from exc
     out: list[dict[str, object]] = []
     for row in rows:
-        lat, lng = float(row["latitude"]), float(row["longitude"])
-        if not _valid(lat, lng):
+        cand_lat, cand_lng = float(row["latitude"]), float(row["longitude"])
+        if not _valid(cand_lat, cand_lng):
+            continue
+        if any(
+            _haversine_km(cand_lat, cand_lng, float(existing["latitude"]), float(existing["longitude"])) < 0.05
+            for existing in out
+        ):
             continue
         out.append(
             {
                 "name": row.get("name") or None,
                 "address": row.get("address") or None,
-                "latitude": lat,
-                "longitude": lng,
+                "latitude": cand_lat,
+                "longitude": cand_lng,
             }
         )
-    return out
+    if lat is not None and lng is not None:
+        out.sort(key=lambda item: _haversine_km(lat, lng, float(item["latitude"]), float(item["longitude"])))
+    return out[:SEARCH_LIMIT]

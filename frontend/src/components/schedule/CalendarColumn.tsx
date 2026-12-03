@@ -577,9 +577,16 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
 
   const showNow = Boolean(room?.event_date) && localIsoDate(fixedNow ?? new Date()) === room?.event_date;
   const now = useMinuteClock(showNow, fixedNow);
-  const nowMinute = now.getHours() * 60 + now.getMinutes();
-  const nowVisible = showNow && nowMinute >= grid.start && nowMinute <= grid.end;
-  const nowLabel = formatTime(nowMinute, lang);
+  const nowMinuteRaw = now.getHours() * 60 + now.getMinutes();
+  const isOvernightWindow = grid.windowEnd > 1440;
+  const nowLinear =
+    isOvernightWindow && nowMinuteRaw < grid.windowStart
+      ? nowMinuteRaw + 1440
+      : nowMinuteRaw;
+  // Chỉ hiện đường kẻ real-time khi giờ hiện tại thật sự nằm trong khung giờ hẹn của phòng
+  const nowVisible =
+    showNow && nowLinear >= grid.windowStart && nowLinear <= grid.windowEnd;
+  const nowLabel = formatTime(nowMinuteRaw, lang);
 
   // Ô tràn (cụm > 3 cột) gom theo cụm thành một nút "+N"
   const overflow = new Map<number, ScheduleItem[]>();
@@ -927,19 +934,19 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
               )}
             </div>
 
-            {/* Nhãn giờ hiện tại (pill hiển thị đúng giờ kèm chấm live + đường mảnh mờ dịu, tách biệt màu đỏ xung đột) */}
+            {/* Nhãn giờ hiện tại (pill hiển thị đúng giờ kèm chấm live + đường mảnh mờ dịu, chỉ hiện khi nằm trong khung giờ hẹn) */}
             {nowVisible && (
               <div
                 data-testid="calendar-now"
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-0 z-content flex items-center -translate-y-1/2"
-                style={{ top: y(nowMinute) }}
+                style={{ top: y(nowLinear) }}
               >
-                <span className="inline-flex items-center gap-1 rounded-full bg-info px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white tabular-nums ring-2 ring-surface">
-                  <span className="h-1.5 w-1.5 rounded-full bg-white/95" />
+                <span className="inline-flex items-center gap-1 rounded-full bg-info px-1.5 py-0.5 text-[10px] font-bold leading-none text-white shadow-sm tabular-nums ring-2 ring-surface">
+                  <span className="h-1.5 w-1.5 rounded-full bg-white/95 animate-pulse" />
                   <span>{nowLabel}</span>
                 </span>
-                <span className="h-px flex-1 bg-info/45" />
+                <span className="h-px flex-1 bg-gradient-to-r from-info/65 via-info/30 to-transparent" />
               </div>
             )}
 

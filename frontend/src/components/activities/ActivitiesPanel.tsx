@@ -24,6 +24,7 @@ export interface ActivitiesPanelProps {
   onOriginChange?: (lat: number, lng: number) => void;
   onOpenAddModal?: (targetActivityId?: string | null) => void;
   onDeletePlace?: (placeId: string) => void;
+  onDeleteActivity?: (activityId: string, placeIds: string[]) => void;
   onViewOnMap: (place: Place) => void;
   onSwitchToMap?: () => void;
   onLockPlace: (activityId: string, placeId: string) => void;
@@ -41,6 +42,7 @@ export const ActivitiesPanel: React.FC<ActivitiesPanelProps> = ({
   onOriginChange,
   onOpenAddModal,
   onDeletePlace,
+  onDeleteActivity,
   onViewOnMap,
   onSwitchToMap,
   onLockPlace,
@@ -206,6 +208,7 @@ export const ActivitiesPanel: React.FC<ActivitiesPanelProps> = ({
               onUnlockActivity={onUnlockActivity}
               onAddPlaceForActivity={onOpenAddModal ? (id) => onOpenAddModal(id) : undefined}
               onDeletePlace={onDeletePlace}
+              onDeleteActivity={onDeleteActivity}
             />
           ))}
         </div>
@@ -247,9 +250,10 @@ export const ActivitiesPanel: React.FC<ActivitiesPanelProps> = ({
                       type="button"
                       aria-label={t('place.deletePlace')}
                       onClick={() => onDeletePlace(place.id)}
-                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-field text-ink-3 hover:bg-danger-soft hover:text-danger"
+                      className="inline-flex h-7 items-center gap-1 shrink-0 rounded-field border border-danger/30 bg-danger-soft/65 px-2 text-xs font-semibold text-danger transition-all hover:border-danger hover:bg-danger hover:text-white active:scale-95"
                     >
-                      <Trash size={13} aria-hidden="true" />
+                      <Trash size={13} weight="bold" aria-hidden="true" />
+                      <span>{t('workspace.activities.deleteShort')}</span>
                     </button>
                   )}
                 </div>

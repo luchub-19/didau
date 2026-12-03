@@ -106,17 +106,23 @@ export const AddScheduleItemModal: React.FC<AddScheduleItemModalProps> = ({
 
   const selectedPlace = places.find((p) => p.id === selectedPlaceId);
 
+  const isOvernightRoom = hasRoomWindow && roomEnd > DAY_MINUTES;
+  const isInvalidTimeOrder = isOvernightRoom
+    ? startMinute === endMinute
+    : startMinute >= endMinute;
+
   const itemDayOffset =
-    hasRoomWindow && roomEnd > DAY_MINUTES && startMinute < roomStart ? 1 : 0;
+    isOvernightRoom && startMinute < roomStart ? 1 : 0;
   const linSlot = toLinearSlot({
     day_offset: itemDayOffset,
     start_minute: startMinute,
     end_minute: endMinute,
   });
 
-  // Chặn nếu khung giờ người dùng chọn nằm ngoài khung giờ buổi hẹn do Host cài đặt
+  // Chỉ cảnh báo "ngoài khung giờ phòng" khi thứ tự giờ bắt đầu/kết thúc hợp lệ
   const isOutsideRoomWindow =
     hasRoomWindow &&
+    !isInvalidTimeOrder &&
     (linSlot.start_minute < roomStart || linSlot.end_minute > roomEnd);
 
   // Cảnh báo ngay nếu khung giờ nằm ngoài giờ mở cửa của quán
@@ -137,7 +143,7 @@ export const AddScheduleItemModal: React.FC<AddScheduleItemModalProps> = ({
       setErrorMessage(t('schedule.selectPlacePlaceholder'));
       return;
     }
-    if (startMinute === endMinute) {
+    if (isInvalidTimeOrder) {
       setErrorMessage(
         t('schedule.invalidTime', {
           start: formatTime(startMinute, language),
@@ -179,7 +185,7 @@ export const AddScheduleItemModal: React.FC<AddScheduleItemModalProps> = ({
   };
 
   const isSubmitLocked =
-    places.length === 0 || startMinute === endMinute || isOutsideRoomWindow;
+    places.length === 0 || isInvalidTimeOrder || isOutsideRoomWindow;
 
   const footerContent = (
     <div className="flex items-center justify-end gap-3 w-full">
@@ -294,6 +300,7 @@ export const AddScheduleItemModal: React.FC<AddScheduleItemModalProps> = ({
           startMinute={startMinute}
           endMinute={endMinute}
           outOfRange={isOutsideRoomWindow}
+          allowOvernight={isOvernightRoom}
           windowHint={
             hasRoomWindow
               ? `${formatTime(roomStart, language)} – ${formatTime(roomEnd, language)}`

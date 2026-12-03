@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import type { Place, Poi, Room } from '../../types';
+import type { Place, Poi, Room, SelfMember } from '../../types';
 import { GOOGLE_MAPS_BROWSER_KEY } from '../../config';
 import { useLanguage } from '../../i18n/useLanguage';
 import { formatTime } from '../../i18n/format';
@@ -14,7 +14,6 @@ import { usePresenceStore } from '../../store/usePresenceStore';
 import { useActivityStore } from '../../store/useActivityStore';
 import { activityOfPlace, resolveActivityTitle, sortActivities } from '../../room/activities';
 import { ActivityTargetPicker } from '../activities/ActivityTargetPicker';
-import { PlaceNotesSection } from './PlaceNotesSection';
 import { useSharedTransitionName } from '../../motion/viewTransition';
 import { getMotionTier } from '../../motion/useMotionTier';
 import { duration } from '../../motion/tokens';
@@ -40,7 +39,7 @@ import {
   mapEmbedUrl,
   type UiKitStatus,
 } from '../../room/placeView';
-import { directionsUrl } from '../../stage/reveal/actions';
+import { directionsUrl, googleMapsPlaceUrl } from '../../stage/reveal/actions';
 import { CATEGORY_METADATA } from '../common/categoryMetadata';
 import { Avatar, Button, IconButton, toast } from '../ui';
 import { ArrowLeft, Check, Clock, Heart, MapPin, MapTrifold, X } from '../ui/Icon';
@@ -110,7 +109,8 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
   const retractVote = usePlaceStore((s) => s.retractVote);
   const addPlaceFromPoi = usePlaceStore((s) => s.addPlaceFromPoi);
   const members = useRoomStore((s) => s.members);
-  const currentMemberId = useRoomStore((s) => s.currentMember?.id);
+  const currentMember = useRoomStore((s) => s.currentMember) as SelfMember | null;
+  const currentMemberId = currentMember?.id;
   const pulses = usePresenceStore((s) => s.pulses);
   const activityRoomId = useActivityStore((s) => s.roomId);
   const activities = useActivityStore((s) => s.activities);
@@ -542,8 +542,7 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
             </section>
           )}
 
-          {/* 5. Sổ ghi chú chung & Đánh giá */}
-          {existing && <PlaceNotesSection placeId={existing.id} />}
+          {/* 5. Đánh giá */}
           <section className="flex flex-col gap-3" aria-label={t('place.detail.reviews')}>
             {reviewKey && (
               <InternalReviews
@@ -569,17 +568,29 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
           <section className="flex flex-col gap-3">
             {embedSrc && <MapEmbed src={embedSrc} name={name} />}
             <div className="flex flex-wrap gap-x-4 gap-y-2 text-label">
-              {(lat != null || address) && (
-                <a
-                  href={directionsUrl({ name, address, latitude: lat, longitude: lng })}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-[44px] items-center gap-1.5 font-semibold text-accent-text hover:underline"
-                >
-                  <MapTrifold size={18} aria-hidden="true" />
-                  {t('place.detail.openInMaps')}
-                </a>
-              )}
+              <a
+                href={directionsUrl(
+                  { name, address, latitude: lat, longitude: lng, google_place_id: googlePlaceId },
+                  currentMember?.origin_lat != null && currentMember?.origin_lng != null
+                    ? { lat: currentMember.origin_lat, lng: currentMember.origin_lng }
+                    : null,
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] items-center gap-1.5 font-semibold text-accent-text hover:underline"
+              >
+                <MapTrifold size={18} aria-hidden="true" />
+                {t('place.detail.directions')}
+              </a>
+              <a
+                href={googleMapsPlaceUrl({ name, address, latitude: lat, longitude: lng, google_place_id: googlePlaceId })}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] items-center gap-1.5 font-semibold text-accent-text hover:underline"
+              >
+                <MapPin size={18} aria-hidden="true" />
+                {t('place.detail.openInMaps')}
+              </a>
               {existing?.url && (
                 <a
                   href={existing.url}
@@ -659,7 +670,12 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
           </div>
         ) : finalized ? (
           <a
-            href={directionsUrl(existing)}
+            href={directionsUrl(
+              existing,
+              currentMember?.origin_lat != null && currentMember?.origin_lng != null
+                ? { lat: currentMember.origin_lat, lng: currentMember.origin_lng }
+                : null,
+            )}
             target="_blank"
             rel="noopener noreferrer"
             data-testid="detail-directions"

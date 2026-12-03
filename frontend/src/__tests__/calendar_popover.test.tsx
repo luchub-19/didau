@@ -247,7 +247,7 @@ describe('T-81: buildItemInfo', () => {
     const info = buildItemInfo(item({ place_address: '12 Lê Lợi' }), null, members, null, 'vi');
     expect(info).toMatchObject({ name: place.name, address: '12 Lê Lợi', wantCount: 0, placeId: null });
     expect(info.directionsHref).toContain('google.com/maps/dir');
-    expect(buildItemInfo(item({ place_address: null }), null, members, null, 'vi').directionsHref).toBeNull();
+    expect(buildItemInfo(item({ place_address: null }), null, members, null, 'vi').directionsHref).toContain('google.com/maps/dir');
   });
 });
 
@@ -287,7 +287,7 @@ describe('T-81: markup tĩnh — chế độ xem', () => {
 
   it('thứ tự nội dung: ảnh → tên → giờ → người đề xuất → địa chỉ', () => {
     const html = view({ note: 'Đặt bàn trước' }, ['Trùng giờ với Quán B']);
-    const order = ['popover-photo', 'popover-time', 'popover-submitter', 'popover-address', 'popover-note', 'popover-conflicts', 'popover-open-place'].map(
+    const order = ['popover-photo', 'popover-time', 'popover-submitter', 'popover-address', 'popover-conflicts', 'popover-open-place'].map(
       (id) => html.indexOf(`data-testid="${id}"`),
     );
     expect(order.every((i) => i >= 0)).toBe(true);
@@ -333,9 +333,8 @@ describe('T-81: markup tĩnh — chế độ xem', () => {
     expect(html).not.toContain('đề xuất');
   });
 
-  it('có ghi chú → khối nền surface-2; không ghi chú → không có khối', () => {
-    expect(view({ note: 'Đặt bàn trước 18:00' })).toMatch(/data-testid="popover-note"[^>]*class="[^"]*bg-surface-2/);
-    expect(view({ note: 'Đặt bàn trước 18:00' })).toContain('Đặt bàn trước 18:00');
+  it('không hiển thị khối ghi chú trong chế độ xem', () => {
+    expect(view({ note: 'Đặt bàn trước 18:00' })).not.toContain('popover-note');
     expect(view()).not.toContain('popover-note');
   });
 
@@ -406,18 +405,10 @@ describe('T-81: markup tĩnh — chế độ sửa', () => {
     expect(tag(html, 'popover-start')).toContain('data-autofocus');
   });
 
-  it('có ghi chú sẵn thì điền vào textarea; dưới 400 ký tự không hiện bộ đếm', () => {
+  it('chế độ sửa chỉ chỉnh thời gian, không hiện ô ghi chú', () => {
     const html = edit({ note: 'Gọi món trước' });
-    expect(html).toMatch(/<textarea[^>]*>Gọi món trước<\/textarea>/);
-    expect(html).not.toContain('/500');
-  });
-
-  it('ghi chú > 400 hiện bộ đếm; 501 → lỗi đỏ và khoá Lưu', () => {
-    expect(edit({ note: 'a'.repeat(450) })).toContain('450/500');
-    const html = edit({ note: 'a'.repeat(501) });
-    expect(html).toContain('Ghi chú tối đa 500 ký tự.');
-    expect(html).toContain('501/500');
-    expect(tag(html, 'popover-save')).toContain('disabled');
+    expect(html).not.toContain('<textarea');
+    expect(html).not.toContain('popover-note-input');
   });
 
   it('ngoài khung giờ → câu nhắc vàng nhưng vẫn cho lưu', () => {
@@ -445,7 +436,6 @@ describe('T-81: markup tĩnh — chế độ sửa', () => {
     expect(tag(html, 'popover-save')).toContain('aria-busy="true"');
     expect(html).toContain('Đang lưu…');
     expect(html.match(/<input[^>]*disabled/g)?.length).toBe(2);
-    expect(html).toMatch(/<textarea[^>]*disabled/);
     expect(tag(html, 'popover-back')).toContain('disabled');
   });
 });
