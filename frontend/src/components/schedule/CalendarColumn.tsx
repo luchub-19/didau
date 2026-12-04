@@ -597,9 +597,9 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
   }
 
   return (
-    <section data-testid="calendar-column" aria-label={t('calendar.region')} className="relative">
-      {/* Đầu cột dính: tiêu đề + khung giờ + dự phòng trên 1 hàng gọn, chip xung đột */}
-      <div ref={headerRef} className="sticky top-0 z-content -mx-4 -mt-4 space-y-1.5 border-b border-line/60 bg-surface px-4 py-2">
+    <section data-testid="calendar-column" aria-label={t('calendar.region')} className="relative flex h-full min-h-0 flex-col">
+      {/* Đầu cột cố định: tiêu đề + khung giờ + dự phòng trên 1 hàng gọn, chip xung đột */}
+      <div ref={headerRef} className="shrink-0 z-content space-y-1.5 border-b border-line/60 bg-surface px-4 py-2">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
             <h3 className="text-body font-semibold leading-tight text-ink tabular-nums" data-testid="calendar-title">
@@ -684,16 +684,20 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
         {tray}
       </div>
 
-      {isLoading && !hasItems && pendingDrops.length === 0 ? (
-        <div className="space-y-3 py-2" data-testid="calendar-loading">
-          <Skeleton className="h-16 w-full rounded-field" />
-          <Skeleton className="h-24 w-full rounded-field" />
-          <Skeleton className="h-16 w-full rounded-field" />
-        </div>
-      ) : (
-        <div className="pt-1 pb-2">
-          <div
-            ref={gridRef}
+      <div
+        data-testid="calendar-scroll"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-4"
+      >
+        {isLoading && !hasItems && pendingDrops.length === 0 ? (
+          <div className="space-y-3" data-testid="calendar-loading">
+            <Skeleton className="h-16 w-full rounded-field" />
+            <Skeleton className="h-24 w-full rounded-field" />
+            <Skeleton className="h-16 w-full rounded-field" />
+          </div>
+        ) : (
+          <div>
+            <div
+              ref={gridRef}
             data-testid="calendar-grid"
             data-grid-start={grid.start}
             data-grid-end={grid.end}
@@ -991,13 +995,14 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
               {t('calendar.addPlace')}
             </Button>
           )}
-        </div>
-      )}
+          </div>
+        )}
+      </div>
 
-      {/* Chân cột dính đáy (§6): bước ④ gửi kế hoạch; bước ③ (lịch trống) xếp lịch tự động */}
+      {/* Chân cột cố định đáy (§6): bước ④ gửi kế hoạch; bước ③ (lịch trống) xếp lịch tự động */}
       <div
         data-testid={hasItems ? 'plan-footer' : 'plan-footer-empty'}
-        className="sticky bottom-0 z-content -mx-4 -mb-4 space-y-2 border-t border-line bg-surface px-4 pb-4 pt-3"
+        className="shrink-0 z-content space-y-2 border-t border-line bg-surface px-4 pb-4 pt-3"
       >
         {hasItems ? (
           <>

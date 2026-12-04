@@ -209,7 +209,7 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
         {/* Right Column: Ban do + Lich gio (khong thay doi chuc nang / state) */}
         <section
           aria-label={t('room.workspace.mapRegion')}
-          className="relative flex min-w-[340px] flex-1 flex-col bg-bg overflow-hidden"
+          className="relative flex min-h-0 min-w-[340px] flex-1 flex-col bg-bg overflow-hidden"
         >
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-surface px-4 py-2">
             <div className="inline-flex rounded-field border border-line bg-surface-2 p-0.5" role="tablist">
@@ -262,7 +262,7 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
           </div>
 
           {activeRightTab === 'calendar' && (
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface p-4">
+            <div className="min-h-0 flex-1 flex flex-col overflow-hidden bg-surface">
               {calendar}
             </div>
           )}
@@ -308,7 +308,7 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
         )}
         <div className={activeMobileTab === 'map' ? 'h-full w-full relative' : 'hidden'}>{map}</div>
         {activeMobileTab === 'calendar' && (
-          <div className="h-full overflow-y-auto overscroll-contain bg-surface p-4 pb-6">{calendar}</div>
+          <div className="h-full flex flex-col overflow-hidden bg-surface">{calendar}</div>
         )}
 
         {/* Mobile Focus Discussion overlay drawer */}
