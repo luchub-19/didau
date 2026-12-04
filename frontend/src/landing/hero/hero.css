@@ -20,7 +20,7 @@
 .hero {
   position: relative;
   isolation: isolate;
-  overflow: hidden;
+  overflow-x: clip;
   margin-top: calc(-1 * var(--landing-top-h));
   padding-top: 104px;
 }
@@ -52,9 +52,12 @@
   .hero-grid {
     grid-template-columns: minmax(0, 11fr) minmax(0, 13fr);
     gap: 48px;
-    align-items: center;
+    align-items: start;
   }
   .hero-copy {
+    position: relative;
+    z-index: 20;
+    padding-top: 36px;
     padding-bottom: 44px;
   }
 }

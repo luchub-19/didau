@@ -9,6 +9,7 @@ import i18n from 'i18next';
 import { HomePage } from '../../../pages/HomePage';
 import { tokenStorage } from '../../../services/storage/tokenStorage';
 import { LandingPage, LANDING_SECTION_IDS } from '../../LandingPage';
+import { Hero } from '../../hero/Hero';
 import { LandingHeader } from '../LandingHeader';
 import { HOME_MODAL_INITIAL, homeModalReducer, showTopCreate } from '../ctaState';
 import { initialOnceState } from '../useOnceInView';
@@ -48,12 +49,46 @@ describe('T-124: CTA paths (create / join / resume)', () => {
     expect(html).not.toContain(esc(i18n.t('landing.hero.resume')));
   });
 
-  it('resume link shows the real saved code (not a fixed demo code)', () => {
+  it('recent rooms trigger shows when saved code exists and caps at 6 rooms per user', () => {
     tokenStorage.setRoomCode('QW12ER');
     const html = renderToStaticMarkup(<HomePage onNavigateToRoom={noop} />);
     expect(html).toContain('data-cta="resume"');
-    expect(html).toContain(esc(i18n.t('landing.hero.resumeLink', { code: 'QW12ER' })));
+    expect(html).toContain('data-testid="recent-rooms-trigger"');
+    expect(html).toContain(esc(i18n.t('landing.hero.recentRooms')));
     expect(html).not.toContain('NN64S8');
+
+    // Giới hạn đúng 6 phòng gần đây cho mỗi tài khoản, tách biệt giữa user A và user B
+    for (let i = 1; i <= 8; i += 1) {
+      tokenStorage.addRecentRoom(
+        { roomId: `r-${i}`, roomCode: `CODE0${i}`, roomTitle: `Phòng ${i}`, memberToken: `tok-${i}` },
+        'user-a',
+      );
+    }
+    tokenStorage.addRecentRoom(
+      { roomId: 'rb-1', roomCode: 'USERB1', roomTitle: 'Phòng của B', memberToken: 'tok-b' },
+      'user-b',
+    );
+    const listA = tokenStorage.getRecentRooms('user-a');
+    expect(listA).toHaveLength(6);
+    expect(listA[0].roomCode).toBe('CODE08');
+    expect(listA[5].roomCode).toBe('CODE03');
+    expect(tokenStorage.getRecentRooms('user-b').map((r) => r.roomCode)).toEqual(['USERB1']);
+
+    // Dropdown thả nổi hiển thị đúng định dạng Tên phòng – Mã phòng
+    const dropHtml = renderToStaticMarkup(
+      <Hero
+        tier="static"
+        cta={() => null}
+        resumeCode={null}
+        onResume={noop}
+        recentRooms={listA}
+        defaultRecentOpen
+      />,
+    );
+    expect(dropHtml).toContain('data-testid="recent-rooms-dropdown"');
+    expect(dropHtml).toContain('Phòng 8');
+    expect(dropHtml).toContain('CODE08');
+    expect(dropHtml).toContain('6/6');
   });
 
   it('top-bar Create and Join are visible only when the hero CTA is gone and the end CTA is not in view', () => {
@@ -97,7 +132,7 @@ describe('T-124: page skeleton, landmarks, i18n', () => {
     );
     expect(html).toContain('Where to go');
     expect(html).toContain('Settle it in one room.');
-    expect(html).toContain('rejoin room AB12CD');
+    expect(html).toContain('Recent rooms');
     expect(html).toContain('Create a room');
     expect(html).toContain('data-lang="en"');
   });

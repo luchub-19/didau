@@ -15,6 +15,7 @@ import { PhotoBand } from './sections/PhotoBand';
 import { LandingHeader, type LandingHeaderUser } from './shell/LandingHeader';
 import { LandingButton } from './shell/LandingButton';
 import { showTopCreate, useInView } from './shell/ctaState';
+import type { RecentRoomEntry } from '../services/storage/tokenStorage';
 import './landing.css';
 
 export interface LandingPageProps {
@@ -26,6 +27,9 @@ export interface LandingPageProps {
   /** Mã phòng dở từ `tokenStorage.getRoomCode()`; null = không hiện "vào lại phòng". */
   resumeCode: string | null;
   onResume: () => void;
+  /** Danh sách tối đa 6 phòng gần đây của user hiện tại. */
+  recentRooms?: RecentRoomEntry[];
+  onSelectRoom?: (room: RecentRoomEntry) => void;
 }
 
 /** id của các phần, để task sau và test dùng chung (neo cuộn, bấm tên bước, QR…). */
@@ -39,6 +43,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onSignOut,
   resumeCode,
   onResume,
+  recentRooms,
+  onSelectRoom,
 }) => {
   const { t } = useTranslation();
   const tier = useMotionTier();
@@ -80,6 +86,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           cta={(className, style) => ctaRow(heroCtaRef, className, style)}
           resumeCode={resumeCode}
           onResume={onResume}
+          recentRooms={recentRooms}
+          onSelectRoom={onSelectRoom}
         />
 
         {/* 2. Nhóm chat rối (T-126, sections/ChatStory.tsx) */}

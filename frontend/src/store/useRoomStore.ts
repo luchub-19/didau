@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { roomApi } from '../services/api/roomApi';
 import { tokenStorage } from '../services/storage/tokenStorage';
+import { useAuthStore } from './useAuthStore';
 import type {
   CreateRoomRequest,
   CreateRoomResponse,
@@ -66,6 +67,15 @@ export const useRoomStore = create<RoomState>((set) => ({
       tokenStorage.setToken(res.member_token);
       tokenStorage.setRoomCode(res.room.code);
       tokenStorage.setRoomId(res.room.id);
+      tokenStorage.addRecentRoom(
+        {
+          roomId: res.room.id,
+          roomCode: res.room.code,
+          roomTitle: res.room.title,
+          memberToken: res.member_token,
+        },
+        useAuthStore.getState().user?.id,
+      );
       set({
         room: res.room,
         currentMember: res.creator_member,
@@ -88,6 +98,15 @@ export const useRoomStore = create<RoomState>((set) => ({
       tokenStorage.setToken(res.member_token);
       tokenStorage.setRoomCode(res.room.code);
       tokenStorage.setRoomId(res.room.id);
+      tokenStorage.addRecentRoom(
+        {
+          roomId: res.room.id,
+          roomCode: res.room.code,
+          roomTitle: res.room.title,
+          memberToken: res.member_token,
+        },
+        useAuthStore.getState().user?.id,
+      );
       set({
         room: res.room,
         currentMember: res.member,
@@ -116,6 +135,15 @@ export const useRoomStore = create<RoomState>((set) => ({
       if (me) {
         tokenStorage.setRoomCode(roomData.code);
         tokenStorage.setRoomId(roomData.id);
+        tokenStorage.addRecentRoom(
+          {
+            roomId: roomData.id,
+            roomCode: roomData.code,
+            roomTitle: roomData.title,
+            memberToken: tokenStorage.getToken(),
+          },
+          useAuthStore.getState().user?.id,
+        );
       }
 
       set({

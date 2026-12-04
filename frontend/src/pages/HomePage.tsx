@@ -5,7 +5,7 @@ import '@fontsource/bricolage-grotesque/vietnamese-800.css';
 import { CreateRoomModal, JoinRoomModal } from '../components/room';
 import { AuthModal } from '../components/auth/AuthModal';
 import { toast } from '../components/ui';
-import { tokenStorage } from '../services/storage/tokenStorage';
+import { tokenStorage, type RecentRoomEntry } from '../services/storage/tokenStorage';
 import { useAuthStore } from '../store/useAuthStore';
 import { LandingPage } from '../landing/LandingPage';
 import { HOME_MODAL_INITIAL, homeModalReducer } from '../landing/shell/ctaState';
@@ -20,17 +20,37 @@ export interface HomePageProps {
 export const HomePage: React.FC<HomePageProps> = ({ onNavigateToRoom }) => {
   const { t } = useTranslation();
   const [modals, dispatch] = useReducer(homeModalReducer, HOME_MODAL_INITIAL);
-  const savedRoomCode = tokenStorage.getRoomCode();
-  const savedRoomId = tokenStorage.getRoomId();
   const currentUser = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
+  const recentRooms = tokenStorage.getRecentRooms(currentUser?.id ?? null);
+  const savedRoomCode = recentRooms[0]?.roomCode ?? tokenStorage.getRoomCode();
+  const savedRoomId = recentRooms[0]?.roomId || tokenStorage.getRoomId();
 
   const handleSignOut = async () => {
     await logout();
     toast.success(t('auth.logoutSuccess'));
   };
 
+  const handleSelectRecentRoom = (entry: RecentRoomEntry) => {
+    if (entry.roomId && entry.memberToken) {
+      tokenStorage.setToken(entry.memberToken);
+      tokenStorage.setRoomId(entry.roomId);
+      tokenStorage.setRoomCode(entry.roomCode);
+      onNavigateToRoom(entry.roomId);
+      return;
+    }
+    if (entry.roomId && tokenStorage.hasToken() && tokenStorage.getRoomId() === entry.roomId) {
+      onNavigateToRoom(entry.roomId);
+      return;
+    }
+    dispatch({ type: 'resume', code: entry.roomCode });
+  };
+
   const handleResume = () => {
+    if (recentRooms.length > 0) {
+      handleSelectRecentRoom(recentRooms[0]);
+      return;
+    }
     if (savedRoomId && tokenStorage.hasToken()) {
       onNavigateToRoom(savedRoomId);
       return;
@@ -48,6 +68,8 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToRoom }) => {
         onSignOut={handleSignOut}
         resumeCode={savedRoomCode}
         onResume={handleResume}
+        recentRooms={recentRooms}
+        onSelectRoom={handleSelectRecentRoom}
       />
 
       <AuthModal
