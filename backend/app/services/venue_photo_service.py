@@ -71,7 +71,7 @@ def _is_usable_photo_url(url: str, title: str = "") -> bool:
     low_title = title.lower()
     if any(bad in low_title for bad in _BAD_TITLE_HINTS):
         return False
-    return low_url.startswith("http://") or low_url.startswith("https://")
+    return low_url.startswith(("http://", "https://"))
 
 
 async def _fetch_wikipedia_photo(client: httpx.AsyncClient, lang: str, query: str) -> dict[str, str | None] | None:
@@ -104,7 +104,7 @@ async def _fetch_wikipedia_photo(client: httpx.AsyncClient, lang: str, query: st
                     "source": f"Wikipedia ({lang.upper()})",
                     "title": title,
                 }
-    except Exception:
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
         return None
     return None
 
@@ -147,7 +147,7 @@ async def _fetch_commons_photo(client: httpx.AsyncClient, query: str) -> dict[st
                     "source": "Wikimedia Commons",
                     "title": title.replace("File:", ""),
                 }
-    except Exception:
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
         return None
     return None
 
@@ -195,7 +195,7 @@ async def resolve_venue_photo(name: str, city: str | None = None) -> dict[str, s
                 hit = await _fetch_commons_photo(client, f"{queries[-1]} {city_hint}")
                 if hit:
                     result = hit
-    except Exception as exc:
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
         logger.debug("Venue photo lookup failed for %s: %s", name, exc)
 
     if len(_CACHE) >= _CACHE_MAX:
