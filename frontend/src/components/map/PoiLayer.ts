@@ -37,9 +37,9 @@ const POI_LAYERS = [POI_SELECTED_LAYER, POI_BRAND_LAYER, POI_ICON_LAYER, POI_DOT
 
 /** Quán thiếu `minzoom` coi như chỉ hiện từ z17. */
 const DEFAULT_MINZOOM = 17;
-/** Chấm nhỏ hiện trước `minzoom` tối đa bấy nhiêu mức zoom, và không hiện dưới mức này. */
-const DOT_LEAD_ZOOM = 2;
-const DOT_MIN_ZOOM = 14;
+/** Chấm nhỏ chỉ hiện khi zoom đủ sát (≥ z16) và trong 1 mức trước `minzoom` để tránh rối mắt khi zoom ra. */
+export const DOT_LEAD_ZOOM = 1;
+export const DOT_MIN_ZOOM = 16;
 /** Vùng đệm (px) quanh điểm bấm: chấm chỉ 7px, ngón tay to hơn nhiều. */
 const HIT_PADDING = 8;
 /** Bán kính hình vẽ (px) và độ lệch tâm so với toạ độ quán (ghim neo ở mũi nên tâm đầu ghim nằm cao hơn). */
@@ -280,41 +280,49 @@ export function poiDataUrl(city: string | null | undefined): string {
 }
 
 /**
- * Bộ lọc bốn lớp theo quán đang chọn + chi nhánh của chuỗi đang xem. Mỗi quán chỉ vẽ ở một lớp: đang chọn → ghim;
- * chi nhánh → lớp chuỗi (bỏ qua `minzoom`); còn lại theo `minzoom` (icon hoặc chấm).
+ * Bộ lọc bốn lớp theo quán đang chọn + chi nhánh của chuỗi đang xem + quán xem gần đây.
+ * Mỗi quán chỉ vẽ ở một lớp: đang chọn → ghim; chi nhánh hoặc quán vừa xem gần đây → lớp nổi bật (bỏ qua `minzoom`);
+ * còn lại theo `minzoom` (icon hoặc chấm khi zoom sát).
  */
 export function poiLayerFilters(
   selectedId: string | null,
   brandIds: readonly string[] = [],
   excludeIds: readonly string[] = [],
+  recentIds: readonly string[] = [],
 ): Record<string, FilterSpecification> {
   const id = selectedId ?? '';
   const notSelected: ExpressionSpecification = ['!=', ['get', 'id'], id];
   const inBrand: ExpressionSpecification = ['in', ['get', 'id'], ['literal', [...brandIds]]];
-  const notBrand: ExpressionSpecification = ['!', inBrand];
+  const inRecent: ExpressionSpecification = ['in', ['get', 'id'], ['literal', [...recentIds]]];
+  const inFeatured: ExpressionSpecification = ['any', inBrand, inRecent];
+  const notFeatured: ExpressionSpecification = ['!', inFeatured];
   // Quán đã nằm trong phòng: lớp quán của phòng vẽ thay
   const notInRoom: ExpressionSpecification = ['!', ['in', ['get', 'id'], ['literal', [...excludeIds]]]];
   return {
-    [POI_ICON_LAYER]: ['all', ['>=', ['zoom'], MINZOOM_EXPR], notSelected, notBrand, notInRoom],
+    [POI_ICON_LAYER]: ['all', ['>=', ['zoom'], MINZOOM_EXPR], notSelected, notFeatured, notInRoom],
     [POI_DOT_LAYER]: [
       'all',
+      ['>=', ['zoom'], DOT_MIN_ZOOM],
       ['<', ['zoom'], MINZOOM_EXPR],
       ['<=', MINZOOM_EXPR, ['+', ['zoom'], DOT_LEAD_ZOOM]],
       notSelected,
-      notBrand,
+      notFeatured,
       notInRoom,
     ],
-    [POI_BRAND_LAYER]: ['all', inBrand, notSelected, notInRoom],
+    [POI_BRAND_LAYER]: ['all', inFeatured, notSelected, notInRoom],
     [POI_SELECTED_LAYER]: ['==', ['get', 'id'], id],
   };
 }
 
-/** Trạng thái lọc của từng map (quán chọn đến từ MapView, chuỗi đến từ store — hai nguồn ghép một bộ lọc). */
-const layerState = new WeakMap<MapLibreMap, { selected: string | null; brandIds: string[]; excludeIds: string[] }>();
+/** Trạng thái lọc của từng map (quán chọn đến từ MapView, chuỗi + quán vừa xem đến từ store — ghép một bộ lọc). */
+const layerState = new WeakMap<
+  MapLibreMap,
+  { selected: string | null; brandIds: string[]; excludeIds: string[]; recentIds: string[] }
+>();
 
 function applyFilters(map: MapLibreMap): void {
-  const st = layerState.get(map) ?? { selected: null, brandIds: [], excludeIds: [] };
-  const filters = poiLayerFilters(st.selected, st.brandIds, st.excludeIds);
+  const st = layerState.get(map) ?? { selected: null, brandIds: [], excludeIds: [], recentIds: [] };
+  const filters = poiLayerFilters(st.selected, st.brandIds, st.excludeIds, st.recentIds);
   for (const layer of POI_LAYERS) {
     if (map.getLayer(layer)) map.setFilter(layer, filters[layer]);
   }
@@ -341,7 +349,7 @@ export function brandBounds(pois: readonly Pick<Poi, 'lat' | 'lng'>[]): [[number
 
 /** Đổi chuỗi đang xem: lọc lại các lớp và lia bản đồ bao trọn mọi chi nhánh (T-102). */
 export function showBrandOnMap(map: MapLibreMap, focus: BrandFocus | null): void {
-  const st = layerState.get(map) ?? { selected: null, brandIds: [], excludeIds: [] };
+  const st = layerState.get(map) ?? { selected: null, brandIds: [], excludeIds: [], recentIds: [] };
   st.brandIds = focus ? focus.pois.map((p) => p.external_id) : [];
   layerState.set(map, st);
   applyFilters(map);
@@ -418,9 +426,11 @@ export function installPoiLayer(
     minzoom: DOT_MIN_ZOOM,
     filter: filters[POI_DOT_LAYER],
     layout: {
+      'symbol-sort-key': ['-', 0, ['get', 's']],
       'icon-image': DOT_EXPR,
-      'icon-allow-overlap': true,
-      'icon-ignore-placement': true,
+      'icon-padding': 4,
+      'icon-allow-overlap': false,
+      'icon-ignore-placement': false,
     },
   });
 
@@ -432,7 +442,8 @@ export function installPoiLayer(
     layout: {
       'symbol-sort-key': ['-', 0, ['get', 's']],
       'icon-image': ICON_EXPR,
-      'icon-padding': 1,
+      // Zoom ra xa: khoảng đệm lớn → chỉ giữ các quán trọng điểm điểm cao; zoom sát mới hiện chi tiết dần
+      'icon-padding': ['interpolate', ['linear'], ['zoom'], 12, 28, 13, 24, 14, 18, 15, 11, 16, 4, 17, 1],
       'text-field': ['get', 'n'],
       'text-font': ['Noto Sans Bold'],
       'text-size': ['step', ['zoom'], 12, 16, 13],
@@ -440,7 +451,7 @@ export function installPoiLayer(
       'text-variable-anchor': ['left', 'right', 'top', 'bottom'],
       'text-radial-offset': 1.05,
       'text-justify': 'auto',
-      'text-padding': 2,
+      'text-padding': ['interpolate', ['linear'], ['zoom'], 12, 8, 14, 6, 15, 4, 16, 2],
       'text-optional': true,
     },
     paint: {
@@ -532,14 +543,24 @@ export function installPoiLayer(
     if (id) onSelect(id);
   });
 
-  // Chuỗi đang xem nằm trong store (ô tìm bật/tắt); lớp tự theo dõi để không cần nối qua MapView
-  layerState.set(map, { selected: null, brandIds: [], excludeIds: [] });
+  // Chuỗi đang xem & quán vừa xem nằm trong store; lớp tự theo dõi để không cần nối qua MapView
   let lastFocus = useMapStore.getState().brandFocus;
+  let lastRecent = useMapStore.getState().recentPoiIds;
+  layerState.set(map, { selected: null, brandIds: [], excludeIds: [], recentIds: [...lastRecent] });
   if (lastFocus) showBrandOnMap(map, lastFocus);
+  else if (lastRecent.length > 0) applyFilters(map);
   const unsubscribe = useMapStore.subscribe((state) => {
-    if (state.brandFocus === lastFocus) return;
-    lastFocus = state.brandFocus;
-    showBrandOnMap(map, lastFocus);
+    if (state.brandFocus !== lastFocus) {
+      lastFocus = state.brandFocus;
+      showBrandOnMap(map, lastFocus);
+    }
+    if (state.recentPoiIds !== lastRecent) {
+      lastRecent = state.recentPoiIds;
+      const st = layerState.get(map) ?? { selected: null, brandIds: [], excludeIds: [], recentIds: [] };
+      st.recentIds = [...lastRecent];
+      layerState.set(map, st);
+      applyFilters(map);
+    }
   });
   map.on('remove', unsubscribe);
 
@@ -554,14 +575,14 @@ export function installPoiLayer(
 
 /** Quán đã nằm trong phòng thì lớp quán nền bỏ qua (lớp quán của phòng vẽ thay); lọc phía GPU, không đụng nguồn. */
 export function setRoomExcluded(map: MapLibreMap, ids: ReadonlySet<string>): void {
-  const st = layerState.get(map) ?? { selected: null, brandIds: [], excludeIds: [] };
+  const st = layerState.get(map) ?? { selected: null, brandIds: [], excludeIds: [], recentIds: [] };
   st.excludeIds = [...ids];
   layerState.set(map, st);
   applyFilters(map);
 }
 
 export function highlightPoi(map: MapLibreMap, externalId: string | null): void {
-  const st = layerState.get(map) ?? { selected: null, brandIds: [], excludeIds: [] };
+  const st = layerState.get(map) ?? { selected: null, brandIds: [], excludeIds: [], recentIds: [] };
   st.selected = externalId;
   layerState.set(map, st);
   applyFilters(map);

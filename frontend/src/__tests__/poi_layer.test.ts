@@ -84,23 +84,35 @@ describe('nguồn tĩnh (T-103)', () => {
 
 describe('bộ lọc ba lớp theo zoom', () => {
   const f = poiLayerFilters(null);
-  const props = { id: 'a', z: 15 };
+  const props = { id: 'a', z: 17 };
 
-  it('icon từ minzoom, chấm nhỏ trong 2 mức trước đó', () => {
-    expect(passes(f[POI_ICON_LAYER], 14, props)).toBe(false);
-    expect(passes(f[POI_ICON_LAYER], 15, props)).toBe(true);
+  it('icon từ minzoom, chấm nhỏ chỉ hiện khi zoom sát (≥ z16) và trong 1 mức trước minzoom', () => {
+    expect(passes(f[POI_ICON_LAYER], 16, props)).toBe(false);
+    expect(passes(f[POI_ICON_LAYER], 17, props)).toBe(true);
     expect(passes(f[POI_ICON_LAYER], 18, props)).toBe(true);
-    expect(passes(f[POI_DOT_LAYER], 12, props)).toBe(false);
-    expect(passes(f[POI_DOT_LAYER], 13, props)).toBe(true);
-    expect(passes(f[POI_DOT_LAYER], 14, props)).toBe(true);
-    expect(passes(f[POI_DOT_LAYER], 15, props)).toBe(false);
+    // Dưới z16 luôn ẩn chấm nhỏ để tránh chằng chịt khi zoom ra
+    expect(passes(f[POI_DOT_LAYER], 14, { id: 'mid', z: 15 })).toBe(false);
+    expect(passes(f[POI_DOT_LAYER], 15, { id: 'mid', z: 16 })).toBe(false);
+    // Tại z16 mới hiện chấm cho quán sắp mở ở z17
+    expect(passes(f[POI_DOT_LAYER], 16, props)).toBe(true);
+    expect(passes(f[POI_DOT_LAYER], 17, props)).toBe(false);
+  });
+
+  it('quán vừa xem gần đây luôn giữ hiện ở lớp nổi bật dù zoom ra xa', () => {
+    const rec = poiLayerFilters(null, [], [], ['a']);
+    expect(passes(rec[POI_BRAND_LAYER], 12, props)).toBe(true);
+    expect(passes(rec[POI_ICON_LAYER], 17, props)).toBe(false);
+    expect(passes(rec[POI_DOT_LAYER], 16, props)).toBe(false);
+    // Đã vào phòng thì nhường lớp quán của phòng
+    const recInRoom = poiLayerFilters(null, [], ['a'], ['a']);
+    expect(passes(recInRoom[POI_BRAND_LAYER], 12, props)).toBe(false);
   });
 
   it('quán đang chọn chỉ vẽ ở lớp ghim, bỏ qua minzoom', () => {
     const sel = poiLayerFilters('a');
     expect(passes(sel[POI_SELECTED_LAYER], 12, props)).toBe(true);
-    expect(passes(sel[POI_ICON_LAYER], 16, props)).toBe(false);
-    expect(passes(sel[POI_DOT_LAYER], 14, props)).toBe(false);
+    expect(passes(sel[POI_ICON_LAYER], 17, props)).toBe(false);
+    expect(passes(sel[POI_DOT_LAYER], 16, props)).toBe(false);
     expect(passes(sel[POI_SELECTED_LAYER], 16, { id: 'b', z: 12 })).toBe(false);
   });
 });

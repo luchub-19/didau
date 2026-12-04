@@ -548,7 +548,7 @@ export function MapView({
         resolvedTheme={resolvedTheme}
       />
 
-      {/* Nut thu phong xem toan nhom (dat ngay tren cum +/- goc phai duoi) */}
+      {/* Nut thu phong xem toan nhom (dat ngay tren cum +/- goc phai duoi, tach han khoi nut +) */}
       {mapReady && fitPoints.length > 0 && !pinActive && !(selectedPoi || selectedPlace) && (
         <button
           type="button"
@@ -556,7 +556,7 @@ export function MapView({
           title={t('map.fitGroup')}
           aria-label={t('map.fitGroup')}
           data-testid="map-fit-group"
-          className="absolute right-[10px] bottom-[96px] z-10 inline-flex h-[29px] w-[29px] items-center justify-center rounded-[4px] border border-line bg-surface text-ink shadow-float transition-colors hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
+          className="absolute right-[10px] bottom-[120px] z-10 inline-flex h-[29px] w-[29px] items-center justify-center rounded-[4px] border border-line bg-surface text-ink shadow-float transition-colors hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
         >
           <Users size={15} weight="bold" aria-hidden="true" />
         </button>

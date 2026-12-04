@@ -25,6 +25,8 @@ export interface BrandFocus {
 
 /** Truy vấn ngắn hơn thì không hỏi chuỗi (1 ký tự khớp gần như mọi chuỗi). */
 const BRAND_MIN_QUERY = 2;
+/** Giữ tối đa bấy nhiêu quán vừa xem để luôn hiện trên bản đồ ngay cả khi thu nhỏ. */
+const MAX_RECENT_POIS = 12;
 
 export type MapSelection = { kind: 'poi'; id: string } | { kind: 'place'; id: string } | null;
 
@@ -101,6 +103,8 @@ interface MapState {
   poisById: Record<string, Poi>;
   loadedCells: Record<string, true>;
   selection: MapSelection;
+  /** Danh sách external_id các quán người dùng vừa bấm xem gần đây (mới nhất trước). */
+  recentPoiIds: string[];
   searchQuery: string;
   searchResults: Poi[];
   /** Chuỗi khớp truy vấn hiện tại (dòng "Xem N chi nhánh" lấy phần tử đầu). */
@@ -127,6 +131,7 @@ const initial = {
   poisById: {},
   loadedCells: {},
   selection: null,
+  recentPoiIds: [] as string[],
   searchQuery: '',
   searchResults: [],
   brandResults: [],
@@ -216,7 +221,12 @@ export const useMapStore = create<MapState>((set, get) => ({
   clearBrand: () => set({ brandFocus: null, isLoadingBrand: false }),
 
   selectPoi: (externalId) => {
-    set({ selection: externalId ? { kind: 'poi', id: externalId } : null });
+    set((s) => ({
+      selection: externalId ? { kind: 'poi', id: externalId } : null,
+      recentPoiIds: externalId
+        ? [externalId, ...s.recentPoiIds.filter((id) => id !== externalId)].slice(0, MAX_RECENT_POIS)
+        : s.recentPoiIds,
+    }));
     // Lớp quán đọc file GeoJSON tĩnh (T-103) nên bấm vào quán chưa có trong cache thì tải chi tiết theo id
     if (!externalId || get().poisById[externalId]) return;
     poiApi
