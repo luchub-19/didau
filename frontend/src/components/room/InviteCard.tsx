@@ -1,7 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, Copy, ShareNetwork } from '../ui';
-import { copyText, shareRoom } from './shareRoom';
+import { copyText } from './shareRoom';
+import { RoomShareDialog } from './RoomShareDialog';
 
 export interface InviteCardProps {
   roomId: string;
@@ -34,15 +35,20 @@ export const InviteCard: React.FC<InviteCardProps> = ({ roomId, code, title, alo
       {alone && <p className="mt-2 text-body text-ink-2">{t('invite.aloneHint')}</p>}
 
       <div className="mt-4 flex flex-col sm:flex-row gap-2">
-        <Button
-          variant="primary"
-          size="lg"
-          className="sm:flex-1"
-          leftIcon={<ShareNetwork size={20} aria-hidden="true" />}
-          onClick={() => shareRoom({ roomId, code, title, t })}
-        >
-          {t('invite.share')}
-        </Button>
+        <RoomShareDialog roomId={roomId} code={code} title={title}>
+          {(open) => (
+            <Button
+              variant="primary"
+              size="lg"
+              className="sm:flex-1"
+              leftIcon={<ShareNetwork size={20} aria-hidden="true" />}
+              aria-haspopup="dialog"
+              onClick={open}
+            >
+              {t('invite.share')}
+            </Button>
+          )}
+        </RoomShareDialog>
         <Button
           variant="secondary"
           size="lg"

@@ -40,11 +40,12 @@ describe('T-124: CTA paths (create / join / resume)', () => {
     expect(homeModalReducer(s, { type: 'close' })).toEqual(HOME_MODAL_INITIAL);
   });
 
-  it('HomePage renders hero + end CTAs and the header, and no resume link without a saved room', () => {
+  it('HomePage renders the guest CTAs without public sign-in or a resume link', () => {
     const html = renderToStaticMarkup(<HomePage onNavigateToRoom={noop} />);
     expect(html).toContain(esc(i18n.t('landing.hero.titleA')));
     expect(html.match(/data-cta="create"/g)).toHaveLength(2);
     expect(html.match(/data-cta="join"/g)).toHaveLength(2);
+    expect(html).not.toContain('data-cta="signin"');
     expect(html).not.toContain('data-cta="resume"');
     expect(html).not.toContain(esc(i18n.t('landing.hero.resume')));
   });

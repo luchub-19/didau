@@ -216,7 +216,8 @@ describe('Kho Quan -> Chuoi Hoat Dong -> OMP + Layered DP', () => {
     );
     expect(htmlSingle).not.toContain('omp-single-origin-hint');
     const singleDetails = htmlSingle.match(/<details(?![^>]*\bopen\b)[^>]*>([\s\S]*?)<\/details>/)?.[1];
-    expect(singleDetails).toContain(i18n.t('workspace.omp.whyFarthest', { name: 'An', minutes: 25 }));
+    expect(singleDetails).toContain(i18n.t('workspace.omp.whySummary'));
+    expect(singleDetails).toMatch(/<strong[^>]*>An<\/strong>[\s\S]*25/);
     expect(htmlSingle).not.toContain('omp-mode-minsum');
 
     // Phút đi lại của người đi lâu nhất chỉ nằm trong phần giải thích.
@@ -261,7 +262,7 @@ describe('Kho Quan -> Chuoi Hoat Dong -> OMP + Layered DP', () => {
     expect(htmlMulti).toContain('Quan Q1');
     expect(htmlMulti).toContain('omp-why-toggle');
     const multiDetails = htmlMulti.match(/<details(?![^>]*\bopen\b)[^>]*>([\s\S]*?)<\/details>/)?.[1];
-    expect(multiDetails).toContain(i18n.t('workspace.omp.whyFarthest', { name: 'Dung', minutes: 32 }));
+    expect(multiDetails).toMatch(/<strong[^>]*>Dung<\/strong>[\s\S]*32/);
     expect(htmlMulti).not.toContain('10 km');
     expect(htmlMulti).not.toContain('~32');
   });

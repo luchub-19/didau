@@ -48,7 +48,8 @@ import { useWorkspaceLayout } from '../shell/workspace';
 import { useLanguage, type Language } from '../../i18n/useLanguage';
 import { formatTime, formatTimeWindow } from '../../i18n/format';
 import { describeConflict } from '../../i18n/serverText';
-import { buildInviteUrl, shareRoom } from '../room/shareRoom';
+import { buildInviteUrl } from '../room/shareRoom';
+import { RoomShareDialog } from '../room/RoomShareDialog';
 import { buildScheduleIcs, downloadIcs, icsFileName } from '../../stage/reveal/actions';
 import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/Skeleton';
@@ -589,9 +590,6 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
     }
   };
 
-  const handleSend = () => {
-    if (room) void shareRoom({ roomId: room.id, code: room.code, title: room.title, t });
-  };
   const handleAddToCalendar = () => {
     if (!room) return;
     const ics = buildScheduleIcs({ room, items, places, url: buildInviteUrl(room.id, room.code) });
@@ -1086,15 +1084,20 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
             )}
             <div className={`grid gap-2 ${room ? 'grid-cols-3' : 'grid-cols-1'}`}>
               {room && (
-                <Button
-                  variant="secondary"
-                  onClick={handleSend}
-                  data-testid="send-plan-btn"
-                  className="px-2"
-                  leftIcon={<ShareNetwork size={16} />}
-                >
-                  {t('plan.sendLink')}
-                </Button>
+                <RoomShareDialog roomId={room.id} code={room.code} title={room.title}>
+                  {(open) => (
+                    <Button
+                      variant="secondary"
+                      onClick={open}
+                      aria-haspopup="dialog"
+                      data-testid="send-plan-btn"
+                      className="px-2"
+                      leftIcon={<ShareNetwork size={16} aria-hidden="true" />}
+                    >
+                      {t('plan.sendLink')}
+                    </Button>
+                  )}
+                </RoomShareDialog>
               )}
               {room && (
                 <Button

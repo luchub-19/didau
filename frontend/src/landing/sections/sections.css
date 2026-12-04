@@ -260,7 +260,7 @@
   }
 }
 
-/* ---------- Phần 6: số đo (dải vàng đèn đường, T-129) ---------- */
+/* ---------- Phần 6: số đo (T-129) ---------- */
 .num-charts {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -287,7 +287,7 @@
 .num-note {
   margin-top: 4px;
   font-size: 14px;
-  color: rgb(var(--lamp-ink-2));
+  color: rgb(var(--lamp-band-ink-2));
 }
 
 .num-bars {
@@ -323,14 +323,14 @@
   inset: 0 auto 0 0;
   min-width: 3px;
   border-radius: 6px;
-  background: rgb(var(--lamp-ink) / 0.22);
+  background: rgb(var(--lamp-band-ink) / 0.22);
   transform-origin: left;
   transition: transform 1000ms var(--landing-ease);
   transition-delay: calc(var(--i, 0) * 90ms);
 }
 
 .num-bar.is-us .num-bar-tr i {
-  background: rgb(var(--lamp-ink));
+  background: rgb(var(--lamp-band-ink));
 }
 
 .num-bar-tr em {
@@ -347,9 +347,9 @@
   transition-delay: calc(var(--i, 0) * 90ms + 600ms);
 }
 
-/* Thanh trong của người dùng là mực đậm → nhãn trong thanh phải sáng; thanh xám nhạt thì nhãn giữ mực */
+/* Chỉ nhãn nằm trong thanh Tripper dùng màu chữ tương phản với thanh nhấn. */
 .num-bar.is-us .num-bar-tr em[style*='right'] {
-  color: rgb(var(--lamp));
+  color: rgb(var(--lamp-band));
 }
 
 .num-charts[data-state='waiting'] .num-bar-tr i {
@@ -371,7 +371,7 @@
   min-height: 48px;
   padding: 0 22px;
   border-radius: 9999px;
-  border: 1px solid rgb(var(--lamp-ink) / 0.35);
+  border: 1px solid rgb(var(--lamp-band-ink) / 0.35);
   font-weight: 600;
   cursor: pointer;
   list-style: none;
@@ -392,7 +392,7 @@
 
 @media (hover: hover) {
   .num-toggle summary:hover {
-    background: rgb(var(--lamp-ink) / 0.07);
+    background: rgb(var(--lamp-band-ink) / 0.07);
   }
 }
 
@@ -418,13 +418,13 @@
 .num-tbl td {
   text-align: left;
   padding: 12px 14px;
-  border-bottom: 1px solid rgb(var(--lamp-ink) / 0.18);
+  border-bottom: 1px solid rgb(var(--lamp-band-ink) / 0.18);
 }
 
 .num-tbl thead th {
   font-size: 13px;
   font-weight: 600;
-  color: rgb(var(--lamp-ink-2));
+  color: rgb(var(--lamp-band-ink-2));
 }
 
 .num-tbl tbody th {
@@ -438,13 +438,13 @@
 .num-tbl tr.is-us th,
 .num-tbl tr.is-us td {
   font-weight: 700;
-  background: rgb(var(--lamp-ink) / 0.07);
+  background: rgb(var(--lamp-band-ink) / 0.07);
 }
 
 .num-src {
   margin-top: 14px;
   font-size: 13px;
-  color: rgb(var(--lamp-ink-2));
+  color: rgb(var(--lamp-band-ink-2));
 }
 
 /* ---------- Phần 7: kết + QR ---------- */
