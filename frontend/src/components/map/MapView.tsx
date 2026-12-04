@@ -499,7 +499,12 @@ export function MapView({
     <div className="relative h-full w-full overflow-hidden bg-surface-2">
       {/* MapLibre container */}
       <div className="absolute inset-0">
-        <div ref={containerRef} className="h-full w-full" data-testid="map-container" />
+        <div
+          ref={containerRef}
+          className="h-full w-full"
+          data-testid="map-container"
+          data-map-loading-theme={mapReady ? undefined : resolvedTheme}
+        />
       </div>
 
       {/* Trang thai dang tai ban do */}

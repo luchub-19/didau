@@ -1537,7 +1537,7 @@ export const en: Messages = {
     },
     activities: {
       title: 'Outing flow',
-      subtitle: 'Create stops for your outing, choose where each spot goes, and reorder anytime.',
+      subtitle: 'Pick a place for each stop on your outing.',
       addPlaceholder: 'Custom activity (e.g. Late supper)',
       addButton: 'Add',
       emptyTitle: 'No activities yet',
@@ -1584,7 +1584,7 @@ export const en: Messages = {
       },
     },
     omp: {
-      title: 'Optimal outing chain',
+      title: 'Suggested outing',
       subtitle: 'Accounts for shared travel between stops plus each person there and back.',
       modeMinSum: 'Shortest total',
       modeBalanced: 'Balanced (OMP)',
@@ -1597,6 +1597,8 @@ export const en: Messages = {
       prunedSummary: 'DP pruned {{count}} worse combinations',
       lockChain: 'Lock suggested chain',
       whyToggle: 'Why?',
+      whySummary: 'This route balances the group’s total distance with the longest individual trip.',
+      whyFarthest: 'Of the people who shared a starting point, {{name}} has the longest trip, at about {{minutes}} minutes round-trip.',
       whyHide: 'Hide details',
       memberBreakdown: 'Estimated round-trip per person (to + shared + back)',
       stopBreakdown: 'Stops evaluated',

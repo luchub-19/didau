@@ -1,0 +1,138 @@
+:root[data-theme='light'] .room-shell-vt {
+  --color-bg: 244 246 242;
+  --color-surface: 255 254 250;
+  --color-surface-2: 237 242 238;
+  --color-ink: 25 49 44;
+  --color-ink-2: 68 87 79;
+  --color-ink-3: 88 108 97;
+  --color-line: 203 216 208;
+  --color-accent: 9 107 94;
+  --color-accent-hover: 7 92 81;
+  --color-accent-text: 7 99 86;
+  --color-accent-soft: 232 244 236;
+  --room-photo-overlay: linear-gradient(90deg, #0c2824fa, #0f2b27e6 52%, #10252275);
+  --room-photo-bg: #17342d;
+  --room-photo-ink: #fff9e9;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) .room-shell-vt {
+    --color-bg: 244 246 242;
+    --color-surface: 255 254 250;
+    --color-surface-2: 237 242 238;
+    --color-ink: 25 49 44;
+    --color-ink-2: 68 87 79;
+    --color-ink-3: 88 108 97;
+    --color-line: 203 216 208;
+    --color-accent: 9 107 94;
+    --color-accent-hover: 7 92 81;
+    --color-accent-text: 7 99 86;
+    --color-accent-soft: 232 244 236;
+    --room-photo-overlay: linear-gradient(90deg, #0c2824fa, #0f2b27e6 52%, #10252275);
+    --room-photo-bg: #17342d;
+    --room-photo-ink: #fff9e9;
+  }
+}
+
+:root[data-theme='dark'] .room-locked-place {
+  border-color: rgb(var(--color-line));
+  background: rgb(var(--color-surface));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .room-locked-place {
+    border-color: rgb(var(--color-line));
+    background: rgb(var(--color-surface));
+  }
+}
+
+.room-activities-heading {
+  --room-photo-overlay-dark: linear-gradient(90deg, rgb(var(--night) / 0.98), rgb(var(--night) / 0.88) 52%, rgb(var(--night-2) / 0.46));
+  background:
+    var(--room-photo-overlay, var(--room-photo-overlay-dark)),
+    url('/inroom.png') center 54% / cover var(--room-photo-bg, rgb(var(--night-2)));
+  border-radius: 14px;
+  color: var(--room-photo-ink, rgb(var(--night-moon)));
+  padding: 16px;
+}
+
+.room-activities-heading h2 {
+  font: 600 clamp(21px, 2vw, 27px)/1.2 Georgia, serif;
+}
+
+.room-journey-stops li + li::before {
+  content: '';
+  position: absolute;
+  left: 10px;
+  bottom: 50%;
+  width: 2px;
+  height: 100%;
+  background: rgb(var(--color-accent) / 0.5);
+}
+
+.room-journey-marker {
+  display: grid;
+  place-items: center;
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border: 1px solid rgb(var(--color-accent));
+  border-radius: 50%;
+  background: rgb(var(--color-accent-soft));
+  color: rgb(var(--color-accent-text));
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.room-journey-name {
+  font: 600 1.375rem/1.2 Georgia, serif;
+}
+
+.room-journey-actions {
+  position: relative;
+  min-height: 53px;
+}
+
+.room-journey-actions .room-journey-lock {
+  position: absolute;
+  top: 8px;
+  right: 0;
+  min-height: 44px;
+  border-radius: 8px;
+}
+
+[data-map-loading-theme='dark'] .maplibregl-canvas {
+  visibility: hidden;
+}
+
+@media (max-width: 600px) {
+  .room-heading-bar {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding-block: 4px;
+  }
+
+  .room-heading-title {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .room-heading-title h1 {
+    max-width: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .room-heading-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .room-activity-presets {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+}

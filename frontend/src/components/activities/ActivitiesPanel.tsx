@@ -83,17 +83,17 @@ export const ActivitiesPanel: React.FC<ActivitiesPanelProps> = ({
   return (
     <div className="flex flex-col gap-3.5" data-testid="activities-panel">
       {/* Header + Integrated Place Actions */}
-      <div>
-        <div className="flex items-center gap-2">
-          <ListChecks size={18} className="shrink-0 text-accent-text" aria-hidden="true" />
-          <h2 className="text-heading font-bold text-ink">{t('workspace.activities.title')}</h2>
+      <div className="room-activities-heading">
+        <div className="flex flex-wrap items-center gap-2">
+          <ListChecks size={18} className="shrink-0" aria-hidden="true" />
+          <h2>{t('workspace.activities.title')}</h2>
           {places.length > 0 && (
             <span className="rounded-full bg-surface-2 px-2 py-0.5 text-caption font-semibold text-ink-2 tabular-nums">
               {t('workspace.pool.count', { count: places.length })}
             </span>
           )}
         </div>
-        <p className="mt-0.5 text-caption text-ink-2">{t('workspace.activities.subtitle')}</p>
+        <p className="mt-2 max-w-[35ch] text-caption">{t('workspace.activities.subtitle')}</p>
       </div>
 
       {(onOpenAddModal || room) && (
@@ -102,7 +102,7 @@ export const ActivitiesPanel: React.FC<ActivitiesPanelProps> = ({
             <Button
               variant="primary"
               size="md"
-              className="flex-1 whitespace-nowrap px-3 text-xs"
+              className="min-h-[44px] flex-1 whitespace-nowrap !rounded-field px-3 text-xs"
               onClick={() => onOpenAddModal(null)}
               leftIcon={<Plus size={15} weight="bold" />}
               data-testid="pool-add-btn"
@@ -114,7 +114,7 @@ export const ActivitiesPanel: React.FC<ActivitiesPanelProps> = ({
             <Button
               variant="secondary"
               size="md"
-              className="flex-1 whitespace-nowrap px-3 text-xs"
+              className="min-h-[44px] flex-1 whitespace-nowrap !rounded-field px-3 text-xs"
               onClick={() => setBrowseOpen(true)}
               leftIcon={<Compass size={15} />}
               data-testid="pool-browse-btn"
@@ -126,8 +126,8 @@ export const ActivitiesPanel: React.FC<ActivitiesPanelProps> = ({
       )}
 
       {/* Quick Preset Chips + Custom Input */}
-      <div className="rounded-card border border-line bg-surface-2/70 p-2.5 space-y-2">
-        <div className="flex flex-wrap gap-1.5">
+      <div className="space-y-2 border-t border-line pt-3">
+        <div className="room-activity-presets flex flex-wrap gap-1.5">
           {ACTIVITY_PRESET_KEYS.map((preset) => {
             const exists = existingPresets.has(preset);
             return (
@@ -137,7 +137,7 @@ export const ActivitiesPanel: React.FC<ActivitiesPanelProps> = ({
                 disabled={exists}
                 onClick={() => handleAddPreset(preset)}
                 data-testid={`add-preset-${preset}`}
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-caption font-medium transition-colors ${
+                className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2.5 py-1 text-caption font-medium transition-colors ${
                   exists
                     ? 'border-accent/30 bg-accent-soft/50 text-accent-text cursor-default opacity-80'
                     : 'border-line bg-surface text-ink hover:border-accent-text hover:bg-accent-soft hover:text-accent-text'

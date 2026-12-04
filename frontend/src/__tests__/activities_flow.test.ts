@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import React from 'react';
-import '../i18n';
+import i18n from '../i18n';
 import {
   assignPlaceToActivity,
   autoAssignPlaceToActivities,
@@ -148,7 +148,7 @@ describe('Kho Quan -> Chuoi Hoat Dong -> OMP + Layered DP', () => {
     expect(buildOmpStageInputs(allLocked, places).hasCompetingStage).toBe(false);
   });
 
-  it('MultiStageOmpCard hien thi dung 3 trang thai Phuong an 1 (0 nguoi, 1 nguoi, >=2 nguoi)', () => {
+  it('shows a starting-point hint or a suggested outing without fairness controls', () => {
     const acts: ActivityItem[] = [
       { id: 'a1', presetKey: 'dinner', order: 0, placeIds: ['p1', 'p2'], lockedPlaceId: null, optionalTime: null },
       { id: 'a2', presetKey: 'cafe', order: 1, placeIds: ['p3', 'p4'], lockedPlaceId: null, optionalTime: null },
@@ -183,7 +183,7 @@ describe('Kho Quan -> Chuoi Hoat Dong -> OMP + Layered DP', () => {
     );
     expect(htmlNoOrigins).toContain('omp-no-origins-hint');
 
-    // 2) 1 nguoi chia se vi tri -> hien lo trinh + goi y them ban
+    // Một thành viên chia sẻ vị trí vẫn nhận được gợi ý.
     const htmlSingle = renderToStaticMarkup(
       React.createElement(MultiStageOmpCard, {
         roomId: 'room-1',
@@ -215,10 +215,11 @@ describe('Kho Quan -> Chuoi Hoat Dong -> OMP + Layered DP', () => {
       }),
     );
     expect(htmlSingle).not.toContain('omp-single-origin-hint');
-    expect(htmlSingle).toContain('omp-fairness-summary');
+    const singleDetails = htmlSingle.match(/<details(?![^>]*\bopen\b)[^>]*>([\s\S]*?)<\/details>/)?.[1];
+    expect(singleDetails).toContain(i18n.t('workspace.omp.whyFarthest', { name: 'An', minutes: 25 }));
     expect(htmlSingle).not.toContain('omp-mode-minsum');
 
-    // 3) >=2 nguoi chia se vi tri -> hien du 3 che do cong bang
+    // Phút đi lại của người đi lâu nhất chỉ nằm trong phần giải thích.
     const htmlMulti = renderToStaticMarkup(
       React.createElement(MultiStageOmpCard, {
         roomId: 'room-1',
@@ -256,13 +257,11 @@ describe('Kho Quan -> Chuoi Hoat Dong -> OMP + Layered DP', () => {
         },
       }),
     );
-    expect(htmlMulti).toContain('omp-mode-minsum');
-    expect(htmlMulti).toContain('omp-mode-balanced');
-    expect(htmlMulti).toContain('omp-mode-minmax');
+    expect(htmlMulti).not.toContain('omp-mode-');
     expect(htmlMulti).toContain('Quan Q1');
-    expect(htmlMulti).toContain('omp-fairness-summary');
-    expect(htmlMulti).not.toContain('omp-why-toggle');
-    expect(htmlMulti).not.toContain('omp-why-panel');
+    expect(htmlMulti).toContain('omp-why-toggle');
+    const multiDetails = htmlMulti.match(/<details(?![^>]*\bopen\b)[^>]*>([\s\S]*?)<\/details>/)?.[1];
+    expect(multiDetails).toContain(i18n.t('workspace.omp.whyFarthest', { name: 'Dung', minutes: 32 }));
     expect(htmlMulti).not.toContain('10 km');
     expect(htmlMulti).not.toContain('~32');
   });

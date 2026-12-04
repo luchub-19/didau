@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { FairnessMode, OmpRecommendResponse, Place, SelfMember } from '../../types';
+import type { OmpMemberTrip, OmpRecommendResponse, Place, SelfMember } from '../../types';
 import { useActivityStore } from '../../store/useActivityStore';
 import { useAlgoStore } from '../../store/useAlgoStore';
-import { buildOmpStageInputs, type ActivityItem } from '../../room/activities';
+import { buildOmpStageInputs, resolveActivityTitle, type ActivityItem } from '../../room/activities';
 import { Button } from '../ui';
-import { ArrowRight, Check, Compass, MapPin } from '../ui/Icon';
+import { Check, Compass, MapPin } from '../ui/Icon';
 
 export interface MultiStageOmpCardProps {
   roomId: string;
@@ -17,14 +17,7 @@ export interface MultiStageOmpCardProps {
   /** Tuỳ chọn cho SSR/unit test (mặc định đọc từ store). */
   activities?: readonly ActivityItem[];
   recommendation?: OmpRecommendResponse | null;
-  fairnessMode?: FairnessMode;
 }
-
-const MODES = [
-  { id: 'minsum' as FairnessMode, labelKey: 'workspace.omp.modeMinSum' },
-  { id: 'balanced' as FairnessMode, labelKey: 'workspace.omp.modeBalanced' },
-  { id: 'minmax' as FairnessMode, labelKey: 'workspace.omp.modeMinMax' },
-] as const;
 
 const OMP_DEBOUNCE_MS = 250;
 
@@ -37,19 +30,15 @@ export const MultiStageOmpCard: React.FC<MultiStageOmpCardProps> = ({
   onSelectPlace,
   activities: propActivities,
   recommendation: propRecommendation,
-  fairnessMode: propFairnessMode,
 }) => {
   const { t } = useTranslation();
   const storeActivities = useActivityStore((s) => s.activities);
-  const storeFairnessMode = useActivityStore((s) => s.fairnessMode);
-  const setFairnessMode = useActivityStore((s) => s.setFairnessMode);
 
   const storeResult = useAlgoStore((s) => s.ompRecommendation);
   const fetchOmp = useAlgoStore((s) => s.fetchOmpRecommendation);
   const clearOmp = useAlgoStore((s) => s.clearOmpRecommendation);
 
   const activities = propActivities ?? storeActivities;
-  const fairnessMode = propFairnessMode ?? storeFairnessMode;
   const result = propRecommendation !== undefined ? propRecommendation : storeResult;
 
   const { stages, hasCompetingStage } = useMemo(
@@ -75,10 +64,10 @@ export const MultiStageOmpCard: React.FC<MultiStageOmpCardProps> = ({
       return;
     }
     const timer = setTimeout(() => {
-      void fetchOmp(roomId, { stages, fairness_mode: fairnessMode });
+      void fetchOmp(roomId, { stages, fairness_mode: 'balanced' });
     }, OMP_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [roomId, stageKey, stages, hasCompetingStage, fairnessMode, originsFingerprint, fetchOmp, clearOmp]);
+  }, [roomId, stageKey, stages, hasCompetingStage, originsFingerprint, fetchOmp, clearOmp]);
 
   if (!hasCompetingStage || !result) return null;
 
@@ -117,101 +106,57 @@ export const MultiStageOmpCard: React.FC<MultiStageOmpCardProps> = ({
 
   if (stops.length === 0) return null;
 
-  const isMultiOrigin = result.origin_count >= 2;
   const sourceLabel = result.estimated ? t('workspace.omp.sourceEstimate') : t('workspace.omp.sourceReal');
+  const farthest = result.member_round_trips.reduce<OmpMemberTrip | null>(
+    (longest, member) => !longest || member.minutes > longest.minutes ? member : longest,
+    null,
+  );
 
   return (
-    <section
-      data-testid="multi-stage-omp-card"
-      className="rounded-card border border-accent/30 bg-accent-soft/35 p-3 space-y-2.5"
-    >
-      <div className="flex items-start gap-2.5">
-        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent text-ink">
-          <Compass size={15} weight="fill" aria-hidden="true" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-label font-semibold text-ink">{t('workspace.omp.title')}</h3>
-            <span className="shrink-0 rounded-full bg-surface px-2 py-0.5 text-xs font-medium text-ink-2 border border-line">
-              {sourceLabel}
-            </span>
+    <section data-testid="multi-stage-omp-card" className="rounded-xl border border-line bg-surface p-4">
+      <header className="flex items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-label font-bold text-ink">
+          <Compass size={18} className="shrink-0 text-accent-text" aria-hidden="true" />
+          {t('workspace.omp.title')}
+        </h3>
+        <span className="shrink-0 text-caption text-ink-2">{sourceLabel}</span>
+      </header>
+
+      <ol className="room-journey-stops my-4 grid gap-1" role="list">
+        {stops.map(({ activityId, activity, place }, index) => (
+          <li key={activityId} className="relative flex items-center gap-3">
+            <span className="room-journey-marker" aria-hidden="true">{index + 1}</span>
+            <button type="button" onClick={() => onSelectPlace?.(place)} className="group grid min-h-[44px] min-w-0 content-center text-left">
+              <span className="text-caption text-ink-2">{resolveActivityTitle(activity, t)}</span>
+              <strong className="room-journey-name break-words text-ink group-hover:text-accent-text">{place.name}</strong>
+            </button>
+          </li>
+        ))}
+      </ol>
+
+      <footer className="room-journey-actions border-t border-line pt-2">
+        <details className="room-journey-why">
+          <summary className="w-fit cursor-pointer py-3 text-caption font-semibold text-accent-text" data-testid="omp-why-toggle">
+            {t('workspace.omp.whyToggle')}
+          </summary>
+          <div className="space-y-2 pb-1 pt-1 text-caption text-ink-2" data-testid="omp-why-panel">
+            <p>{t('workspace.omp.whySummary')}</p>
+            {farthest && <p>{t('workspace.omp.whyFarthest', { name: farthest.nickname, minutes: farthest.minutes })}</p>}
           </div>
-        </div>
-      </div>
-
-      {/* 3 Fairness Mode Tabs (khi >= 2 người chia sẻ vị trí) */}
-      {isMultiOrigin && (
-        <div className="grid grid-cols-3 gap-1 rounded-field border border-line bg-surface p-1" role="tablist">
-          {MODES.map((m) => {
-            const active = fairnessMode === m.id;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setFairnessMode(m.id)}
-                data-testid={`omp-mode-${m.id}`}
-                className={`rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
-                  active
-                    ? 'bg-accent text-ink'
-                    : 'text-ink-2 hover:bg-surface-2 hover:text-ink'
-                }`}
-              >
-                {t(m.labelKey)}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Recommended Stop Chain */}
-      <div className="rounded-field border border-line bg-surface p-2.5 space-y-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {stops.map((s, idx) => (
-            <React.Fragment key={s.activityId}>
-              <button
-                type="button"
-                onClick={() => onSelectPlace?.(s.place)}
-                className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent-soft px-2.5 py-0.5 text-caption font-semibold text-accent-text hover:bg-accent hover:text-ink transition-colors"
-              >
-                <span className="text-[10px] opacity-75">
-                  {s.activity.customTitle?.trim() ||
-                    (s.activity.presetKey
-                      ? t(`workspace.activities.presets.${s.activity.presetKey}`)
-                      : t('workspace.activities.presets.hangout'))}
-                  :
-                </span>
-                <span className="truncate max-w-[140px]">{s.place.name}</span>
-              </button>
-              {idx < stops.length - 1 && (
-                <ArrowRight size={12} className="shrink-0 text-ink-3" aria-hidden="true" />
-              )}
-            </React.Fragment>
-          ))}
-        </div>
-
-        <p className="text-caption font-medium text-ink-2" data-testid="omp-fairness-summary">
-          {t('workspace.omp.optimizedForMembers', { count: result.origin_count })}
-        </p>
-      </div>
-
-      {/* Lock CTA */}
-      {isHost && (
-        <div className="flex justify-end">
+        </details>
+        {isHost && (
           <Button
             variant="primary"
             size="md"
-            onClick={() =>
-              onLockChain(stops.map((s) => ({ activityId: s.activityId, placeId: s.place.id })))
-            }
+            className="room-journey-lock rounded-field"
+            onClick={() => onLockChain(stops.map(({ activityId, place }) => ({ activityId, placeId: place.id })))}
             leftIcon={<Check size={14} weight="bold" />}
             data-testid="omp-lock-chain"
           >
             {t('workspace.omp.lockChain')}
           </Button>
-        </div>
-      )}
+        )}
+      </footer>
     </section>
   );
 };

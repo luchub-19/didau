@@ -1536,7 +1536,7 @@ export const vi = {
     },
     activities: {
       title: 'Chuỗi hoạt động',
-      subtitle: 'Tạo các chặng đi chơi, chọn chặng khi thêm quán, hoặc kéo đổi thứ tự tùy ý.',
+      subtitle: 'Chọn quán cho từng chặng của buổi hẹn.',
       addPlaceholder: 'Tên hoạt động khác (VD: Ăn khuya)',
       addButton: 'Thêm',
       emptyTitle: 'Chưa có hoạt động nào',
@@ -1583,7 +1583,7 @@ export const vi = {
       },
     },
     omp: {
-      title: 'Gợi ý tối ưu cả buổi',
+      title: 'Gợi ý cho nhóm',
       subtitle: 'Tính cả quãng đường đi chung giữa các chặng và đường đi/về của từng người.',
       modeMinSum: 'Tiết kiệm tổng km',
       modeBalanced: 'Cân bằng (OMP)',
@@ -1596,6 +1596,8 @@ export const vi = {
       prunedSummary: 'DP đã loại {{count}} tổ hợp kém hơn',
       lockChain: 'Chốt chuỗi gợi ý',
       whyToggle: 'Vì sao?',
+      whySummary: 'Gợi ý cân nhắc quãng đường của cả nhóm và thời gian của người đi lâu nhất.',
+      whyFarthest: 'Trong số những người đã chia sẻ điểm xuất phát, {{name}} đi lâu nhất, khoảng {{minutes}} phút cả đi lẫn về.',
       whyHide: 'Ẩn chi tiết',
       memberBreakdown: 'Quãng đường dự kiến của từng bạn (đi + giữa chặng + về)',
       stopBreakdown: 'Các điểm dừng đang tính',
