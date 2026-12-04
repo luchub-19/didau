@@ -5,6 +5,7 @@ import { ResizeHandle } from '../discussion/ResizeHandle';
 import {
   clampPanelWidth,
   FOCUS_PANEL_DEFAULT_WIDTH,
+  FOCUS_PANEL_MAX_WIDTH,
   FOCUS_PANEL_MIN_WIDTH,
 } from '../../store/useDiscussionStore';
 import { useWorkspaceLayout } from './workspace';
@@ -68,6 +69,8 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
   const [internalRightTab, setInternalRightTab] = useState<DesktopRightTab>('map');
   const [internalMobileTab, setInternalMobileTab] = useState<MobileActivityTab>('activities');
   const [leftColWidth, setLeftColWidth] = useState<number>(LEFT_COL_FOCUS_WIDTH);
+  // Khoá cố định tổng bề rộng (cột trái + 2 thanh kéo + khung chat) trong suốt quá trình kéo thanh ở giữa
+  const [leftDragState, setLeftDragState] = useState<{ anchor: number; left: number } | null>(null);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [containerWidth, setContainerWidth] = useState<number>(() =>
@@ -131,23 +134,51 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
   );
   const clampedFocusWidth = clampPanelWidth(focusPanelWidth, effectiveMaxWidth);
 
+  // Biên phải hiện tại của khung chat — giữ đứng yên tuyệt đối khi kéo thanh giữa cột trái & chat
+  const currentRightEdge = clampedLeftWidth + HANDLES_TOTAL_WIDTH + clampedFocusWidth;
+  const activeRightAnchor = leftDragState?.anchor ?? currentRightEdge;
+  const renderedLeftWidth = leftDragState ? leftDragState.left : clampedLeftWidth;
+  const renderedFocusWidth = Math.max(
+    FOCUS_PANEL_MIN_WIDTH,
+    activeRightAnchor - HANDLES_TOTAL_WIDTH - renderedLeftWidth,
+  );
+  // Chiều rộng cụm [Cột trái | Thanh kéo giữa | Cột chat] = activeRightAnchor - 10 (trừ thanh kéo bên phải 10px)
+  const combinedPanelWidth = activeRightAnchor - HANDLES_TOTAL_WIDTH / 2;
+
+  const leftDragMin = Math.max(
+    LEFT_COL_FOCUS_WIDTH,
+    activeRightAnchor - HANDLES_TOTAL_WIDTH - FOCUS_PANEL_MAX_WIDTH,
+  );
+  const leftDragMax = Math.max(
+    LEFT_COL_FOCUS_WIDTH,
+    activeRightAnchor - HANDLES_TOTAL_WIDTH - FOCUS_PANEL_MIN_WIDTH,
+  );
+
   const handleRightResize = (nextWidth: number) => {
     onFocusPanelWidthChange?.(nextWidth, effectiveMaxWidth);
   };
 
   const handleLeftResize = (nextLeftWidth: number) => {
-    const boundedLeft = Math.max(LEFT_COL_FOCUS_WIDTH, Math.min(maxLeftWidth, Math.round(nextLeftWidth)));
-    const currentRightEdge = clampedLeftWidth + HANDLES_TOTAL_WIDTH + clampedFocusWidth;
+    const anchor = leftDragState?.anchor ?? currentRightEdge;
+    const minLeft = Math.max(
+      LEFT_COL_FOCUS_WIDTH,
+      anchor - HANDLES_TOTAL_WIDTH - FOCUS_PANEL_MAX_WIDTH,
+    );
+    const maxLeft = Math.max(
+      LEFT_COL_FOCUS_WIDTH,
+      anchor - HANDLES_TOTAL_WIDTH - FOCUS_PANEL_MIN_WIDTH,
+    );
+    const boundedLeft = Math.max(minLeft, Math.min(maxLeft, Math.round(nextLeftWidth)));
+    const nextFocusWidth = anchor - HANDLES_TOTAL_WIDTH - boundedLeft;
     const nextMaxFocus = Math.max(
       FOCUS_PANEL_MIN_WIDTH,
       maxCombinedRightEdge - boundedLeft - HANDLES_TOTAL_WIDTH,
     );
-    const nextFocusWidth = clampPanelWidth(
-      currentRightEdge - HANDLES_TOTAL_WIDTH - boundedLeft,
-      nextMaxFocus,
-    );
+    if (leftDragState) {
+      setLeftDragState({ anchor, left: boundedLeft });
+    }
     setLeftColWidth(boundedLeft);
-    onFocusPanelWidthChange?.(nextFocusWidth, nextMaxFocus);
+    onFocusPanelWidthChange?.(nextFocusWidth, Math.max(nextMaxFocus, nextFocusWidth));
   };
 
   if (isDesktop) {
@@ -161,42 +192,49 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
         data-focus-mode={canRenderThreeColumns ? '3col' : showInlineFocus ? 'overlay' : '2col'}
         data-testid="activity-room-desktop"
       >
-        {/* Left Column: Chuoi Hoat dong */}
-        <section
-          aria-label={t('workspace.activities.title')}
-          style={canRenderThreeColumns ? { width: `${clampedLeftWidth}px` } : undefined}
-          className={`relative h-full shrink-0 border-r border-line bg-bg [contain:layout] ${
-            canRenderThreeColumns ? '' : 'w-[400px] xl:w-[440px]'
-          }`}
-        >
-          <div className="h-full overflow-y-auto overscroll-contain p-4 pb-20">{activities}</div>
-        </section>
-
-        {/* Middle Column: Focus Discussion Panel + 2 Resizable Handles (T2.1) */}
-        {canRenderThreeColumns && (
+        {canRenderThreeColumns ? (
           <>
-            <ResizeHandle
-              side="left"
-              deltaSign={1}
-              currentWidth={clampedLeftWidth}
-              minWidth={LEFT_COL_FOCUS_WIDTH}
-              maxWidth={maxLeftWidth}
-              ariaLabel={t('workspace.discussion.resizeLeftAria')}
-              onResize={handleLeftResize}
-              testId="focus-resize-left"
-            />
-            <section
-              aria-label={t('workspace.discussion.headerSuffix')}
-              style={{ width: `${clampedFocusWidth}px` }}
-              data-testid="focus-panel-column"
-              className="focus-panel relative flex h-full min-h-0 min-w-[320px] shrink-0 flex-col overflow-hidden border-r border-line bg-surface"
+            {/* Cụm [Cột trái | Thanh kéo giữa | Cột chat] có chiều rộng cố định = combinedPanelWidth
+                → khi kéo thanh giữa (trái ↔ phải), thanh bên phải & bản đồ đứng yên tuyệt đối 0px */}
+            <div
+              className="flex h-full min-h-0 shrink-0 overflow-hidden"
+              style={{ width: `${combinedPanelWidth}px` }}
             >
-              {focusPanel}
-            </section>
+              <section
+                aria-label={t('workspace.activities.title')}
+                style={{ width: `${renderedLeftWidth}px` }}
+                className="relative h-full shrink-0 border-r border-line bg-bg [contain:layout]"
+              >
+                <div className="h-full overflow-y-auto overscroll-contain p-4 pb-20">{activities}</div>
+              </section>
+              <ResizeHandle
+                side="left"
+                deltaSign={1}
+                currentWidth={renderedLeftWidth}
+                minWidth={leftDragMin}
+                maxWidth={leftDragMax}
+                ariaLabel={t('workspace.discussion.resizeLeftAria')}
+                onDragStart={() => {
+                  setLeftDragState({ anchor: currentRightEdge, left: clampedLeftWidth });
+                }}
+                onDragEnd={() => {
+                  setLeftDragState(null);
+                }}
+                onResize={handleLeftResize}
+                testId="focus-resize-left"
+              />
+              <section
+                aria-label={t('workspace.discussion.headerSuffix')}
+                data-testid="focus-panel-column"
+                className="focus-panel relative flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-r border-line bg-surface"
+              >
+                {focusPanel}
+              </section>
+            </div>
             <ResizeHandle
               side="right"
               deltaSign={1}
-              currentWidth={clampedFocusWidth}
+              currentWidth={renderedFocusWidth}
               minWidth={FOCUS_PANEL_MIN_WIDTH}
               maxWidth={effectiveMaxWidth}
               ariaLabel={t('workspace.discussion.resizeRightAria')}
@@ -204,6 +242,13 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
               testId="focus-resize-right"
             />
           </>
+        ) : (
+          <section
+            aria-label={t('workspace.activities.title')}
+            className="relative h-full w-[400px] shrink-0 border-r border-line bg-bg [contain:layout] xl:w-[440px]"
+          >
+            <div className="h-full overflow-y-auto overscroll-contain p-4 pb-20">{activities}</div>
+          </section>
         )}
 
         {/* Right Column: Ban do + Lich gio (khong thay doi chuc nang / state) */}

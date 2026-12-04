@@ -9,6 +9,8 @@ export interface ResizeHandleProps {
   /** Direction multiplier when dragging right: default 1 for right edge, -1 for left edge. */
   deltaSign?: 1 | -1;
   ariaLabel: string;
+  onDragStart?: () => void;
+  onDragEnd?: () => void;
   onResize: (nextWidth: number) => void;
   testId?: string;
 }
@@ -20,6 +22,8 @@ export const ResizeHandle: React.FC<ResizeHandleProps> = ({
   maxWidth,
   deltaSign,
   ariaLabel,
+  onDragStart,
+  onDragEnd,
   onResize,
   testId,
 }) => {
@@ -36,6 +40,7 @@ export const ResizeHandle: React.FC<ResizeHandleProps> = ({
     e.preventDefault();
     startXRef.current = e.clientX;
     startWidthRef.current = currentWidth;
+    onDragStart?.();
     setDragging(true);
     document.body.style.userSelect = 'none';
     document.body.style.cursor = 'col-resize';
@@ -56,6 +61,7 @@ export const ResizeHandle: React.FC<ResizeHandleProps> = ({
   const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!dragging) return;
     setDragging(false);
+    onDragEnd?.();
     document.body.style.userSelect = '';
     document.body.style.cursor = '';
     try {

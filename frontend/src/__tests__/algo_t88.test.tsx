@@ -516,6 +516,7 @@ describe('GroupCenterWidget', () => {
     expect(html).toContain('Xem quán gần đây');
     expect(html).toContain('Vì sao?');
     expect(html).toContain('Thu lại');
+    expect(html).toContain('data-testid="center-dismiss"');
   });
 
   it('mở rộng khi vòng tròn đang bật: nút đổi thành "Ẩn vòng tròn" (aria-pressed)', () => {

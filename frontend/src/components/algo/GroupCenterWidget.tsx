@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Sheet } from '../ui';
 import type { GroupCenterResponse } from '../../types';
-import { MapPin } from '../ui/Icon';
+import { MapPin, X } from '../ui/Icon';
 import { useAlgoStore } from '../../store/useAlgoStore';
 import { formatDistance } from '../../i18n/format';
 import { useLanguage } from '../../i18n/useLanguage';
@@ -106,6 +106,11 @@ export const GroupCenterWidget: React.FC<GroupCenterWidgetProps> = ({
 
   if (!centerVisible(gc)) return null;
 
+  const collapseCard = () => {
+    setExpanded(false);
+    requestAnimationFrame(() => chipRef.current?.focus());
+  };
+
   const area = gc.area_label ?? t('algo.center.areaUnknown');
 
   const showNearby = () => {
@@ -178,17 +183,26 @@ export const GroupCenterWidget: React.FC<GroupCenterWidgetProps> = ({
           className="w-80 max-w-[calc(100vw-1.5rem)] rounded-card border border-line bg-surface p-4 shadow-float focus:outline-none"
           data-testid="center-card"
         >
-          <h2 className="mb-2 flex items-center gap-2 text-heading text-ink">
-            <MapPin size={18} weight="fill" className="text-accent-text" aria-hidden="true" />
-            {t('algo.center.title')}
-          </h2>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-heading text-ink">
+              <MapPin size={18} weight="fill" className="text-accent-text" aria-hidden="true" />
+              {t('algo.center.title')}
+            </h2>
+            <button
+              type="button"
+              onClick={collapseCard}
+              aria-label={t('ui.close')}
+              title={t('ui.close')}
+              data-testid="center-dismiss"
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
           <CenterBody
             gc={gc}
             showRadius={showRadius}
-            onCollapse={() => {
-              setExpanded(false);
-              requestAnimationFrame(() => chipRef.current?.focus());
-            }}
+            onCollapse={collapseCard}
             onShow={showNearby}
             placement="top"
           />
