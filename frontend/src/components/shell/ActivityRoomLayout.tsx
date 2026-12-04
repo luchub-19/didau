@@ -245,9 +245,9 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
         ) : (
           <section
             aria-label={t('workspace.activities.title')}
-            className="relative h-full w-[400px] shrink-0 border-r border-line bg-bg [contain:layout] xl:w-[440px]"
+            className="relative h-full w-[clamp(430px,36vw,550px)] shrink-0 border-r border-line bg-bg [contain:layout]"
           >
-            <div className="h-full overflow-y-auto overscroll-contain p-4 pb-20">{activities}</div>
+            <div className="h-full overflow-y-auto overscroll-contain px-6 pt-5 pb-20">{activities}</div>
           </section>
         )}
 
@@ -257,15 +257,15 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
           className="relative flex min-h-0 min-w-[340px] flex-1 flex-col bg-bg overflow-hidden"
         >
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-surface px-4 py-2">
-            <div className="inline-flex rounded-field border border-line bg-surface-2 p-0.5" role="tablist">
+            <div className="inline-flex gap-4" role="tablist">
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeRightTab === 'map'}
                 onClick={() => setRightTab('map')}
                 data-testid="desktop-tab-map"
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-caption font-semibold pressable ${
-                  activeRightTab === 'map' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink'
+                className={`inline-flex items-center gap-1.5 border-b-2 px-0.5 py-2 text-caption font-semibold pressable ${
+                  activeRightTab === 'map' ? 'border-accent text-accent-text' : 'border-transparent text-ink-2 hover:text-ink'
                 }`}
               >
                 <MapTrifold size={15} aria-hidden="true" />
@@ -277,8 +277,8 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
                 aria-selected={activeRightTab === 'calendar'}
                 onClick={() => setRightTab('calendar')}
                 data-testid="desktop-tab-calendar"
-                className={`relative inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-caption font-semibold pressable ${
-                  activeRightTab === 'calendar' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink'
+                className={`relative inline-flex items-center gap-1.5 border-b-2 px-0.5 py-2 text-caption font-semibold pressable ${
+                  activeRightTab === 'calendar' ? 'border-accent text-accent-text' : 'border-transparent text-ink-2 hover:text-ink'
                 }`}
               >
                 <CalendarBlank size={15} aria-hidden="true" />
@@ -385,7 +385,7 @@ export const ActivityRoomLayout: React.FC<ActivityRoomLayoutProps> = ({
                 onClick={() => setMobileTab(tab.id)}
                 data-testid={`mobile-tab-${tab.id}`}
                 className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
-                  selected ? 'text-accent-text' : 'text-ink-2 hover:text-ink'
+                  selected ? 'bg-accent-soft text-accent-text' : 'text-ink-2 hover:text-ink'
                 }`}
               >
                 {selected && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-accent" />}

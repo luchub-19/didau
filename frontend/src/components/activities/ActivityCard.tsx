@@ -194,12 +194,8 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
           assignPlace(placeId, activity.id);
         }
       }}
-      className={`rounded-card border p-3.5 space-y-3 transition-colors ${
-        isDragOver
-          ? 'border-accent bg-accent-soft/40'
-          : lockedPlace
-            ? 'border-success/35 bg-surface'
-            : 'border-line bg-surface'
+      className={`space-y-3 border-t-2 py-3.5 transition-colors ${
+        isDragOver ? 'border-accent bg-accent-soft/40' : 'border-line'
       }`}
     >
       {/* Header Row */}
@@ -348,7 +344,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
             className={`rounded-field border p-2.5 space-y-2 transition-colors ${
               activeChatVenueId === lockedPlace.id
                 ? 'border-accent bg-accent-soft/50'
-                : 'border-success/30 bg-success-soft/50'
+                : 'room-locked-place border-success/30 bg-success-soft/50'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
@@ -487,7 +483,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                 className={`rounded-field border p-2.5 space-y-2.5 transition-colors ${
                   isDiscussActive
                     ? 'border-accent bg-accent-soft/50'
-                    : 'border-line bg-surface-2/60 hover:border-ink-3/50'
+                    : 'border-line bg-surface hover:border-ink-3/50'
                 }`}
               >
                 {/* Row 1: Full-width venue identity so names stay readable even in 3-column mode */}

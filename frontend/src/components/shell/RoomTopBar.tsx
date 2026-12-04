@@ -52,7 +52,7 @@ export const RoomTopBar: React.FC<RoomTopBarProps> = ({
 
   return (
     <header className="bg-surface border-b border-line shrink-0 relative z-tabbar">
-      <div className="px-3 sm:px-4 h-14 flex items-center justify-between gap-3">
+      <div className="room-heading-bar flex h-14 items-center justify-between gap-3 px-3 sm:px-4">
         {/* Bên trái: Nút về trang chủ + Tên phòng + Mã phòng */}
         <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
           <IconButton
@@ -65,7 +65,7 @@ export const RoomTopBar: React.FC<RoomTopBarProps> = ({
           {/* Logo Tripper — ẩn ở điện thoại để nhường chỗ cho tên phòng */}
           <Wordmark variant="mark" size={30} className="hidden sm:inline-flex" />
 
-          <div className="min-w-0 flex items-center gap-2">
+          <div className="room-heading-title flex min-w-0 items-center gap-2">
             <h1 className="text-heading font-semibold text-ink truncate max-w-[140px] sm:max-w-xs md:max-w-md">
               {title}
             </h1>
@@ -94,7 +94,7 @@ export const RoomTopBar: React.FC<RoomTopBarProps> = ({
         )}
 
         {/* Bên phải: N đang xem · giao diện · lịch sử · mời · avatar */}
-        <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
+        <div className="room-heading-actions flex shrink-0 items-center gap-1 sm:gap-2">
           {viewers}
           <ThemeSwitcher tone="app" />
           {historyButton}

@@ -6,6 +6,7 @@ import { ConnectionBanner } from './ConnectionBanner';
 import type { RoomTab } from './useRoomTab';
 import type { UseRoomPhaseResult } from '../../room/useRoomPhase';
 import { motionAttrs } from '../../motion/presets';
+import './room-design.css';
 
 export interface RoomShellProps {
   room: Room;
