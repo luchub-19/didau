@@ -13,6 +13,7 @@
 
 <p align="center">
   <a href="https://didau-omega.vercel.app">Dùng thử</a> ·
+  <a href="https://github.com/From-haven/Hangout-planner">Repo đồ án</a> ·
   <a href="docs/ALGORITHMS.md">Thuật toán</a> ·
   <a href="docs/CONTRACTS.md">API</a> ·
   <a href="docs/DEPLOY.md">Triển khai</a>
@@ -248,12 +249,13 @@ docs/                  kiến trúc, hợp đồng API, đặc tả thuật toá
 
 Đồ án môn **Tư duy tính toán** (Computational Thinking), Trường Đại học Khoa học Tự nhiên, ĐHQG-HCM.
 
-- Giảng viên hướng dẫn:
+- Giảng viên phụ trách: Thầy Lê Trung Hoàng
 - Lớp:
-- Học kỳ:
+- Học kỳ: 4
 
 | Họ tên | MSSV |
 | :--- | :--- |
+| | |
 | | |
 | | |
 | | |
