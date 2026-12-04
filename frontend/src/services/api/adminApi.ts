@@ -132,6 +132,48 @@ export interface AdminCleanupResponse {
   room_codes: string[];
 }
 
+export interface ProductFeedbackPayload {
+  room_id?: string | null;
+  room_title?: string | null;
+  rating: number;
+  friendliness: string;
+  clarity: string;
+  favorite_features: string[];
+  recommend: string;
+  comment: string;
+  answers?: Record<string, string | number | string[]> | null;
+  lang: 'vi' | 'en';
+}
+
+export interface AdminFeedbackItem {
+  id: string;
+  room_id: string | null;
+  room_title: string | null;
+  rating: number;
+  friendliness: string;
+  clarity: string;
+  favorite_features: string[];
+  recommend: string;
+  comment: string;
+  answers?: Record<string, string | number | string[]> | null;
+  lang: string;
+  created_at: string;
+}
+
+export interface AdminFeedbackSummaryResponse {
+  total: number;
+  avg_rating: number;
+  positive_rate_pct: number;
+  recommend_rate_pct: number;
+  rating_counts: Record<string, number>;
+  friendliness_counts: Record<string, number>;
+  clarity_counts: Record<string, number>;
+  feature_counts: Record<string, number>;
+  recommend_counts: Record<string, number>;
+  criteria_averages?: Record<string, number>;
+  items: AdminFeedbackItem[];
+}
+
 function adminHeaders() {
   const token = authStorage.getAdminToken();
   return token ? { 'X-Admin-Token': token } : {};
@@ -209,6 +251,25 @@ export const adminApi = {
 
   async deleteUser(userId: string): Promise<void> {
     await apiClient.delete(`/admin/users/${userId}`, {
+      headers: adminHeaders(),
+    });
+  },
+
+  async submitProductFeedback(payload: ProductFeedbackPayload): Promise<AdminFeedbackItem> {
+    const res = await apiClient.post<AdminFeedbackItem>('/feedback', payload);
+    return res.data;
+  },
+
+  async listFeedback(limit = 200): Promise<AdminFeedbackSummaryResponse> {
+    const res = await apiClient.get<AdminFeedbackSummaryResponse>('/admin/feedback', {
+      params: { limit },
+      headers: adminHeaders(),
+    });
+    return res.data;
+  },
+
+  async deleteFeedback(feedbackId: string): Promise<void> {
+    await apiClient.delete(`/admin/feedback/${feedbackId}`, {
       headers: adminHeaders(),
     });
   },

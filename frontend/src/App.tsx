@@ -15,11 +15,18 @@ import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { buildRoomPath, findSavedRoomSession, parseRoomRoute, type RoomRoute } from './room/roomLink';
 
 const AdminPage = React.lazy(() => import('./pages/AdminPage'));
+const FeedbackPage = React.lazy(() => import('./pages/FeedbackPage'));
 
 function isAdminPath(): boolean {
   if (typeof window === 'undefined') return false;
   const path = window.location.pathname;
   return path === '/admin' || path.startsWith('/admin/');
+}
+
+function isFeedbackPath(): boolean {
+  if (typeof window === 'undefined') return false;
+  const path = window.location.pathname;
+  return path === '/feedback' || path.startsWith('/feedback/');
 }
 
 function readRoomRoute(): RoomRoute | null {
@@ -40,6 +47,7 @@ export default function App(): React.ReactElement {
   const { t } = useTranslation();
   const [roomRoute, setRoomRoute] = useState(readRoomRoute);
   const [adminMode, setAdminMode] = useState<boolean>(() => isAdminPath());
+  const [feedbackMode, setFeedbackMode] = useState<boolean>(() => isFeedbackPath());
   const [coldStart, setColdStart] = useState<ColdStartState>(() =>
     getInitialColdStartState(),
   );
@@ -120,6 +128,7 @@ export default function App(): React.ReactElement {
         return nextRoute;
       });
       setAdminMode(isAdminPath());
+      setFeedbackMode(isFeedbackPath());
     };
 
     window.addEventListener('popstate', handlePopState);
@@ -130,6 +139,7 @@ export default function App(): React.ReactElement {
 
   const handleNavigateToRoom = (roomId: string, code: string | null) => {
     setAdminMode(false);
+    setFeedbackMode(false);
     setRoomRoute({ roomId, code: code ?? '' });
     window.history.pushState(null, '', buildRoomPath(roomId, code));
   };
@@ -149,8 +159,16 @@ export default function App(): React.ReactElement {
 
   const handleGoHome = () => {
     setAdminMode(false);
+    setFeedbackMode(false);
     setRoomRoute(null);
     window.history.pushState(null, '', '/');
+  };
+
+  const handleBackFromFeedback = (returnPath: string) => {
+    setFeedbackMode(false);
+    setAdminMode(false);
+    window.history.pushState(null, '', returnPath || '/');
+    setRoomRoute(readRoomRoute());
   };
 
   if (coldStart.status === 'error') {
@@ -198,6 +216,12 @@ export default function App(): React.ReactElement {
     mainContent = (
       <Suspense fallback={<div className="min-h-dvh bg-bg" />}>
         <AdminPage onGoHome={handleGoHome} />
+      </Suspense>
+    );
+  } else if (feedbackMode) {
+    mainContent = (
+      <Suspense fallback={<div className="min-h-dvh bg-bg" />}>
+        <FeedbackPage onBackToExport={handleBackFromFeedback} onGoHome={handleGoHome} />
       </Suspense>
     );
   } else if (roomRoute?.roomId) {

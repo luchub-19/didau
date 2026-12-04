@@ -7,6 +7,7 @@ from app.domain.models.decision import DecisionSession, DecisionSwipe
 from app.domain.models.external_link import ExternalPlaceLink
 from app.domain.models.member import Member
 from app.domain.models.place import Place
+from app.domain.models.product_feedback import ProductFeedback
 from app.domain.models.review import PlaceReview
 from app.domain.models.room import Room
 from app.domain.models.room_history import RoomHistory
@@ -27,6 +28,7 @@ __all__ = [
     "Member",
     "Place",
     "PlaceReview",
+    "ProductFeedback",
     "Room",
     "RoomHistory",
     "RoomMessage",

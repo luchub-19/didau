@@ -299,6 +299,14 @@ function registerRouteArrowImages(map: MapLibreMap, c: RoutePalette): void {
   }
 }
 
+const lineOffsetExpr: import('maplibre-gl').ExpressionSpecification = [
+  'match',
+  ['get', 'kind'],
+  'mine-to',
+  -5.2,
+  0,
+];
+
 function install(map: MapLibreMap): void {
   if (map.getSource(ALGO_ROUTE_SOURCE)) return;
   map.addSource(ALGO_ROUTE_SOURCE, { type: 'geojson', data: EMPTY });
@@ -315,7 +323,8 @@ function install(map: MapLibreMap): void {
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: {
         'line-color': c.casing,
-        'line-width': ['match', ['get', 'kind'], 'mine-home', 7.5, 9],
+        'line-width': ['match', ['get', 'kind'], 'mine-to', 7.4, 8],
+        'line-offset': lineOffsetExpr,
         'line-opacity': 0.92,
       },
     },
@@ -330,8 +339,9 @@ function install(map: MapLibreMap): void {
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: {
         'line-color': colorExpr(c),
-        'line-width': ['match', ['get', 'kind'], 'mine-home', 4.2, 5.4],
-        'line-opacity': ['match', ['get', 'kind'], 'mine-home', 0.92, 0.96],
+        'line-width': ['match', ['get', 'kind'], 'mine-to', 4.4, 4.8],
+        'line-offset': lineOffsetExpr,
+        'line-opacity': 0.96,
       },
     },
     before,
@@ -345,8 +355,9 @@ function install(map: MapLibreMap): void {
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': colorExpr(c),
-        'line-width': ['match', ['get', 'kind'], 'mine-home', 3, 3.6],
-        'line-opacity': ['match', ['get', 'kind'], 'mine-home', 0.8, 0.9],
+        'line-width': 3.4,
+        'line-offset': ['match', ['get', 'kind'], 'mine-to', -4.2, 0],
+        'line-opacity': 0.9,
         'line-dasharray': [2, 1.5],
       },
     },

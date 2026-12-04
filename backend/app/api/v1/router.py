@@ -8,6 +8,7 @@ from app.api.v1.auth import router as auth_router
 from app.api.v1.chat_images import router as chat_images_router
 from app.api.v1.conflicts import router as conflicts_router
 from app.api.v1.discussions import router as discussions_router
+from app.api.v1.feedback import router as feedback_router
 from app.api.v1.history import router as history_router
 from app.api.v1.locate import router as locate_router
 from app.api.v1.members import room_members_router
@@ -40,6 +41,7 @@ api_router.include_router(chat_images_router)
 api_router.include_router(history_router)
 api_router.include_router(auth_router)
 api_router.include_router(admin_router)
+api_router.include_router(feedback_router)
 
 
 def register_exception_handlers(app: FastAPI) -> None:
