@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 import { toast } from '../ui';
+import { buildRoomPath, isRoomCode } from '../../room/roomLink';
 
 export interface ShareRoomInput {
   roomId: string;
@@ -8,10 +9,13 @@ export interface ShareRoomInput {
   t: TFunction;
 }
 
-/** Link mời vào phòng, kèm mã để trang vào phòng tự điền. */
 export function buildInviteUrl(roomId: string, code: string): string {
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
-  return `${origin}/rooms/${roomId}?code=${code}`;
+  const path = buildRoomPath(roomId, code);
+  if (!isRoomCode(code)) {
+    return `${origin}${path}?${new URLSearchParams({ code })}`;
+  }
+  return `${origin}${path}`;
 }
 
 /**

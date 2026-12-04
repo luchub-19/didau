@@ -13,7 +13,7 @@ import type { TieBreakStrategyName } from '../../types';
 export interface CreateRoomModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: (roomId: string) => void;
+  onSuccess: (roomId: string, code: string) => void;
 }
 
 const FORM_ID = 'create-room-form';
@@ -93,7 +93,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
       saveProfile({ nickname, seed });
       onClose();
       toast.success(t('room.create.success'));
-      onSuccess(res.room.id);
+      onSuccess(res.room.id, res.room.code);
     } catch (err: unknown) {
       setErrors({ form: describeRoomError(err, t, 'room.create.errGeneric') });
     }

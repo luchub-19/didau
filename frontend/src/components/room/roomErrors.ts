@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next';
+import { parseRoomRoute } from '../../room/roomLink';
 
 /**
  * Chọn câu lỗi theo mã lỗi của server (không hiển thị nguyên văn message tiếng Việt).
@@ -23,9 +24,12 @@ export function describeRoomError(
   }
 }
 
-/** Lấy mã phòng 6 ký tự từ ô nhập: chấp nhận mã trần hoặc cả link mời (?code=XXXXXX). */
+/** Lấy mã phòng 6 ký tự từ ô nhập hoặc link mời. */
 export function normalizeRoomCode(raw: string): string {
-  const fromLink = raw.match(/[?&]code=([A-Za-z0-9]+)/);
-  const source = fromLink ? fromLink[1] : raw;
+  const relativeUrl = raw.trim().replace(/^https?:\/\/[^/?#]+/i, '');
+  const pathname = relativeUrl.split(/[?#]/, 1)[0];
+  const pathCode = parseRoomRoute(pathname)?.code;
+  const queryCode = raw.match(/[?&]code=([A-Za-z0-9]+)/)?.[1];
+  const source = pathCode || queryCode || raw;
   return source.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 6);
 }

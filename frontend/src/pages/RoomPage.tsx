@@ -18,7 +18,6 @@ import {
   Skeleton,
   ConfirmSheet,
   ArrowLeft,
-  Info,
   WarningCircle,
   toast,
 } from '../components/ui';
@@ -35,11 +34,11 @@ import {
   type MobileActivityTab,
 } from '../components/shell';
 import { MapPanel, SchedulePanel } from './room';
+import { RoomJoinPage } from './RoomJoinPage';
 import { PlaceForm } from '../components/places';
 import { ActivitiesPanel } from '../components/activities';
 import { FocusDiscussionModal, FocusDiscussionPanel } from '../components/discussion';
 import { AddScheduleItemModal } from '../components/schedule';
-import { JoinRoomModal } from '../components/room';
 import { OriginSetting } from '../components/algo/OriginSetting';
 import { hasMyOrigin } from '../room/origin';
 import { flyToPlace } from '../components/map/flyToPlace';
@@ -51,10 +50,12 @@ import { duration } from '../motion/tokens';
 
 export interface RoomPageProps {
   roomId: string;
+  inviteCode: string;
   onGoHome: () => void;
+  onJoinSuccess: (roomId: string, code: string) => void;
 }
 
-export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
+export const RoomPage: React.FC<RoomPageProps> = ({ roomId, inviteCode, onGoHome, onJoinSuccess }) => {
   const { t } = useTranslation();
   const { activeTab, setTab, openedFromGroupLink } = useRoomTab();
   // Một nguồn giai đoạn cho cả thanh đỉnh và bố cục (viewStep "xem lại" dùng chung)
@@ -140,7 +141,6 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
   const [isAddPlaceOpen, setIsAddPlaceOpen] = useState(false);
   const [addPlaceTargetActivityId, setAddPlaceTargetActivityId] = useState<string | null>(null);
   const [isAddScheduleOpen, setIsAddScheduleOpen] = useState(false);
-  const [isJoinOpen, setIsJoinOpen] = useState(true);
   const [rightTab, setRightTab] = useState<DesktopRightTab>('map');
   const [mobileTab, setMobileTab] = useState<MobileActivityTab>('activities');
 
@@ -454,59 +454,16 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, onGoHome }) => {
     );
   }
 
-  // Màn hình chưa tham gia phòng bằng EmptyState
   if (needsJoin) {
-    const codeFromLink =
-      typeof window !== 'undefined'
-        ? new URLSearchParams(window.location.search).get('code') ?? ''
-        : '';
-
     return (
-      <div className="min-h-dvh bg-bg flex flex-col">
-        <header className="bg-surface border-b border-line h-14 px-4 flex items-center">
-          <IconButton
-            icon={<ArrowLeft size={20} />}
-            aria-label={t('common.back')}
-            onClick={onGoHome}
-          />
-        </header>
-
-        <main className="flex-1 flex items-center justify-center p-4">
-          <EmptyState
-            icon={<Info size={28} className="text-accent-text" />}
-            title={t('room.notJoined.title')}
-            description={t('room.notJoined.desc')}
-            action={
-              <div className="flex gap-3">
-                <Button variant="secondary" onClick={onGoHome}>
-                  {t('common.back')}
-                </Button>
-                <Button variant="primary" onClick={() => setIsJoinOpen(true)}>
-                  {t('room.notJoined.enterCode')}
-                </Button>
-              </div>
-            }
-          />
-        </main>
-
-        <JoinRoomModal
-          isOpen={isJoinOpen}
-          onClose={() => setIsJoinOpen(false)}
-          onSuccess={(joinedRoomId) => {
-            // T5.4: đúng phòng đang mở ⇒ tải lại dữ liệu tại chỗ (không reload trang); mã phòng khác ⇒ chuyển trang
-            if (joinedRoomId === roomId) {
-              // Bỏ ?code= (đã vào rồi), giữ các tham số khác như ?tab=, ?place=
-              const url = new URL(window.location.href);
-              url.searchParams.delete('code');
-              window.history.replaceState(null, '', url.pathname + url.search + url.hash);
-              reload();
-            } else {
-              window.location.assign(`/rooms/${joinedRoomId}`);
-            }
-          }}
-          initialCode={codeFromLink}
-        />
-      </div>
+      <RoomJoinPage
+        code={inviteCode}
+        onGoHome={onGoHome}
+        onSuccess={(joinedRoomId, code) => {
+          onJoinSuccess(joinedRoomId, code);
+          if (joinedRoomId === roomId) reload();
+        }}
+      />
     );
   }
 

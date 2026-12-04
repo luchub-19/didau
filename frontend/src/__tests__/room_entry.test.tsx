@@ -4,6 +4,10 @@ import { describe, it, expect } from 'vitest';
 import { loadProfile, saveProfile } from '../room/profileMemory';
 import '../i18n';
 import { JoinRoomModal } from '../components/room';
+import { normalizeRoomCode } from '../components/room/roomErrors';
+import { buildInviteUrl } from '../components/room/shareRoom';
+import { findSavedRoomSession, parseRoomRoute } from '../room/roomLink';
+import { tokenStorage } from '../services/storage/tokenStorage';
 import { vi as viLocale } from '../i18n/locales/vi';
 import { en } from '../i18n/locales/en';
 
@@ -27,6 +31,40 @@ function withFakeStorage(fn: () => void) {
     else delete g.localStorage;
   }
 }
+
+describe('Link mời vào phòng', () => {
+  const roomId = '2a876c44-29b4-4e81-8bc4-928b48431cf1';
+  const code = '5BJGY4';
+
+  it('tạo link ngắn và đọc mã từ đường dẫn hoặc ô nhập', () => {
+    const path = buildInviteUrl(roomId, code.toLowerCase());
+    expect(path).toBe('/rooms/5BJGY4');
+    expect(parseRoomRoute(path, '?tab=schedule')).toEqual({ roomId: null, code });
+    expect(normalizeRoomCode('https://example.com/rooms/5bjgy4?tab=schedule#plan')).toBe(code);
+  });
+
+  it('vẫn đọc link UUID và tham số code cũ', () => {
+    expect(parseRoomRoute(`/rooms/${roomId}`, `?code=${code}&tab=schedule`)).toEqual({ roomId, code });
+    expect(normalizeRoomCode(`https://example.com/rooms/${roomId}?code=${code}`)).toBe(code);
+  });
+
+  it('chỉ khôi phục phiên đã lưu đúng mã phòng', () => {
+    tokenStorage.clearAll();
+    try {
+      tokenStorage.setToken('active-token');
+      tokenStorage.setRoomId('active-room');
+      tokenStorage.setRoomCode('AD7XYZ');
+      expect(findSavedRoomSession('AD7XYZ')).toEqual({ roomId: 'active-room', memberToken: 'active-token' });
+      expect(findSavedRoomSession(code)).toBeUndefined();
+
+      tokenStorage.addRecentRoom({ roomId, roomCode: code, roomTitle: 'Đi chơi', memberToken: 'saved-token' }, 'user-1');
+      expect(findSavedRoomSession(code, 'user-1')).toMatchObject({ roomId, memberToken: 'saved-token' });
+      expect(findSavedRoomSession(code, 'user-2')).toBeUndefined();
+    } finally {
+      tokenStorage.clearAll();
+    }
+  });
+});
 
 describe('profileMemory', () => {
   it('lưu rồi đọc lại biệt danh + nhân vật (cắt 30 ký tự, bỏ khoảng trắng)', () =>

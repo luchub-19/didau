@@ -11,7 +11,7 @@ import { LandingPage } from '../landing/LandingPage';
 import { HOME_MODAL_INITIAL, homeModalReducer } from '../landing/shell/ctaState';
 
 export interface HomePageProps {
-  onNavigateToRoom: (roomId: string) => void;
+  onNavigateToRoom: (roomId: string, code: string | null) => void;
 }
 
 /**
@@ -36,11 +36,11 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToRoom }) => {
       tokenStorage.setToken(entry.memberToken);
       tokenStorage.setRoomId(entry.roomId);
       tokenStorage.setRoomCode(entry.roomCode);
-      onNavigateToRoom(entry.roomId);
+      onNavigateToRoom(entry.roomId, entry.roomCode);
       return;
     }
     if (entry.roomId && tokenStorage.hasToken() && tokenStorage.getRoomId() === entry.roomId) {
-      onNavigateToRoom(entry.roomId);
+      onNavigateToRoom(entry.roomId, entry.roomCode);
       return;
     }
     dispatch({ type: 'resume', code: entry.roomCode });
@@ -52,7 +52,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToRoom }) => {
       return;
     }
     if (savedRoomId && tokenStorage.hasToken()) {
-      onNavigateToRoom(savedRoomId);
+      onNavigateToRoom(savedRoomId, savedRoomCode);
       return;
     }
     dispatch({ type: 'resume', code: savedRoomCode });

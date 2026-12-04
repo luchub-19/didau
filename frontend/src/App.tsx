@@ -3,13 +3,16 @@ import { useTranslation } from 'react-i18next';
 import './i18n';
 import { Coffee, WarningCircle } from './components/ui/Icon';
 import { HomePage } from './pages/HomePage';
+import { RoomJoinPage } from './pages/RoomJoinPage';
 import { RoomPage } from './pages/RoomPage';
 import { coldStartManager, type ColdStartState } from './services/api/coldStart';
 import { authApi } from './services/api/authApi';
+import { tokenStorage } from './services/storage/tokenStorage';
 import { useAuthStore } from './store/useAuthStore';
 import { Button, ToastViewport, toast } from './components/ui';
 import { StyleGuide } from './dev/StyleGuide';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { buildRoomPath, findSavedRoomSession, parseRoomRoute, type RoomRoute } from './room/roomLink';
 
 const AdminPage = React.lazy(() => import('./pages/AdminPage'));
 
@@ -19,15 +22,9 @@ function isAdminPath(): boolean {
   return path === '/admin' || path.startsWith('/admin/');
 }
 
-function parseRoomIdFromPath(): string | null {
+function readRoomRoute(): RoomRoute | null {
   if (typeof window === 'undefined') return null;
-  const path = window.location.pathname;
-  // Khớp /rooms/:id hoặc /room/:id
-  const match = path.match(/^\/rooms?\/([a-zA-Z0-9_-]+)/);
-  if (match && match[1]) {
-    return match[1];
-  }
-  return null;
+  return parseRoomRoute(window.location.pathname, window.location.search);
 }
 
 function getInitialColdStartState(): ColdStartState {
@@ -41,13 +38,24 @@ function getInitialColdStartState(): ColdStartState {
 
 export default function App(): React.ReactElement {
   const { t } = useTranslation();
-  const [currentRoomId, setCurrentRoomId] = useState<string | null>(() =>
-    parseRoomIdFromPath(),
-  );
+  const [roomRoute, setRoomRoute] = useState(readRoomRoute);
   const [adminMode, setAdminMode] = useState<boolean>(() => isAdminPath());
   const [coldStart, setColdStart] = useState<ColdStartState>(() =>
     getInitialColdStartState(),
   );
+  const userId = useAuthStore((state) => state.user?.id);
+  const unresolvedCode = roomRoute?.roomId === null ? roomRoute.code : '';
+  const savedRoom = unresolvedCode ? findSavedRoomSession(unresolvedCode, userId) : undefined;
+  const savedRoomId = savedRoom?.roomId;
+  const savedToken = savedRoom?.memberToken;
+
+  useEffect(() => {
+    if (!savedRoomId || !savedToken) return;
+    tokenStorage.setToken(savedToken);
+    tokenStorage.setRoomId(savedRoomId);
+    tokenStorage.setRoomCode(unresolvedCode);
+    setRoomRoute({ roomId: savedRoomId, code: unresolvedCode });
+  }, [savedRoomId, savedToken, unresolvedCode]);
 
   useEffect(() => {
     const unsub = coldStartManager.subscribe(setColdStart);
@@ -103,7 +111,14 @@ export default function App(): React.ReactElement {
 
   useEffect(() => {
     const handlePopState = () => {
-      setCurrentRoomId(parseRoomIdFromPath());
+      const nextRoute = readRoomRoute();
+      setRoomRoute((current) => {
+        // Các tab trong cùng phòng cũng dùng lịch sử trình duyệt.
+        if (nextRoute && !nextRoute.roomId && current?.roomId && nextRoute.code === current.code.toUpperCase()) {
+          return current;
+        }
+        return nextRoute;
+      });
       setAdminMode(isAdminPath());
     };
 
@@ -113,15 +128,28 @@ export default function App(): React.ReactElement {
     };
   }, []);
 
-  const handleNavigateToRoom = (roomId: string) => {
+  const handleNavigateToRoom = (roomId: string, code: string | null) => {
     setAdminMode(false);
-    setCurrentRoomId(roomId);
-    window.history.pushState(null, '', `/rooms/${roomId}`);
+    setRoomRoute({ roomId, code: code ?? '' });
+    window.history.pushState(null, '', buildRoomPath(roomId, code));
+  };
+
+  const handleJoinFromLink = (roomId: string, code: string) => {
+    if (roomRoute?.roomId !== roomId && roomRoute?.code.toUpperCase() !== code.toUpperCase()) {
+      handleNavigateToRoom(roomId, code);
+      return;
+    }
+
+    const url = new URL(window.location.href);
+    url.pathname = buildRoomPath(roomId, code);
+    url.searchParams.delete('code');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    setRoomRoute({ roomId, code });
   };
 
   const handleGoHome = () => {
     setAdminMode(false);
-    setCurrentRoomId(null);
+    setRoomRoute(null);
     window.history.pushState(null, '', '/');
   };
 
@@ -172,8 +200,20 @@ export default function App(): React.ReactElement {
         <AdminPage onGoHome={handleGoHome} />
       </Suspense>
     );
-  } else if (currentRoomId) {
-    mainContent = <RoomPage roomId={currentRoomId} onGoHome={handleGoHome} />;
+  } else if (roomRoute?.roomId) {
+    mainContent = (
+      <RoomPage
+        key={roomRoute.roomId}
+        roomId={roomRoute.roomId}
+        inviteCode={roomRoute.code}
+        onGoHome={handleGoHome}
+        onJoinSuccess={handleJoinFromLink}
+      />
+    );
+  } else if (roomRoute) {
+    mainContent = savedRoom ? <div className="min-h-dvh bg-bg" /> : (
+      <RoomJoinPage key={roomRoute.code} code={roomRoute.code} onGoHome={handleGoHome} onSuccess={handleJoinFromLink} />
+    );
   } else {
     mainContent = <HomePage onNavigateToRoom={handleNavigateToRoom} />;
   }

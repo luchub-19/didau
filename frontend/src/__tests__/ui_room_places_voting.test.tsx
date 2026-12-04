@@ -363,7 +363,7 @@ describe('Page Integration & App Routing', () => {
 
   it('RoomPage render trạng thái loading ban đầu khi chưa mount', () => {
     const html = renderToStaticMarkup(
-      <RoomPage roomId={mockRoom.id} onGoHome={() => {}} />,
+      <RoomPage roomId={mockRoom.id} inviteCode={mockRoom.code} onGoHome={() => {}} onJoinSuccess={() => {}} />,
     );
 
     expect(html).toContain('Đang tải dữ liệu chuyến đi...');

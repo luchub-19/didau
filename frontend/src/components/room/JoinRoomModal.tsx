@@ -9,7 +9,7 @@ import { loadProfile, saveProfile } from '../../room/profileMemory';
 export interface JoinRoomModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: (roomId: string) => void;
+  onSuccess: (roomId: string, code: string) => void;
   initialCode?: string;
 }
 
@@ -75,7 +75,7 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({
       });
       saveProfile({ nickname, seed });
       onClose();
-      onSuccess(res.room.id);
+      onSuccess(res.room.id, res.room.code);
     } catch (err: unknown) {
       const code = (err as { code?: string } | null)?.code;
       const message = describeRoomError(err, t, 'room.join.errGeneric');
