@@ -5,7 +5,8 @@ export interface BrandEntry {
   file: string;
   thumb: string;
   name: string;
-  qid: string;
+  /** Q-id Wikidata; null khi ảnh được chọn tay (`brand_wikidata.json` mục `file`). */
+  qid?: string | null;
   author: string;
   license: string;
   license_url?: string | null;

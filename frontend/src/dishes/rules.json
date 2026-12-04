@@ -1,0 +1,481 @@
+{
+ "_": "Luật đoán món theo tên quán (frontend/src/dishes/dishes.ts). Thứ tự = độ ưu tiên: món cụ thể trước món chung (bún bò trước bún, bánh mì trước mì, cơm tấm trước cơm). vi = cụm CÓ dấu (tên toàn ASCII thì so bản bỏ dấu, trừ ASCII_DENY); en = cụm tiếng Anh / tên riêng, luôn so bản bỏ dấu. Để ở JSON vì i18n_guard cấm chữ có dấu trong mã nguồn.",
+ "rules": [
+  {
+   "key": "tiec-cuoi",
+   "vi": [
+    "tiệc cưới",
+    "trung tâm hội nghị",
+    "nhà hàng tiệc",
+    "hội nghị tiệc"
+   ],
+   "en": [
+    "wedding",
+    "convention center"
+   ]
+  },
+  {
+   "key": "bun-bo",
+   "vi": [
+    "bún bò"
+   ]
+  },
+  {
+   "key": "bun-dau",
+   "vi": [
+    "bún đậu"
+   ]
+  },
+  {
+   "key": "bun-cha",
+   "vi": [
+    "bún chả"
+   ]
+  },
+  {
+   "key": "bun-rieu",
+   "vi": [
+    "bún riêu"
+   ]
+  },
+  {
+   "key": "bun-mam",
+   "vi": [
+    "bún mắm",
+    "lẩu mắm"
+   ]
+  },
+  {
+   "key": "bun-thit-nuong",
+   "vi": [
+    "bún thịt nướng",
+    "bún thịt",
+    "bún"
+   ]
+  },
+  {
+   "key": "com-tam",
+   "vi": [
+    "cơm tấm"
+   ],
+   "en": [
+    "broken rice"
+   ]
+  },
+  {
+   "key": "com-ga",
+   "vi": [
+    "cơm gà"
+   ],
+   "en": [
+    "chicken rice"
+   ]
+  },
+  {
+   "key": "com-nieu",
+   "vi": [
+    "cơm niêu"
+   ]
+  },
+  {
+   "key": "chay",
+   "vi": [
+    "cơm chay",
+    "chay",
+    "thuần chay"
+   ],
+   "en": [
+    "vegan",
+    "vegetarian"
+   ]
+  },
+  {
+   "key": "com",
+   "vi": [
+    "cơm"
+   ]
+  },
+  {
+   "key": "banh-mi",
+   "vi": [
+    "bánh mì"
+   ],
+   "en": [
+    "banh mi",
+    "bread"
+   ]
+  },
+  {
+   "key": "pho",
+   "vi": [
+    "phở"
+   ]
+  },
+  {
+   "key": "hu-tieu",
+   "vi": [
+    "hủ tiếu",
+    "hủ tiu",
+    "hủ tíu"
+   ]
+  },
+  {
+   "key": "mi-quang",
+   "vi": [
+    "mì quảng",
+    "mỳ quảng"
+   ]
+  },
+  {
+   "key": "mi-cay",
+   "vi": [
+    "mì cay",
+    "mỳ cay"
+   ]
+  },
+  {
+   "key": "ramen",
+   "en": [
+    "ramen",
+    "udon"
+   ]
+  },
+  {
+   "key": "mi",
+   "vi": [
+    "mì",
+    "mỳ",
+    "sủi cảo",
+    "hoành thánh"
+   ],
+   "en": [
+    "noodle"
+   ]
+  },
+  {
+   "key": "banh-canh",
+   "vi": [
+    "bánh canh"
+   ]
+  },
+  {
+   "key": "chao",
+   "vi": [
+    "cháo"
+   ],
+   "en": [
+    "congee"
+   ]
+  },
+  {
+   "key": "banh-xeo",
+   "vi": [
+    "bánh xèo",
+    "bánh khọt"
+   ]
+  },
+  {
+   "key": "banh-cuon",
+   "vi": [
+    "bánh cuốn",
+    "bánh ướt"
+   ]
+  },
+  {
+   "key": "banh-trang",
+   "vi": [
+    "bánh tráng",
+    "ăn vặt"
+   ]
+  },
+  {
+   "key": "lau",
+   "vi": [
+    "lẩu"
+   ],
+   "en": [
+    "hotpot",
+    "hot pot",
+    "shabu"
+   ]
+  },
+  {
+   "key": "oc",
+   "vi": [
+    "ốc"
+   ],
+   "en": [
+    "snail"
+   ]
+  },
+  {
+   "key": "hai-san",
+   "vi": [
+    "hải sản",
+    "cua",
+    "ghẹ"
+   ],
+   "en": [
+    "seafood",
+    "crab"
+   ]
+  },
+  {
+   "key": "bbq",
+   "vi": [
+    "nướng",
+    "thịt nướng"
+   ],
+   "en": [
+    "bbq",
+    "barbecue",
+    "grill"
+   ]
+  },
+  {
+   "key": "ga-ran",
+   "vi": [
+    "gà rán"
+   ],
+   "en": [
+    "fried chicken",
+    "chicken"
+   ]
+  },
+  {
+   "key": "vit",
+   "vi": [
+    "vịt"
+   ]
+  },
+  {
+   "key": "de",
+   "vi": [
+    "dê"
+   ]
+  },
+  {
+   "key": "bo-ne",
+   "vi": [
+    "bò né",
+    "bít tết",
+    "bò bít"
+   ],
+   "en": [
+    "steak"
+   ]
+  },
+  {
+   "key": "nem-nuong",
+   "vi": [
+    "nem nướng",
+    "nem lụi"
+   ]
+  },
+  {
+   "key": "pizza",
+   "en": [
+    "pizza",
+    "pizzeria"
+   ]
+  },
+  {
+   "key": "sushi",
+   "vi": [
+    "nhật bản"
+   ],
+   "en": [
+    "sushi",
+    "sashimi",
+    "izakaya",
+    "omakase",
+    "japanese"
+   ]
+  },
+  {
+   "key": "burger",
+   "en": [
+    "burger",
+    "hamburger"
+   ]
+  },
+  {
+   "key": "han-quoc",
+   "vi": [
+    "hàn quốc"
+   ],
+   "en": [
+    "korean",
+    "kimbap",
+    "tokbokki",
+    "tteokbokki"
+   ]
+  },
+  {
+   "key": "dimsum",
+   "vi": [
+    "há cảo",
+    "dimsum"
+   ],
+   "en": [
+    "dim sum",
+    "dimsum"
+   ]
+  },
+  {
+   "key": "buffet",
+   "en": [
+    "buffet"
+   ]
+  },
+  {
+   "key": "bia",
+   "vi": [
+    "bia",
+    "nhậu",
+    "bia hơi"
+   ],
+   "en": [
+    "beer",
+    "pub",
+    "brewery",
+    "craft"
+   ]
+  },
+  {
+   "key": "che",
+   "vi": [
+    "chè",
+    "tàu hũ",
+    "sữa chua"
+   ]
+  },
+  {
+   "key": "kem",
+   "vi": [
+    "kem"
+   ],
+   "en": [
+    "ice cream",
+    "gelato"
+   ]
+  },
+  {
+   "key": "banh-ngot",
+   "vi": [
+    "bánh kem",
+    "tiệm bánh",
+    "lò bánh",
+    "bánh ngọt"
+   ],
+   "en": [
+    "bakery",
+    "cake",
+    "bakehouse"
+   ]
+  },
+  {
+   "key": "tra-sua",
+   "vi": [
+    "trà sữa",
+    "trà chanh",
+    "hồng trà"
+   ],
+   "en": [
+    "milk tea",
+    "bubble tea",
+    "boba"
+   ]
+  },
+  {
+   "key": "sinh-to",
+   "vi": [
+    "sinh tố",
+    "nước ép",
+    "nước mía",
+    "trái cây"
+   ],
+   "en": [
+    "juice",
+    "smoothie"
+   ]
+  },
+  {
+   "key": "ca-phe",
+   "vi": [
+    "cà phê",
+    "cafe",
+    "café",
+    "cafê",
+    "caphe"
+   ],
+   "en": [
+    "coffee",
+    "cafe",
+    "caffe",
+    "cf"
+   ]
+  },
+  {
+   "key": "tra",
+   "vi": [
+    "trà",
+    "phòng trà"
+   ],
+   "en": [
+    "tea"
+   ]
+  },
+  {
+   "key": "cocktail",
+   "en": [
+    "bar",
+    "lounge",
+    "cocktail",
+    "rooftop",
+    "wine"
+   ]
+  },
+  {
+   "key": "karaoke",
+   "en": [
+    "karaoke"
+   ]
+  },
+  {
+   "key": "rap-phim",
+   "vi": [
+    "rạp phim",
+    "rạp chiếu phim"
+   ],
+   "en": [
+    "cinema",
+    "cinemas",
+    "cgv",
+    "lotte cinema",
+    "galaxy"
+   ]
+  },
+  {
+   "key": "sieu-thi",
+   "vi": [
+    "siêu thị"
+   ],
+   "en": [
+    "mart",
+    "supermarket"
+   ]
+  },
+  {
+   "key": "trung-tam-thuong-mai",
+   "vi": [
+    "trung tâm thương mại"
+   ],
+   "en": [
+    "mall",
+    "plaza",
+    "vincom"
+   ]
+  }
+ ]
+}

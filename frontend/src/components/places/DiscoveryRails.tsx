@@ -19,6 +19,7 @@ import type { PeerMap } from '../../stage/presence/rules';
 import type { GroupCenterResponse, Poi } from '../../types';
 import { COLLECTION_CODES, type CollectionCode } from '../../room/curated';
 import { useBrandData } from '../../brands/useBrandData';
+import { useDishData } from '../../dishes/useDishData';
 import { useCuratedData } from '../../room/useCuratedData';
 import {
   collectionItems,
@@ -130,6 +131,7 @@ export const DiscoveryRails: React.FC<DiscoveryRailsProps> = ({
   const lang = useLanguage().lang;
   const data = useCuratedData();
   const brands = useBrandData();
+  const dishes = useDishData();
   const storePois = useMapStore((s) => s.poisById);
   const storePeers = usePresenceStore((s) => s.peers);
   const storeNearby = useNearbyPois(room);
@@ -162,6 +164,7 @@ export const DiscoveryRails: React.FC<DiscoveryRailsProps> = ({
       name={it.name}
       category={it.category}
       thumb={it.thumb}
+      illustration={it.illustration}
       lat={it.lat}
       lng={it.lng}
       meta={metaFor(it)}
@@ -177,17 +180,18 @@ export const DiscoveryRails: React.FC<DiscoveryRailsProps> = ({
   const nearbyItems = useMemo(
     () =>
       centerPoint && groupCenter
-        ? groupNearbyItems(groupCenter.nearby_pois, centerPoint, data, undefined, brands)
-        : nearby.pois.map((p) => itemFromPoi(p, nearby.origin, data, brands)),
-    [centerPoint, groupCenter, nearby.pois, nearby.origin, data, brands],
+        ? groupNearbyItems(groupCenter.nearby_pois, centerPoint, data, undefined, brands, dishes)
+        : nearby.pois.map((p) => itemFromPoi(p, nearby.origin, data, brands, dishes)),
+    [centerPoint, groupCenter, nearby.pois, nearby.origin, data, brands, dishes],
   );
 
   // Dải 2 — bộ sưu tập (chip chủ đề)
   const collections = useMemo(() => nonEmptyCollections(COLLECTION_CODES, data), [data]);
   const activeCollection = collection && collections.includes(collection) ? collection : (collections[0] ?? null);
   const collectionList = useMemo(
-    () => (activeCollection ? collectionItems(activeCollection, refOrigin, data, poisById) : []),
-    [activeCollection, refOrigin, data, poisById],
+    () =>
+      activeCollection ? collectionItems(activeCollection, refOrigin, data, poisById, undefined, brands, dishes) : [],
+    [activeCollection, refOrigin, data, poisById, brands, dishes],
   );
 
   // Dải 3 — hợp giờ và ngân sách (quán tuyển chọn + quán đã tải từ bản đồ)
@@ -195,12 +199,12 @@ export const DiscoveryRails: React.FC<DiscoveryRailsProps> = ({
     if (!data) return [];
     const byKey = new Map<string, DiscoveryItem>();
     for (const e of data.places) {
-      const it = itemFromCurated(e, refOrigin, data, poisById);
+      const it = itemFromCurated(e, refOrigin, data, poisById, brands, dishes);
       byKey.set(it.key, it);
     }
     for (const it of nearbyItems) if (!byKey.has(it.key)) byKey.set(it.key, it);
     return fitsRoomAndBudget([...byKey.values()], room, undefined, spentOnPlan);
-  }, [data, refOrigin, poisById, nearbyItems, room, spentOnPlan]);
+  }, [data, refOrigin, poisById, nearbyItems, room, spentOnPlan, brands, dishes]);
 
   // Dải 4 — nhóm đang để ý
   const watching = useMemo(
@@ -297,21 +301,25 @@ export const DiscoveryRails: React.FC<DiscoveryRailsProps> = ({
       {/* 4. Nhóm đang để ý — chỉ khi có ≥2 người online và có quán đang được xem */}
       {watching.items.length > 0 && (
         <Rail testId="rail-watching" title={t('discovery.rail.watching')}>
-          {watching.items.map((w) => (
-            <DiscoveryCard
-              key={w.place.id}
-              name={w.place.name}
-              category={w.place.category}
-              thumb={placeThumb(w.place, data, brands).src}
-              lat={w.place.latitude}
-              lng={w.place.longitude}
-              meta={w.place.address || t((CATEGORY_METADATA[w.place.category] ?? CATEGORY_METADATA.OTHER).labelKey)}
-              added
-              onOpen={() => onOpenPlace(w.place)}
-              viewers={w.shown}
-              extraViewers={w.extra}
-            />
-          ))}
+          {watching.items.map((w) => {
+            const th = placeThumb(w.place, data, brands, dishes);
+            return (
+              <DiscoveryCard
+                key={w.place.id}
+                name={w.place.name}
+                category={w.place.category}
+                thumb={th.src}
+                illustration={Boolean(th.dish)}
+                lat={w.place.latitude}
+                lng={w.place.longitude}
+                meta={w.place.address || t((CATEGORY_METADATA[w.place.category] ?? CATEGORY_METADATA.OTHER).labelKey)}
+                added
+                onOpen={() => onOpenPlace(w.place)}
+                viewers={w.shown}
+                extraViewers={w.extra}
+              />
+            );
+          })}
         </Rail>
       )}
     </div>

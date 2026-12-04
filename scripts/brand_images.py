@@ -6,6 +6,8 @@
 Cần Pillow (Arch: `sudo pacman -S python-pillow`, hoặc venv + `pip install pillow`). Không cần thư viện nào khác.
 
 Các bước (mỗi thương hiệu có ≥ N chi nhánh trong snapshot `places_{hcm,hn}.json.gz`, mặc định N = 3):
+  0. Ghi đè ảnh tay: `brand_wikidata.json` mục `file` (brand_key → tên tệp Commons đã xem bằng mắt, thường là mặt tiền
+     chi nhánh ở VN) thắng mọi bước dưới, không cần Q-id. Dùng cho chuỗi lớn mà Wikidata không có P18 hợp lệ.
   1. Q-id Wikidata: ghi đè tay `scripts/brand_wikidata.json` > thẻ OSM `brand:wikidata` (một truy vấn Overpass, bỏ phiếu theo
      `brand_key`; kết quả giữ ở cache-dir). Snapshot không mang Q-id nên KHÔNG phải dựng lại snapshot (lệch có chủ ý so với PLAN §4.3).
   2. P18 (hình ảnh) của Q-id — KHÔNG lấy P154 (logo). Mỗi giá trị P18 (ưu tiên rank "preferred") được thử lần lượt.
@@ -305,7 +307,8 @@ def main() -> int:
     ov = json.loads(OVERRIDES.read_text(encoding="utf-8")) if OVERRIDES.exists() else {}
     qids = {} if args.no_overpass else overpass_qids(f, brand_key_fn)
     qids.update(ov.get("qid", {}))  # ghi đè tay thắng
-    skip = set(ov.get("skip", []))
+    files_ov: dict[str, str] = {k: v.removeprefix("File:") for k, v in ov.get("file", {}).items()}
+    skip = set(ov.get("skip", [])) - set(files_ov)  # có ảnh chọn tay thì không còn lý do bỏ
 
     manifest = {"version": 1, "brands": {}}
     if MANIFEST.exists():
@@ -314,19 +317,30 @@ def main() -> int:
     for key in skip:  # `skip` thắng cả mục đã có trong manifest
         kept.pop(key, None)
 
-    todo = {k: v for k, v in brands.items() if k not in skip and qids.get(k) and (args.refresh or k not in kept)}
-    p18 = wikidata_p18(f, sorted({qids[k] for k in todo}))
+    def stale(k: str) -> bool:  # ảnh chọn tay đổi tệp → làm lại dù đã có trong manifest
+        return k in files_ov and not str(kept.get(k, {}).get("source_url") or "").endswith(
+            urllib.parse.quote(files_ov[k].replace(" ", "_"))
+        )
+
+    todo = {
+        k: v
+        for k, v in brands.items()
+        if k not in skip and (qids.get(k) or k in files_ov) and (args.refresh or k not in kept or stale(k))
+    }
+    p18 = wikidata_p18(f, sorted({qids[k] for k in todo if k not in files_ov}))
 
     reasons: Counter = Counter()
-    unresolved = [k for k in brands if k not in skip and not qids.get(k)]
-    # nhiều brand_key (biến thể tên) có thể cùng một Q-id → một ảnh, đặt tên theo brand_key đông chi nhánh nhất
+    unresolved = [k for k in brands if k not in skip and not qids.get(k) and k not in files_ov]
+    # nhiều brand_key (biến thể tên) có thể cùng một Q-id (hoặc cùng tệp chọn tay) → một ảnh, đặt tên theo brand_key đông chi nhánh nhất
     groups: dict[str, list[str]] = {}
     for key in todo:  # `brands` đã xếp theo số chi nhánh giảm dần
-        groups.setdefault(qids[key], []).append(key)
+        groups.setdefault(f"file:{files_ov[key]}" if key in files_ov else qids[key], []).append(key)
     done: list[str] = []
-    for qid, keys in groups.items():
+    for group, keys in groups.items():
         canon = keys[0]
-        files = p18.get(qid, [])
+        manual = group.startswith("file:")
+        qid = qids.get(canon) if manual else group
+        files = [group.removeprefix("file:")] if manual else p18.get(qid, [])
         if not files:
             reasons["Wikidata không có P18"] += 1
             continue
@@ -344,7 +358,7 @@ def main() -> int:
         if not chosen:
             continue
         name, entry = chosen
-        print(f"  {canon:28s} {qid:11s} {name} · {entry['license']} · {entry['author'][:40]}"
+        print(f"  {canon:28s} {qid or '(tay)':11s} {name} · {entry['license']} · {entry['author'][:40]}"
               + (f"  (+{len(keys) - 1} biến thể)" if len(keys) > 1 else ""))
         download = entry.pop("download")
         if not args.dry_run:

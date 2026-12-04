@@ -1,7 +1,8 @@
 // Logic thuần cho thẻ quán ngang (PlaceRow), thanh "x/y đã chọn" và khối hoà phiếu (DESIGN gđ5 §5, §8).
 // Không đụng store/React để test được bằng dữ liệu giả.
 import type { Member, Place, PlaceCategory, Room } from '../types';
-import { brandPhoto, brandsLoaded, type BrandData, type BrandPhoto } from '../brands/brands';
+import { brandPhoto, brandsLoaded, matchBrandKeyByName, type BrandData, type BrandPhoto } from '../brands/brands';
+import { dishPhoto, dishesLoaded, type DishData, type DishPhoto } from '../dishes/dishes';
 import {
   curatedLoaded,
   curatedPhotos,
@@ -111,6 +112,8 @@ export interface PlaceThumb {
   brand?: BrandPhoto;
   /** T-119: `src` là ảnh nguồn mở của đúng quán (tầng 2, Commons); ghi công hiện ở trang chi tiết. */
   open?: true;
+  /** Tầng 3b: `src` là ảnh MINH HOẠ theo món/loại quán (không phải ảnh quán) → thẻ hiện nhãn "Minh hoạ". */
+  dish?: DishPhoto;
 }
 
 /** Toạ độ cho bản đồ thu nhỏ: chỉ khi chưa có ảnh thật và có đủ lat/lng (0,0 coi như thiếu). */
@@ -127,19 +130,24 @@ export function mapThumbTarget(
 
 /**
  * Ảnh thu nhỏ theo thứ tự tầng (PLAN gđ10 §4.1): ảnh tuyển chọn (T-71 nối, dữ liệu T-70) khi `loadCurated()` đã xong và
- * quán khớp + có ảnh → ảnh nguồn mở của đúng quán (T-119, theo `external_id`, nạp cùng bộ tuyển chọn) → ảnh đại diện thương hiệu (T-118, quán có `brand_key` và thương hiệu có ảnh hợp lệ) → bản đồ thu nhỏ
+ * quán khớp + có ảnh → ảnh nguồn mở của đúng quán (T-119, theo `external_id`, nạp cùng bộ tuyển chọn) → ảnh đại diện thương hiệu (T-118, theo `brand_key` hoặc tên) → ảnh minh hoạ theo món (`dishes/`) → bản đồ thu nhỏ
  * (`map`, T-117) nếu có toạ độ → minh hoạ danh mục. Chưa nạp xong thì rơi xuống tầng dưới (thẻ vẽ lại khi có dữ liệu).
  */
 export function placeThumb(
-  place: Pick<Place, 'category'> & Partial<Pick<Place, 'name' | 'external_id' | 'latitude' | 'longitude' | 'brand_key'>>,
+  place: Pick<Place, 'category'> &
+    Partial<Pick<Place, 'name' | 'external_id' | 'latitude' | 'longitude' | 'brand_key' | 'cuisine'>> & {
+      kind?: string | null;
+    },
   data: CuratedData | null = curatedLoaded(),
   brands: BrandData | null = brandsLoaded(),
+  dishes: DishData | null = dishesLoaded(),
 ): PlaceThumb {
   const entry = data ? findCurated({ ...place, name: place.name ?? '' }, data) : null;
   const first = entry ? curatedPhotos(entry, data)[0] : undefined;
   const open = first ? undefined : openPhotos(place.external_id, data)[0];
-  const brand = first || open ? null : brandPhoto(place.brand_key, brands);
-  const src = first?.thumb ?? open?.thumb ?? brand?.thumb ?? null;
+  const brand = first || open ? null : placeBrandPhoto(place, brands);
+  const dish = first || open || brand ? null : dishPhoto(place, dishes);
+  const src = first?.thumb ?? open?.thumb ?? brand?.thumb ?? dish?.thumb ?? null;
   const out: PlaceThumb = {
     src,
     category: place.category,
@@ -147,7 +155,19 @@ export function placeThumb(
   };
   if (open) out.open = true;
   if (brand) out.brand = brand;
+  if (dish) out.dish = dish;
   return out;
+}
+
+/**
+ * Ảnh thương hiệu theo `brand_key`, thiếu khoá thì đoán theo tên (ranh giới từ, `matchBrandKeyByName`): snapshot có nhiều
+ * chi nhánh chuỗi không mang `brand_key` (VD 98 quán tên "Co.op…" chỉ 16 có khoá).
+ */
+export function placeBrandPhoto(
+  place: { name?: string | null; brand_key?: string | null },
+  brands: BrandData | null = brandsLoaded(),
+): BrandPhoto | null {
+  return brandPhoto(place.brand_key, brands) ?? brandPhoto(matchBrandKeyByName(place.name, brands), brands);
 }
 
 // ── Người đã chọn ───────────────────────────────────────────────────────────────────────────────

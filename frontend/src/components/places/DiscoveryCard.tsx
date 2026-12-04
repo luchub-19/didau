@@ -15,6 +15,8 @@ export interface DiscoveryCardProps {
   category: PlaceCategory;
   /** Ảnh thu nhỏ thật; null → bản đồ thu nhỏ quanh quán (nếu có toạ độ), rồi ô minh hoạ theo danh mục. */
   thumb: string | null;
+  /** `thumb` là ảnh minh hoạ theo món, không phải ảnh quán → nhãn "Minh hoạ" ở góc dưới ảnh. */
+  illustration?: boolean;
   /** Toạ độ quán cho bản đồ thu nhỏ (T-117); thiếu thì chỉ có minh hoạ. */
   lat?: number | null;
   lng?: number | null;
@@ -39,6 +41,7 @@ export const DiscoveryCard: React.FC<DiscoveryCardProps> = ({
   name,
   category,
   thumb,
+  illustration = false,
   lat,
   lng,
   meta,
@@ -70,13 +73,21 @@ export const DiscoveryCard: React.FC<DiscoveryCardProps> = ({
         <span
           ref={mapThumb.ref}
           aria-hidden="true"
-          data-thumb={thumb ? 'photo' : mapThumb.src ? 'map' : 'icon'}
-          className={`flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-t-card ${cat.bg} ${cat.text}`}
+          data-thumb={thumb ? (illustration ? 'dish' : 'photo') : mapThumb.src ? 'map' : 'icon'}
+          className={`relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-t-card ${cat.bg} ${cat.text}`}
         >
           {src ? (
             <img src={src} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
           ) : (
             <Icon size={36} weight="duotone" />
+          )}
+          {thumb && illustration && (
+            <span
+              data-testid="discovery-illustration"
+              className="absolute bottom-2 left-2 rounded-chip bg-surface px-2 py-0.5 text-caption font-semibold text-ink-2"
+            >
+              {t('discovery.illustration')}
+            </span>
           )}
         </span>
         <span className="block px-3 pb-3 pt-2.5">

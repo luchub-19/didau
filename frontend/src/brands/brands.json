@@ -11,6 +11,46 @@
    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
    "source_url": "https://commons.wikimedia.org/wiki/File:BaskinRobbinsMelrose.jpg"
   },
+  "burger-king": {
+   "file": "burger-king.webp",
+   "thumb": "burger-king.thumb.webp",
+   "name": "Burger King",
+   "qid": null,
+   "author": "Christophe95",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Burger_King_in_Hanoi.jpg"
+  },
+  "cgv-cinemas-vietnam": {
+   "file": "rap-chieu-phim-cgv.webp",
+   "thumb": "rap-chieu-phim-cgv.thumb.webp",
+   "name": "CGV Cinemas Vietnam",
+   "qid": "Q135400010",
+   "author": "XxxNMTxxx",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:CGV_Aeon_Canary.jpg"
+  },
+  "co-op": {
+   "file": "co-op.webp",
+   "thumb": "co-op.thumb.webp",
+   "name": "Co-op",
+   "qid": null,
+   "author": "trungydang",
+   "license": "CC BY 3.0",
+   "license_url": "https://creativecommons.org/licenses/by/3.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Sieu_thi_Co_opmart,_Cong_Quynh,_Pham_ngu_lao,_hcmvn_-_panoramio.jpg"
+  },
+  "cong-caphe": {
+   "file": "cong-caphe.webp",
+   "thumb": "cong-caphe.thumb.webp",
+   "name": "Cong Caphe",
+   "qid": "Q63864181",
+   "author": "CNEcija12345",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:C%E1%BB%99ng_C%C3%A0_Ph%C3%AA.jpg"
+  },
   "dairy-queen": {
    "file": "dairy-queen.webp",
    "thumb": "dairy-queen.thumb.webp",
@@ -20,6 +60,36 @@
    "license": "CC BY 2.0",
    "license_url": "https://creativecommons.org/licenses/by/2.0",
    "source_url": "https://commons.wikimedia.org/wiki/File:Dairy_Queen,_Key_West,_FL.jpg"
+  },
+  "domino-s-pizza": {
+   "file": "domino-s-pizza.webp",
+   "thumb": "domino-s-pizza.thumb.webp",
+   "name": "Domino's Pizza",
+   "qid": "Q839466",
+   "author": "Michael Barera",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Commerce_August_2015_24_(Domino%27s).jpg"
+  },
+  "dookki-vietnam": {
+   "file": "dookki-vietnam.webp",
+   "thumb": "dookki-vietnam.thumb.webp",
+   "name": "Dookki Vietnam",
+   "qid": null,
+   "author": "Zarate123",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Dookki_Philippines.jpg"
+  },
+  "galaxy-cinema": {
+   "file": "galaxy-cinema.webp",
+   "thumb": "galaxy-cinema.thumb.webp",
+   "name": "Galaxy Cinema",
+   "qid": null,
+   "author": "trungydang",
+   "license": "CC BY 3.0",
+   "license_url": "https://creativecommons.org/licenses/by/3.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Galaxy_cinema_Kinh_duong_Vuong,ph%C6%B0%E1%BB%9Dng_13,_Qu%E1%BA%ADn_6,_TPHCM,_Vi%E1%BB%87t_Nam_,24-07-16-Dyt_-_panoramio.jpg"
   },
   "gong-cha": {
    "file": "gong-cha.webp",
@@ -121,6 +191,16 @@
    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
    "source_url": "https://commons.wikimedia.org/wiki/File:Loving_Hut_in_Philadelphia.jpg"
   },
+  "manwah-taiwanese-hot-pot": {
+   "file": "manwah-taiwanese-hot-pot.webp",
+   "thumb": "manwah-taiwanese-hot-pot.thumb.webp",
+   "name": "Manwah - Taiwanese Hot Pot",
+   "qid": null,
+   "author": "Heeheemalu",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Manwah_Taiwanese_Hotpot_in_Vincom_Center,_Ho_Chi_Minh_City.jpg"
+  },
   "mcdonald-s": {
    "file": "mcdonald-s.webp",
    "thumb": "mcdonald-s.thumb.webp",
@@ -150,6 +230,26 @@
    "license": "CC BY-SA 3.0",
    "license_url": "http://creativecommons.org/licenses/by-sa/3.0/",
    "source_url": "https://commons.wikimedia.org/wiki/File:Pepper_Lunch.jpg"
+  },
+  "pho24": {
+   "file": "pho24.webp",
+   "thumb": "pho24.thumb.webp",
+   "name": "PHỞ24",
+   "qid": null,
+   "author": "Phương Huy",
+   "license": "CC0",
+   "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "source_url": "https://commons.wikimedia.org/wiki/File:T%C3%B4_ph%E1%BB%9F_b%C3%B2_t%C3%A1i_%E1%BB%9F_Q1_(Ph%E1%BB%9F_24)_ng25th9n2023_(1).jpg"
+  },
+  "phuc-long-coffee-tea": {
+   "file": "phuc-long-coffee-tea.webp",
+   "thumb": "phuc-long-coffee-tea.thumb.webp",
+   "name": "Phuc Long Coffee & Tea",
+   "qid": null,
+   "author": "Miyako Fujimiya",
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Phuc_Long_Coffee_and_Tea_in_CA,_USA.jpg"
   },
   "pizza-hut": {
    "file": "pizza-hut.webp",
@@ -191,6 +291,16 @@
    "license_url": "https://creativecommons.org/licenses/by/2.0",
    "source_url": "https://commons.wikimedia.org/wiki/File:Popeyes_Louisiana_Kitchen_(51195358373).jpg"
   },
+  "rap-chieu-phim-cgv": {
+   "file": "rap-chieu-phim-cgv.webp",
+   "thumb": "rap-chieu-phim-cgv.thumb.webp",
+   "name": "rạp chiếu phim CGV",
+   "qid": "Q135400010",
+   "author": "XxxNMTxxx",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:CGV_Aeon_Canary.jpg"
+  },
   "sieu-thi-winmart": {
    "file": "winmart.webp",
    "thumb": "winmart.thumb.webp",
@@ -201,6 +311,16 @@
    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
    "source_url": "https://commons.wikimedia.org/wiki/File:VinMart,_Tr%E1%BA%A7n_V%C4%83n_Lai,_H%C3%A0_N%E1%BB%99i_001.JPG"
   },
+  "starbucks": {
+   "file": "starbucks.webp",
+   "thumb": "starbucks.thumb.webp",
+   "name": "Starbucks",
+   "qid": null,
+   "author": "Stolbovsky",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Starbucks_Hanoi.jpg"
+  },
   "the-coffee-bean-tea-leaf": {
    "file": "the-coffee-bean-tea-leaf.webp",
    "thumb": "the-coffee-bean-tea-leaf.thumb.webp",
@@ -210,6 +330,26 @@
    "license": "CC BY-SA 2.0",
    "license_url": "https://creativecommons.org/licenses/by-sa/2.0",
    "source_url": "https://commons.wikimedia.org/wiki/File:Wikipedia_Wikimeetup1_Mumbai_The_Coffee_Bean_and_Tea_Leaf.jpg"
+  },
+  "the-pizza-company-vietnam": {
+   "file": "the-pizza-company-vietnam.webp",
+   "thumb": "the-pizza-company-vietnam.thumb.webp",
+   "name": "The Pizza Company Vietnam",
+   "qid": "Q2413520",
+   "author": "Sry85",
+   "license": "CC BY 3.0",
+   "license_url": "https://creativecommons.org/licenses/by/3.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:The_Pizza_Company_at_The_Mall_Tha-pra.jpg"
+  },
+  "tous-les-jours": {
+   "file": "tous-les-jours.webp",
+   "thumb": "tous-les-jours.thumb.webp",
+   "name": "Tous les Jours",
+   "qid": "Q3535609",
+   "author": "Windmemories",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:20211213_Tous_Les_Jours_at_Yoyo_Park.jpg"
   },
   "trung-nguyen": {
    "file": "trung-nguyen.webp",
@@ -240,6 +380,16 @@
    "license": "CC BY-SA 3.0",
    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
    "source_url": "https://commons.wikimedia.org/wiki/File:Trung_Nguyen_DAD_Airport.JPG"
+  },
+  "vincom": {
+   "file": "vincom.webp",
+   "thumb": "vincom.thumb.webp",
+   "name": "Vincom",
+   "qid": "Q123378049",
+   "author": "trungydang",
+   "license": "CC BY 3.0",
+   "license_url": "https://creativecommons.org/licenses/by/3.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Vincom_A_center,_q1,_tp_Hcm_,_Dyt_-_panoramio.jpg"
   },
   "winmart": {
    "file": "winmart.webp",

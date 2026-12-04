@@ -9,9 +9,15 @@ Số đo độ phủ ảnh Mapillary/Commons (T-116): `docs/PHOTOS-PROBE.md`; ch
 - Mỗi thẻ quán (`PlaceRow`, `DiscoveryCard`, `PhotoGallery` ở trang chi tiết) lấy **tầng cao nhất có**:
   1. Ảnh tuyển chọn (`frontend/src/curated/hcm.json`, 38 quán; ảnh có thể đến từ Commons đã duyệt).
   2. Ảnh thật **đúng quán** từ nguồn mở (Commons) — `frontend/src/curated/open.json`, khoá theo `external_id`.
-  3. Ảnh đại diện thương hiệu (quán có `brand_key`) — `frontend/src/brands/brands.json`, chú thích "Ảnh của thương hiệu".
+  3. Ảnh đại diện thương hiệu (quán có `brand_key`, thiếu khoá thì khớp theo tên bằng `matchBrandKeyByName`) —
+     `frontend/src/brands/brands.json`, chú thích "Ảnh của thương hiệu".
+  3b. **Ảnh minh hoạ theo món / loại quán** (2026-12-04, mục 10) — `frontend/src/dishes/dishes.json`. KHÔNG phải ảnh quán:
+     thẻ gợi ý có nhãn "Minh hoạ", trang chi tiết ghi "Ảnh minh hoạ · <món>" + tác giả · license.
   4. Bản đồ thu nhỏ quanh quán (`frontend/src/room/mapThumb.ts`) — luôn có khi quán có toạ độ.
   5. Icon loại quán — chỉ khi máy `lite`, `saveData`, không có WebGL, hoặc lúc bản đồ thu nhỏ chưa vẽ xong.
+- Trang chi tiết / khung thảo luận / popup lịch còn một tầng cuối do nhóm thêm (`useVenuePhoto` → `GET /pois/photo`, tra
+  Wikipedia/Commons theo TÊN): đo 2026-12-04 trên 50 quán ngẫu nhiên thì 0 ảnh đúng quán, 68 % lạc đề (ảnh chân dung người
+  thật, núi, tài liệu cổ…), ghi công giả "CC / Open". Có tầng 3b thì tầng này không còn chạy cho ~80 % quán; chưa sửa/tắt.
 - **Không**: ảnh người dùng tải lên, cào Facebook/Foody/`og:image`, ảnh AI giả làm quán, Google Place Photos API ở thẻ.
   Google chỉ có ở trang chi tiết qua Places UI Kit (`GooglePlaceCard`), sau cờ + key; không đưa ảnh Google vào `PhotoGallery`.
 - Chỉ nhận license tự do (CC0 / PD / CC-BY / CC-BY-SA). Ảnh nguồn mở và ảnh thương hiệu **phải hiện ghi công**
@@ -133,3 +139,17 @@ Mỗi quán tính một lần ở tầng cao nhất có. Tầng 1 chỉ tính qu
 - **Quyết định:** ảnh Mapillary chỉ là backup, FE tắt mặc định. Google tạm bỏ vì billing (trả trước ₫800,000, hoàn chưa chắc). Buổi trình bày thứ Hai 2026-12-07 dùng ảnh tuyển chọn + Commons + thương hiệu + bản đồ thu nhỏ.
 - **Chưa làm / việc mở:** Google billing + key (T-120); đo hiệu năng/pin (T-121); 36 quán tuyển chọn còn thiếu ảnh (Commons 429, cần người duyệt); thêm ảnh thương hiệu (862 hãng, mới 25 có ảnh).
 - **Bẫy:** shell Claude không có Pillow trong poetry env nên test ghi ảnh bị skip (chạy `python3` hệ thống); `npm test` frontend còn 9 test lỗi có từ trước ở file không thuộc ảnh (landing/autoplan/i18n_guard).
+
+## 10. Ảnh minh hoạ theo món + ảnh chuỗi chọn tay (2026-12-04)
+- **Đoán món** (`frontend/src/dishes/dishes.ts`, có test `dish_photo.test.tsx`): theo thứ tự luật trên tên (cụm có dấu; tên toàn ASCII
+  so bản bỏ dấu nhưng chặn âm tiết mơ hồ `de/com/mi/cua/oc…`, "pho" chỉ ở đầu tên) → `cuisine` → `kind`. Món cụ thể đứng trước món chung
+  (`bún bò` trước `bún`, `bánh mì` trước `mì`). Cố ý KHÔNG có `restaurant`/`eatery`/`park`/`museum`/`play`: quán ăn không rõ món,
+  công viên, bảo tàng vẫn ra bản đồ thu nhỏ (ảnh chung chung gây hiểu nhầm hơn).
+- Thêm/đổi món: thêm luật + khoá vào `DISH_KEYS`, nhãn `place.dish.<khoá>` ở vi + en (thiếu nhãn = lỗi kiểu), ảnh vào `scripts/dish_images.json`,
+  chạy `python3 scripts/dish_images.py` (Pillow; chỉ nhận CC0/PD/CC-BY/CC-BY-SA ≥ 800 px; ghi `frontend/public/dishes/` + manifest).
+- **Ảnh phải duyệt bằng mắt**: tìm theo từ khoá trên Commons trả rất nhiều ảnh lạc đề ("lẩu dê" → ảnh Lưu Đức Hoa, "ốc Sài Gòn" → hiện vật
+  bảo tàng). Tiêu chí: đúng món, không mặt người nhận ra được, không chữ/watermark/logo chuỗi khác. Món nhiều quán có nhiều biến thể
+  (`ca-phe` 3, `tra-sua` 2), chọn ổn định theo băm `external_id`.
+- **Ảnh chuỗi chọn tay**: `scripts/brand_wikidata.json` mục `file` (brand_key → tệp Commons) thắng P18 và không cần Q-id;
+  có mục `file` thì brand_key bị gỡ khỏi `skip`.
+

@@ -12,6 +12,8 @@ export interface GalleryPhoto {
   alt: string;
   /** Ảnh đại diện thương hiệu (T-118, không phải đúng quán này): hiện chú thích + ghi công tác giả/license. */
   brand?: { name: string; author: string; license: string; href: string | null };
+  /** Ảnh minh hoạ theo món/loại quán (không phải ảnh quán): dải ghi "Ảnh minh hoạ · <món>" + tác giả/license. */
+  dish?: { label: string; author: string; license: string; href: string | null };
   /** Ảnh nguồn mở của đúng quán (T-119, Commons; cả ảnh tuyển chọn lấy từ Commons): ghi công tác giả/license. */
   credit?: { author: string; license: string; href: string | null; provider?: 'mapillary' };
 }
@@ -97,24 +99,28 @@ const EmptyGallery: React.FC<Pick<PhotoGalleryProps, 'category' | 'placeName' | 
 
 /**
  * Dải ghi công ở cuối khung (CC-BY/CC-BY-SA bắt buộc): ảnh thương hiệu (T-118) thêm nhãn "Ảnh của thương hiệu X" để nói
- * rõ không phải ảnh đúng chi nhánh; ảnh nguồn mở (T-119) chỉ ghi "Ảnh: tác giả · license"; ảnh Mapillary (M2) ghi "Ảnh đường phố · tác giả · license · Mapillary". Nền đặc (axe: không dùng
+ * rõ không phải ảnh đúng chi nhánh; ảnh minh hoạ theo món thêm nhãn "Ảnh minh hoạ · <món>"; ảnh nguồn mở (T-119) chỉ ghi "Ảnh: tác giả · license"; ảnh Mapillary (M2) ghi "Ảnh đường phố · tác giả · license · Mapillary". Nền đặc (axe: không dùng
  * opacity cho chữ nhỏ); dải đè lên ảnh, không chiếm chỗ trong luồng → CLS 0.
  */
 const CreditStrip: React.FC<{ photo: GalleryPhoto }> = ({ photo }) => {
   const { t } = useTranslation();
-  const c = photo.brand ?? photo.credit;
+  const c = photo.brand ?? photo.dish ?? photo.credit;
   if (!c) return null;
-  const street = !photo.brand && photo.credit?.provider === 'mapillary';
-  const text = photo.brand
+  const street = !photo.brand && !photo.dish && photo.credit?.provider === 'mapillary';
+  const text =
+    photo.brand || photo.dish
     ? t('place.detail.brandCredit', { author: c.author, license: c.license })
     : t(street ? 'place.detail.streetCredit' : 'place.detail.photoCredit', { author: c.author, license: c.license });
   return (
     <p
-      data-testid={photo.brand ? 'brand-credit' : 'photo-credit'}
+      data-testid={photo.brand ? 'brand-credit' : photo.dish ? 'dish-credit' : 'photo-credit'}
       className="absolute inset-x-0 bottom-0 m-0 flex h-7 flex-nowrap items-center gap-x-2 overflow-hidden bg-surface px-3 text-caption text-ink-2"
     >
       {photo.brand && (
         <span className="shrink-0 font-semibold text-ink">{t('place.detail.brandPhoto', { brand: photo.brand.name })}</span>
+      )}
+      {photo.dish && (
+        <span className="shrink-0 font-semibold text-ink">{t('place.detail.dishPhoto', { dish: photo.dish.label })}</span>
       )}
       {c.href ? (
         <a
@@ -181,7 +187,7 @@ export const PhotoGallery: React.FC<PhotoGalleryProps> = ({ photos, category, pl
   };
 
   // Ảnh hiện tại có dải ghi công (cao 28 px) → nhấc "1/N" và chấm trang lên trên dải
-  const credited = Boolean(photos[index]?.brand || photos[index]?.credit);
+  const credited = Boolean(photos[index]?.brand || photos[index]?.dish || photos[index]?.credit);
 
   if (count === 0) {
     return <EmptyGallery category={category} placeName={placeName} size={size} lat={lat} lng={lng} />;

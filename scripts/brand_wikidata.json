@@ -24,5 +24,23 @@
     "domino-s",
     "swensen-s"
   ],
-  "_skip": "Ảnh P18 là toà nhà văn phòng/món ăn không liên quan tới quán (đã xem contact sheet 2026-11-28): để rơi xuống bản đồ thu nhỏ."
+  "_skip": "Ảnh P18 là toà nhà văn phòng/món ăn không liên quan tới quán (đã xem contact sheet 2026-11-28): để rơi xuống bản đồ thu nhỏ.",
+  "file": {
+    "burger-king": "Burger King in Hanoi.jpg",
+    "cgv-cinemas-vietnam": "CGV Aeon Canary.jpg",
+    "co-op": "Sieu thi Co opmart, Cong Quynh, Pham ngu lao, hcmvn - panoramio.jpg",
+    "cong-caphe": "Cộng Cà Phê.jpg",
+    "domino-s-pizza": "Commerce August 2015 24 (Domino's).jpg",
+    "dookki-vietnam": "Dookki Philippines.jpg",
+    "galaxy-cinema": "Galaxy cinema Kinh duong Vuong,phường 13, Quận 6, TPHCM, Việt Nam ,24-07-16-Dyt - panoramio.jpg",
+    "manwah-taiwanese-hot-pot": "Manwah Taiwanese Hotpot in Vincom Center, Ho Chi Minh City.jpg",
+    "pho24": "Tô phở bò tái ở Q1 (Phở 24) ng25th9n2023 (1).jpg",
+    "phuc-long-coffee-tea": "Phuc Long Coffee and Tea in CA, USA.jpg",
+    "rap-chieu-phim-cgv": "CGV Aeon Canary.jpg",
+    "starbucks": "Starbucks Hanoi.jpg",
+    "the-pizza-company-vietnam": "The Pizza Company at The Mall Tha-pra.jpg",
+    "tous-les-jours": "20211213 Tous Les Jours at Yoyo Park.jpg",
+    "vincom": "Vincom A center, q1, tp Hcm , Dyt - panoramio.jpg"
+  },
+  "_file": "Ghi đè ảnh tay (2026-12-04): brand_key → tệp Commons đã xem bằng mắt (mặt tiền/món đặc trưng của chuỗi, không mặt người nhận ra được). Thắng P18, không cần Q-id, gỡ brand_key khỏi `skip`. Chuỗi lớn không có ảnh tự do trên Commons (2026-12-04): The Coffee House, Katinat, Passio, Napoli, Guta, Phê La, GoGi, Kichi-Kichi, Mì cay Seoul, Kingfoodmart, King BBQ."
 }

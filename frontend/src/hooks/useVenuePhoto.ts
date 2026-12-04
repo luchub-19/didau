@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import apiClient from '../services/api/client';
 import { curatedLoaded, curatedPhotos, findCurated, loadCurated, openPhotos, type CuratedData } from '../room/curated';
-import { brandPhoto, brandPhotoByName } from '../brands/brands';
+import { brandPhoto, matchBrandKeyByName } from '../brands/brands';
 import { useBrandData } from '../brands/useBrandData';
+import { dishPhoto } from '../dishes/dishes';
+import { useDishData } from '../dishes/useDishData';
+import type { PlaceCategory } from '../types';
 
 interface LivePhotoCacheEntry {
   url: string | null;
@@ -56,6 +59,10 @@ export interface VenuePhotoInput {
   longitude?: number | null;
   external_id?: string | null;
   brand_key?: string | null;
+  /** Cho tầng ảnh minh hoạ theo món (đoán món từ tên, `cuisine`, `kind`). */
+  category?: PlaceCategory | null;
+  cuisine?: string | null;
+  kind?: string | null;
 }
 
 /**
@@ -63,6 +70,7 @@ export interface VenuePhotoInput {
  * 1. Curated venue photos
  * 2. Open Wikimedia/OSM photos by external_id
  * 3. Brand photo (matched by brand_key OR venue name!)
+ * 3b. Ảnh minh hoạ theo món/loại quán (`dishes/`, source = 'Illustration'): có tầng này thì KHÔNG tra trực tiếp
  * 4. Live backend Wikimedia/Wikipedia venue photo lookup (cached on both BE & FE)
  */
 export function useVenuePhoto(
@@ -71,6 +79,7 @@ export function useVenuePhoto(
 ): { src: string | null; source: string | null } {
   const [curatedData, setCuratedData] = useState<CuratedData | null>(() => curatedLoaded());
   const brandData = useBrandData(Boolean(venue?.name || venue?.brand_key));
+  const dishData = useDishData(Boolean(venue?.name));
   const [livePhoto, setLivePhoto] = useState<LivePhotoCacheEntry | null>(() =>
     venue?.name ? (livePhotoCache.get(normalizePhotoKey(venue.name)) ?? null) : null,
   );
@@ -108,11 +117,14 @@ export function useVenuePhoto(
     const byKey = brandPhoto(venue.brand_key, brandData);
     if (byKey?.src) return { src: byKey.src, source: byKey.name };
 
-    const byName = brandPhotoByName(venue.name, brandData);
+    const byName = brandPhoto(matchBrandKeyByName(venue.name, brandData), brandData);
     if (byName?.src) return { src: byName.src, source: byName.name };
 
+    const dish = dishPhoto(venue, dishData);
+    if (dish) return { src: dish.src, source: 'Illustration' };
+
     return null;
-  }, [venue, curatedData, brandData]);
+  }, [venue, curatedData, brandData, dishData]);
 
   useEffect(() => {
     if (staticPhoto || !venue?.name || typeof window === 'undefined') {

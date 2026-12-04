@@ -49,6 +49,8 @@ import { MapEmbed } from '../map/MapEmbed';
 import { flyToPlace } from '../map/flyToPlace';
 import { brandPhoto, brandPhotoByName, matchBrandKeyByName } from '../../brands/brands';
 import { useBrandData } from '../../brands/useBrandData';
+import { dishPhoto } from '../../dishes/dishes';
+import { useDishData } from '../../dishes/useDishData';
 import { useVenuePhoto } from '../../hooks/useVenuePhoto';
 import { PhotoGallery, type GalleryPhoto } from './PhotoGallery';
 
@@ -153,13 +155,23 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
   // Tầng 3 (T-118): không có ảnh tuyển chọn mà quán thuộc thương hiệu có ảnh hợp lệ → một ảnh thương hiệu kèm ghi công
   const brandKey = existing?.brand_key || poi?.brand_key || null;
   const brandData = useBrandData(true);
+  const dishData = useDishData(true);
+  const dishInput = useMemo(
+    () => ({
+      name,
+      category,
+      cuisine: existing?.cuisine || poi?.cuisine || null,
+      kind: poi?.kind ?? null,
+      external_id: externalId,
+    }),
+    [name, category, existing?.cuisine, poi?.cuisine, poi?.kind, externalId],
+  );
   const liveVenuePhoto = useVenuePhoto(
     {
-      name,
+      ...dishInput,
       address,
       latitude: lat,
       longitude: lng,
-      external_id: externalId,
       brand_key: brandKey,
     },
     room.city,
@@ -191,6 +203,18 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
         },
       ];
     }
+    // Tầng 3b: ảnh minh hoạ theo món — ghi rõ "Ảnh minh hoạ", không giả làm ảnh quán
+    const dish = dishPhoto(dishInput, dishData);
+    if (dish) {
+      const label = t(`place.dish.${dish.key}`);
+      return [
+        {
+          src: dish.src,
+          alt: t('place.detail.dishPhotoAlt', { dish: label }),
+          dish: { label, author: dish.author, license: dish.license, href: dish.href },
+        },
+      ];
+    }
     if (liveVenuePhoto.src) {
       return [
         {
@@ -203,7 +227,7 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
       ];
     }
     return [];
-  }, [curated, curatedData, externalId, brandKey, brandData, liveVenuePhoto.src, liveVenuePhoto.source, name, t]);
+  }, [curated, curatedData, externalId, brandKey, brandData, dishInput, dishData, liveVenuePhoto.src, liveVenuePhoto.source, name, t]);
 
   // Tầng 2 → 3: UI Kit thử trước, hỏng/quá 4 s thì iframe Embed
   const hasKey = Boolean(GOOGLE_MAPS_BROWSER_KEY);
@@ -211,7 +235,7 @@ export const PlaceDetail: React.FC<PlaceDetailProps> = ({
   useEffect(() => setUiKit('pending'), [identity]);
   const tiers = detailTiers({
     curated,
-    curatedPhotoCount: photos.filter((p) => !p.brand).length, // ảnh thương hiệu không phải ảnh của quán; ảnh nguồn mở thì là
+    curatedPhotoCount: photos.filter((p) => !p.brand && !p.dish).length, // ảnh thương hiệu/minh hoạ không phải ảnh của quán; ảnh nguồn mở thì là
     hasKey,
     canMatchGoogle: Boolean(googlePlaceId || (externalId && lat != null && lng != null)),
     canEmbed: Boolean(name || (lat != null && lng != null)),

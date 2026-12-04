@@ -1,0 +1,164 @@
+{
+ "_": "Ảnh minh hoạ theo món — tệp Commons ĐÃ DUYỆT BẰNG MẮT (2026-12-04): đúng món, không mặt người nhận ra được, không chữ/watermark/logo chuỗi khác. Khoá = DISH_KEYS trong frontend/src/dishes/dishes.ts. Sinh ảnh: python3 scripts/dish_images.py",
+ "photos": {
+  "banh-canh": [
+   "Banhcanhcua.jpg"
+  ],
+  "banh-cuon": [
+   "Bánh cuốn Thanh Trì.jpg"
+  ],
+  "banh-mi": [
+   "2023-12-10 Coffee and bánh mì in Saigon.jpg"
+  ],
+  "banh-ngot": [
+   "Large Cakes and Other Desserts on Display at the Bakery of Waverley Gardens.jpg"
+  ],
+  "banh-trang": [
+   "Vietnamese \"banh trang tron\".JPG"
+  ],
+  "banh-xeo": [
+   "Bánh xèo (15826153307).jpg"
+  ],
+  "bbq": [
+   "Samgyeopsal table.jpg"
+  ],
+  "bia": [
+   "Bia Hoi (7068937837).jpg"
+  ],
+  "bo-ne": [
+   "Bò né (bò Gia Lai) ng26th11n2020 (2).jpg"
+  ],
+  "buffet": [
+   "Salads at Christmas buffet at restaurant Linnankellari.jpg"
+  ],
+  "bun-bo": [
+   "BunboHue.jpg"
+  ],
+  "bun-cha": [
+   "Bun cha Hanoi.jpg"
+  ],
+  "bun-dau": [
+   "Bún đậu mắm tôm quán 3 chị em tại Nguyễn Sơn năm 2016 (7).jpg"
+  ],
+  "bun-mam": [
+   "Bún Mắm Sóc Trăng.jpg"
+  ],
+  "bun-rieu": [
+   "Bowl of Vietnamese bun rieu soup with tomato.jpg"
+  ],
+  "bun-thit-nuong": [
+   "Vietnamese grilled pork with rice noodles and fish sauce.jpg"
+  ],
+  "burger": [
+   "20260916 Minsk Vasilki Burger (22407).jpg"
+  ],
+  "ca-phe": [
+   "Ca Phe Sua Da.jpg",
+   "Cà phê sữa đá (509309424).jpg",
+   "Vietnamese coffee brewing with metal filter.jpg"
+  ],
+  "chao": [
+   "Cháo củ quả.jpg"
+  ],
+  "chay": [
+   "Gỏi Cuốn Chay Vietnamese Fresh Vegetarian Spring Roll 2019-1599.jpg"
+  ],
+  "che": [
+   "A cup, spoon and pot of Vietnamese dessert- banana, tapioca pudding.jpg"
+  ],
+  "cocktail": [
+   "1 Cocktail Bonne mine.jpg"
+  ],
+  "com": [
+   "Cơm tấm sườn chả (chả trứng) tại quán cơm bình dân đường NS ng25th9n2022 (1).jpg"
+  ],
+  "com-ga": [
+   "Hainan chicken rice with steamed bok choy, tomatoes, and bean noodle soup -海南鶏飯、青梗菜とトマト添え、春雨スープ.jpg"
+  ],
+  "com-nieu": [
+   "Cơm niêu Kombo.jpg"
+  ],
+  "com-tam": [
+   "Cơm tấm SG ở chợ BL ng8th4n2023 (dĩa cơm sườn trứng chả) (2).jpg"
+  ],
+  "de": [
+   "Ăn lẫu dê ở Bích La Thôn, Tết năm 2020 ở nhà mình (3).jpg"
+  ],
+  "dimsum": [
+   "Chinese DimSum (9023590541).jpg"
+  ],
+  "ga-ran": [
+   "Addendum Fried Chicken (5975971946).jpg"
+  ],
+  "hai-san": [
+   "Bữa ăn hải sản (tôm, cá, nghêu, mực) gia đình ở P3 Đông Hà năm 2017 (cúng ông 1 năm).jpg"
+  ],
+  "han-quoc": [
+   "Cheese rice cake chicken with rice.jpg"
+  ],
+  "hu-tieu": [
+   "Bowl of Hu Tieu in Bui Vien Street.jpg"
+  ],
+  "karaoke": [
+   "Karaoke in Nha Trang.jpg"
+  ],
+  "kem": [
+   "Chocolate and mango icecream.jpg"
+  ],
+  "lau": [
+   "Beef hot pot.jpg"
+  ],
+  "mi": [
+   "Wonton noodles at Yunshan Café, Beijing Guangdong Hotel (20240128125129).jpg"
+  ],
+  "mi-cay": [
+   "Jeonbok-haemul-jjamppong 2.jpg"
+  ],
+  "mi-quang": [
+   "Mi Quang 1A Danang.jpg"
+  ],
+  "nem-nuong": [
+   "Mẹt nem nướng Nha Trang.jpg"
+  ],
+  "oc": [
+   "Ốc hương rang me.jpg"
+  ],
+  "pho": [
+   "Công viên Cọ Dầu ở Đông Hà dịp Lễ 2th9n2023 (phở Lý Quốc sư) (3).jpg"
+  ],
+  "pizza": [
+   "Pizza-napoletana.jpg"
+  ],
+  "ramen": [
+   "Bikkuri-rahmen.jpg"
+  ],
+  "rap-phim": [
+   "4DX seats in cinema (motion and environmental effects synced with the on-screen action) bench rows in a movie theater hall Kinostoler kinosal Kilden kino Tønsberg, Norway 2023 IMG 7849.jpg"
+  ],
+  "sieu-thi": [
+   "Instant-noodle-isle-2007.jpg"
+  ],
+  "sinh-to": [
+   "Orange juice.jpg"
+  ],
+  "sushi": [
+   "Chef sushi.jpg"
+  ],
+  "tiec-cuoi": [
+   "Nhà Hàng Tiệc Cưới Tiệc Cưới Eros Palace Luxury Sảnh tiệc Paradise.jpg"
+  ],
+  "tra": [
+   "Trà xanh Thái Nguyên đầu năm, ng1th1n2022 (Ấm trà xanh) (3).jpg"
+  ],
+  "tra-sua": [
+   "Pearl Milk Tea in Chun Shui Tang.jpg",
+   "Bubble tea by Johnny.jpg"
+  ],
+  "trung-tam-thuong-mai": [
+   "Van Hanh Mall interior.jpg"
+  ],
+  "vit": [
+   "Peking duck by Mr Wabu in Beijing.jpg"
+  ]
+ }
+}

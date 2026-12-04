@@ -29,6 +29,7 @@ import {
 } from '../../room/placeView';
 import { curatedLoaded, loadCurated } from '../../room/curated';
 import { useMapThumb } from '../../room/mapThumb';
+import { useDishData } from '../../dishes/useDishData';
 import type { Place, Room } from '../../types';
 
 const ACCEPTED_TOAST_DELAY_MS = 800;
@@ -70,8 +71,10 @@ const PlaceThumbBox: React.FC<{ place: Place }> = ({ place }) => {
       alive = false;
     };
   }, [curated]);
-  const brands = useBrandData(Boolean(place.brand_key));
-  const thumb = placeThumb(place, curated, brands);
+  // Ảnh thương hiệu khớp cả theo tên (quán chuỗi thiếu `brand_key`) nên luôn nạp manifest thương hiệu
+  const brands = useBrandData();
+  const dishes = useDishData();
+  const thumb = placeThumb(place, curated, brands, dishes);
   const mapThumb = useMapThumb(thumb.map, ROW_THUMB_SIZE);
   const src = thumb.src ?? mapThumb.src;
   const meta = CATEGORY_METADATA[thumb.category] ?? CATEGORY_METADATA.OTHER;
@@ -81,7 +84,9 @@ const PlaceThumbBox: React.FC<{ place: Place }> = ({ place }) => {
       ref={mapThumb.ref}
       aria-hidden="true"
       data-testid="place-thumb"
-      data-thumb={thumb.src ? (thumb.brand ? 'brand' : thumb.open ? 'open' : 'photo') : mapThumb.src ? 'map' : 'icon'}
+      data-thumb={
+        thumb.src ? (thumb.brand ? 'brand' : thumb.dish ? 'dish' : thumb.open ? 'open' : 'photo') : mapThumb.src ? 'map' : 'icon'
+      }
       className={`shrink-0 inline-flex items-center justify-center overflow-hidden rounded-field w-[72px] h-[72px] md:w-[84px] md:h-[84px] ${meta.bg} ${meta.text}`}
     >
       {src ? (

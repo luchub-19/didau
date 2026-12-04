@@ -14,8 +14,9 @@ import {
   type CuratedData,
   type CuratedEntry,
 } from './curated';
-import { brandPhoto, type BrandData } from '../brands/brands';
-import { hoursFit, haversineMeters } from './placeView';
+import type { BrandData } from '../brands/brands';
+import { dishPhoto, type DishData } from '../dishes/dishes';
+import { hoursFit, haversineMeters, placeBrandPhoto } from './placeView';
 
 /** Một thẻ gợi ý: quán chưa (hoặc đã) trong danh sách, đủ dữ liệu để mở trang chi tiết và thêm một chạm. */
 export interface DiscoveryItem {
@@ -34,6 +35,8 @@ export interface DiscoveryItem {
   distanceKm: number | null;
   /** Ảnh thu nhỏ thật; null → thẻ vẽ minh hoạ danh mục. */
   thumb: string | null;
+  /** `thumb` là ảnh minh hoạ theo món (không phải ảnh quán) → thẻ hiện nhãn "Minh hoạ". */
+  illustration?: boolean;
 }
 
 export interface LatLng {
@@ -63,8 +66,9 @@ export function groupNearbyItems(
   data: CuratedData | null,
   limit = NEARBY_LIMIT,
   brands: BrandData | null = null,
+  dishes: DishData | null = null,
 ): DiscoveryItem[] {
-  return pois.slice(0, limit).map((p) => itemFromPoi(p, center, data, brands));
+  return pois.slice(0, limit).map((p) => itemFromPoi(p, center, data, brands, dishes));
 }
 
 /** Điểm hẹn của phòng; chưa đặt thì tâm thành phố (kèm cờ để hiện dòng nhắc). */
@@ -123,17 +127,34 @@ export function curatedToPoi(entry: CuratedEntry, loaded?: Poi | null): Poi {
 }
 
 /**
+ * Ảnh dự phòng khi quán chưa có ảnh thật của chính nó: ảnh thương hiệu (theo `brand_key` hoặc tên, T-118), rồi ảnh
+ * minh hoạ theo món/loại quán (`dishes/`). Không có gì → `thumb: null` (thẻ vẽ bản đồ thu nhỏ).
+ */
+export function fallbackThumb(
+  poi: Pick<Poi, 'name' | 'category' | 'brand_key' | 'cuisine' | 'kind' | 'external_id'>,
+  brands: BrandData | null,
+  dishes: DishData | null,
+): { thumb: string | null; illustration: boolean } {
+  const brand = placeBrandPhoto(poi, brands);
+  if (brand) return { thumb: brand.thumb, illustration: false };
+  const dish = dishPhoto(poi, dishes);
+  return dish ? { thumb: dish.thumb, illustration: true } : { thumb: null, illustration: false };
+}
+
+/**
  * Dựng thẻ từ một POI (dải 1). Có mục tuyển chọn khớp thì lấy giá + ảnh; chưa có ảnh thì ảnh nguồn mở của đúng quán
- * (T-119), rồi ảnh thương hiệu (T-118).
+ * (T-119), rồi ảnh thương hiệu (T-118), rồi ảnh minh hoạ theo món.
  */
 export function itemFromPoi(
   poi: Poi,
   origin: LatLng,
   data: CuratedData | null,
   brands: BrandData | null = null,
+  dishes: DishData | null = null,
 ): DiscoveryItem {
   const curated = findCurated({ name: poi.name, external_id: poi.external_id, latitude: poi.lat, longitude: poi.lng }, data);
-  const photo = curated ? curatedPhotos(curated, data)[0] : undefined;
+  const own = (curated ? curatedPhotos(curated, data)[0] : undefined) ?? openPhotos(poi.external_id, data)[0];
+  const fb = own ? null : fallbackThumb(poi, brands, dishes);
   return {
     key: poi.external_id,
     name: poi.name,
@@ -144,7 +165,8 @@ export function itemFromPoi(
     curated,
     priceVnd: curated && curated.price_per_person > 0 ? curated.price_per_person : null,
     distanceKm: haversineMeters(origin.lat, origin.lng, poi.lat, poi.lng) / 1000,
-    thumb: photo?.thumb ?? openPhotos(poi.external_id, data)[0]?.thumb ?? brandPhoto(poi.brand_key, brands)?.thumb ?? null,
+    thumb: own?.thumb ?? fb?.thumb ?? null,
+    ...(fb?.illustration ? { illustration: true } : {}),
   };
 }
 
@@ -154,10 +176,13 @@ export function itemFromCurated(
   origin: LatLng,
   data: CuratedData | null,
   poisById: Record<string, Poi> = {},
+  brands: BrandData | null = null,
+  dishes: DishData | null = null,
 ): DiscoveryItem {
   const loaded = entry.external_id ? poisById[entry.external_id] : undefined;
   const poi = curatedToPoi(entry, loaded);
   const photo = curatedPhotos(entry, data)[0] ?? openPhotos(entry.external_id, data)[0];
+  const fb = photo ? null : fallbackThumb(poi, brands, dishes);
   return {
     key: poi.external_id,
     name: entry.name,
@@ -168,7 +193,8 @@ export function itemFromCurated(
     curated: entry,
     priceVnd: entry.price_per_person > 0 ? entry.price_per_person : null,
     distanceKm: haversineMeters(origin.lat, origin.lng, entry.lat, entry.lng) / 1000,
-    thumb: photo?.thumb ?? null,
+    thumb: photo?.thumb ?? fb?.thumb ?? null,
+    ...(fb?.illustration ? { illustration: true } : {}),
   };
 }
 
@@ -218,9 +244,11 @@ export function collectionItems(
   data: CuratedData | null,
   poisById: Record<string, Poi> = {},
   limit = RAIL_LIMIT,
+  brands: BrandData | null = null,
+  dishes: DishData | null = null,
 ): DiscoveryItem[] {
   return curatedByCollection(code, data)
-    .map((e) => itemFromCurated(e, origin, data, poisById))
+    .map((e) => itemFromCurated(e, origin, data, poisById, brands, dishes))
     .sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity))
     .slice(0, limit);
 }

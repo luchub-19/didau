@@ -1,0 +1,604 @@
+{
+ "version": 1,
+ "photos": {
+  "banh-canh": [
+   {
+    "file": "banh-canh-0.webp",
+    "thumb": "banh-canh-0.thumb.webp",
+    "title": "Banhcanhcua.jpg",
+    "author": "bánh canh cu",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Banhcanhcua.jpg"
+   }
+  ],
+  "banh-cuon": [
+   {
+    "file": "banh-cuon-0.webp",
+    "thumb": "banh-cuon-0.thumb.webp",
+    "title": "Bánh cuốn Thanh Trì.jpg",
+    "author": "Casablanca1911 at vi.wikipedia",
+    "license": "Public domain",
+    "license_url": null,
+    "source_url": "https://commons.wikimedia.org/wiki/File:B%C3%A1nh_cu%E1%BB%91n_Thanh_Tr%C3%AC.jpg"
+   }
+  ],
+  "banh-mi": [
+   {
+    "file": "banh-mi-0.webp",
+    "thumb": "banh-mi-0.thumb.webp",
+    "title": "2023-12-10 Coffee and bánh mì in Saigon.jpg",
+    "author": "源義信",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:2023-12-10_Coffee_and_b%C3%A1nh_m%C3%AC_in_Saigon.jpg"
+   }
+  ],
+  "banh-ngot": [
+   {
+    "file": "banh-ngot-0.webp",
+    "thumb": "banh-ngot-0.thumb.webp",
+    "title": "Large Cakes and Other Desserts on Display at the Bakery of Waverley Gardens.jpg",
+    "author": "Brassluff",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Large_Cakes_and_Other_Desserts_on_Display_at_the_Bakery_of_Waverley_Gardens.jpg"
+   }
+  ],
+  "banh-trang": [
+   {
+    "file": "banh-trang-0.webp",
+    "thumb": "banh-trang-0.thumb.webp",
+    "title": "Vietnamese \"banh trang tron\".JPG",
+    "author": "Memberofc1",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Vietnamese_%22banh_trang_tron%22.JPG"
+   }
+  ],
+  "banh-xeo": [
+   {
+    "file": "banh-xeo-0.webp",
+    "thumb": "banh-xeo-0.thumb.webp",
+    "title": "Bánh xèo (15826153307).jpg",
+    "author": "pelican from Tokyo, Japan",
+    "license": "CC BY-SA 2.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:B%C3%A1nh_x%C3%A8o_(15826153307).jpg"
+   }
+  ],
+  "bbq": [
+   {
+    "file": "bbq-0.webp",
+    "thumb": "bbq-0.thumb.webp",
+    "title": "Samgyeopsal table.jpg",
+    "author": "이동원",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Samgyeopsal_table.jpg"
+   }
+  ],
+  "bia": [
+   {
+    "file": "bia-0.webp",
+    "thumb": "bia-0.thumb.webp",
+    "title": "Bia Hoi (7068937837).jpg",
+    "author": "Cornelius Kibelka from Berlin, Germany",
+    "license": "CC BY-SA 2.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Bia_Hoi_(7068937837).jpg"
+   }
+  ],
+  "bo-ne": [
+   {
+    "file": "bo-ne-0.webp",
+    "thumb": "bo-ne-0.thumb.webp",
+    "title": "Bò né (bò Gia Lai) ng26th11n2020 (2).jpg",
+    "author": "Phương Huy",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source_url": "https://commons.wikimedia.org/wiki/File:B%C3%B2_n%C3%A9_(b%C3%B2_Gia_Lai)_ng26th11n2020_(2).jpg"
+   }
+  ],
+  "buffet": [
+   {
+    "file": "buffet-0.webp",
+    "thumb": "buffet-0.thumb.webp",
+    "title": "Salads at Christmas buffet at restaurant Linnankellari.jpg",
+    "author": "JIP",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Salads_at_Christmas_buffet_at_restaurant_Linnankellari.jpg"
+   }
+  ],
+  "bun-bo": [
+   {
+    "file": "bun-bo-0.webp",
+    "thumb": "bun-bo-0.thumb.webp",
+    "title": "BunboHue.jpg",
+    "author": "Wikimedia Commons",
+    "license": "CC BY-SA 2.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:BunboHue.jpg"
+   }
+  ],
+  "bun-cha": [
+   {
+    "file": "bun-cha-0.webp",
+    "thumb": "bun-cha-0.thumb.webp",
+    "title": "Bun cha Hanoi.jpg",
+    "author": "Weetjesman",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Bun_cha_Hanoi.jpg"
+   }
+  ],
+  "bun-dau": [
+   {
+    "file": "bun-dau-0.webp",
+    "thumb": "bun-dau-0.thumb.webp",
+    "title": "Bún đậu mắm tôm quán 3 chị em tại Nguyễn Sơn năm 2016 (7).jpg",
+    "author": "Phương Huy (thảo luận)",
+    "license": "Public domain",
+    "license_url": null,
+    "source_url": "https://commons.wikimedia.org/wiki/File:B%C3%BAn_%C4%91%E1%BA%ADu_m%E1%BA%AFm_t%C3%B4m_qu%C3%A1n_3_ch%E1%BB%8B_em_t%E1%BA%A1i_Nguy%E1%BB%85n_S%C6%A1n_n%C4%83m_2016_(7).jpg"
+   }
+  ],
+  "bun-mam": [
+   {
+    "file": "bun-mam-0.webp",
+    "thumb": "bun-mam-0.thumb.webp",
+    "title": "Bún Mắm Sóc Trăng.jpg",
+    "author": "Alpha",
+    "license": "CC BY-SA 2.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:B%C3%BAn_M%E1%BA%AFm_S%C3%B3c_Tr%C4%83ng.jpg"
+   }
+  ],
+  "bun-rieu": [
+   {
+    "file": "bun-rieu-0.webp",
+    "thumb": "bun-rieu-0.thumb.webp",
+    "title": "Bowl of Vietnamese bun rieu soup with tomato.jpg",
+    "author": "HungryHuy",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Bowl_of_Vietnamese_bun_rieu_soup_with_tomato.jpg"
+   }
+  ],
+  "bun-thit-nuong": [
+   {
+    "file": "bun-thit-nuong-0.webp",
+    "thumb": "bun-thit-nuong-0.thumb.webp",
+    "title": "Vietnamese grilled pork with rice noodles and fish sauce.jpg",
+    "author": "HungryHuy",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Vietnamese_grilled_pork_with_rice_noodles_and_fish_sauce.jpg"
+   }
+  ],
+  "burger": [
+   {
+    "file": "burger-0.webp",
+    "thumb": "burger-0.thumb.webp",
+    "title": "20260916 Minsk Vasilki Burger (22407).jpg",
+    "author": "Sergey A.",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:20260916_Minsk_Vasilki_Burger_(22407).jpg"
+   }
+  ],
+  "ca-phe": [
+   {
+    "file": "ca-phe-0.webp",
+    "thumb": "ca-phe-0.thumb.webp",
+    "title": "Ca Phe Sua Da.jpg",
+    "author": "Clarin",
+    "license": "CC BY 2.5",
+    "license_url": "https://creativecommons.org/licenses/by/2.5",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Ca_Phe_Sua_Da.jpg"
+   },
+   {
+    "file": "ca-phe-1.webp",
+    "thumb": "ca-phe-1.thumb.webp",
+    "title": "Cà phê sữa đá (509309424).jpg",
+    "author": "Simon Law from Montréal, QC, Canada",
+    "license": "CC BY-SA 2.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:C%C3%A0_ph%C3%AA_s%E1%BB%AFa_%C4%91%C3%A1_(509309424).jpg"
+   },
+   {
+    "file": "ca-phe-2.webp",
+    "thumb": "ca-phe-2.thumb.webp",
+    "title": "Vietnamese coffee brewing with metal filter.jpg",
+    "author": "HungryHuy",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Vietnamese_coffee_brewing_with_metal_filter.jpg"
+   }
+  ],
+  "chao": [
+   {
+    "file": "chao-0.webp",
+    "thumb": "chao-0.thumb.webp",
+    "title": "Cháo củ quả.jpg",
+    "author": "Ngô Trung",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Ch%C3%A1o_c%E1%BB%A7_qu%E1%BA%A3.jpg"
+   }
+  ],
+  "chay": [
+   {
+    "file": "chay-0.webp",
+    "thumb": "chay-0.thumb.webp",
+    "title": "Gỏi Cuốn Chay Vietnamese Fresh Vegetarian Spring Roll 2019-1599.jpg",
+    "author": "Paul R. Burley",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:G%E1%BB%8Fi_Cu%E1%BB%91n_Chay_Vietnamese_Fresh_Vegetarian_Spring_Roll_2019-1599.jpg"
+   }
+  ],
+  "che": [
+   {
+    "file": "che-0.webp",
+    "thumb": "che-0.thumb.webp",
+    "title": "A cup, spoon and pot of Vietnamese dessert- banana, tapioca pudding.jpg",
+    "author": "HungryHuy",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:A_cup,_spoon_and_pot_of_Vietnamese_dessert-_banana,_tapioca_pudding.jpg"
+   }
+  ],
+  "cocktail": [
+   {
+    "file": "cocktail-0.webp",
+    "thumb": "cocktail-0.thumb.webp",
+    "title": "1 Cocktail Bonne mine.jpg",
+    "author": "HôtelRoyalEvian",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:1_Cocktail_Bonne_mine.jpg"
+   }
+  ],
+  "com": [
+   {
+    "file": "com-0.webp",
+    "thumb": "com-0.thumb.webp",
+    "title": "Cơm tấm sườn chả (chả trứng) tại quán cơm bình dân đường NS ng25th9n2022 (1).jpg",
+    "author": "Phương Huy",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source_url": "https://commons.wikimedia.org/wiki/File:C%C6%A1m_t%E1%BA%A5m_s%C6%B0%E1%BB%9Dn_ch%E1%BA%A3_(ch%E1%BA%A3_tr%E1%BB%A9ng)_t%E1%BA%A1i_qu%C3%A1n_c%C6%A1m_b%C3%ACnh_d%C3%A2n_%C4%91%C6%B0%E1%BB%9Dng_NS_ng25th9n2022_(1).jpg"
+   }
+  ],
+  "com-ga": [
+   {
+    "file": "com-ga-0.webp",
+    "thumb": "com-ga-0.thumb.webp",
+    "title": "Hainan chicken rice with steamed bok choy, tomatoes, and bean noodle soup -海南鶏飯、青梗菜とトマト添え、春雨スープ.jpg",
+    "author": "naotakem",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Hainan_chicken_rice_with_steamed_bok_choy,_tomatoes,_and_bean_noodle_soup_-%E6%B5%B7%E5%8D%97%E9%B6%8F%E9%A3%AF%E3%80%81%E9%9D%92%E6%A2%97%E8%8F%9C%E3%81%A8%E3%83%88%E3%83%9E%E3%83%88%E6%B7%BB%E3%81%88%E3%80%81%E6%98%A5%E9%9B%A8%E3%82%B9%E3%83%BC%E3%83%97.jpg"
+   }
+  ],
+  "com-nieu": [
+   {
+    "file": "com-nieu-0.webp",
+    "thumb": "com-nieu-0.thumb.webp",
+    "title": "Cơm niêu Kombo.jpg",
+    "author": "Tuantq89",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:C%C6%A1m_ni%C3%AAu_Kombo.jpg"
+   }
+  ],
+  "com-tam": [
+   {
+    "file": "com-tam-0.webp",
+    "thumb": "com-tam-0.thumb.webp",
+    "title": "Cơm tấm SG ở chợ BL ng8th4n2023 (dĩa cơm sườn trứng chả) (2).jpg",
+    "author": "Phương Huy",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source_url": "https://commons.wikimedia.org/wiki/File:C%C6%A1m_t%E1%BA%A5m_SG_%E1%BB%9F_ch%E1%BB%A3_BL_ng8th4n2023_(d%C4%A9a_c%C6%A1m_s%C6%B0%E1%BB%9Dn_tr%E1%BB%A9ng_ch%E1%BA%A3)_(2).jpg"
+   }
+  ],
+  "de": [
+   {
+    "file": "de-0.webp",
+    "thumb": "de-0.thumb.webp",
+    "title": "Ăn lẫu dê ở Bích La Thôn, Tết năm 2020 ở nhà mình (3).jpg",
+    "author": "Phương Huy",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source_url": "https://commons.wikimedia.org/wiki/File:%C4%82n_l%E1%BA%ABu_d%C3%AA_%E1%BB%9F_B%C3%ADch_La_Th%C3%B4n,_T%E1%BA%BFt_n%C4%83m_2020_%E1%BB%9F_nh%C3%A0_m%C3%ACnh_(3).jpg"
+   }
+  ],
+  "dimsum": [
+   {
+    "file": "dimsum-0.webp",
+    "thumb": "dimsum-0.thumb.webp",
+    "title": "Chinese DimSum (9023590541).jpg",
+    "author": "LeonardKong",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Chinese_DimSum_(9023590541).jpg"
+   }
+  ],
+  "ga-ran": [
+   {
+    "file": "ga-ran-0.webp",
+    "thumb": "ga-ran-0.thumb.webp",
+    "title": "Addendum Fried Chicken (5975971946).jpg",
+    "author": "Neil Conway from Oakland, USA",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Addendum_Fried_Chicken_(5975971946).jpg"
+   }
+  ],
+  "hai-san": [
+   {
+    "file": "hai-san-0.webp",
+    "thumb": "hai-san-0.thumb.webp",
+    "title": "Bữa ăn hải sản (tôm, cá, nghêu, mực) gia đình ở P3 Đông Hà năm 2017 (cúng ông 1 năm).jpg",
+    "author": "Phương Huy",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:B%E1%BB%AFa_%C4%83n_h%E1%BA%A3i_s%E1%BA%A3n_(t%C3%B4m,_c%C3%A1,_ngh%C3%AAu,_m%E1%BB%B1c)_gia_%C4%91%C3%ACnh_%E1%BB%9F_P3_%C4%90%C3%B4ng_H%C3%A0_n%C4%83m_2017_(c%C3%BAng_%C3%B4ng_1_n%C4%83m).jpg"
+   }
+  ],
+  "han-quoc": [
+   {
+    "file": "han-quoc-0.webp",
+    "thumb": "han-quoc-0.thumb.webp",
+    "title": "Cheese rice cake chicken with rice.jpg",
+    "author": "Fumikas Sagisavas",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Cheese_rice_cake_chicken_with_rice.jpg"
+   }
+  ],
+  "hu-tieu": [
+   {
+    "file": "hu-tieu-0.webp",
+    "thumb": "hu-tieu-0.thumb.webp",
+    "title": "Bowl of Hu Tieu in Bui Vien Street.jpg",
+    "author": "GiveMeMollusks",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Bowl_of_Hu_Tieu_in_Bui_Vien_Street.jpg"
+   }
+  ],
+  "karaoke": [
+   {
+    "file": "karaoke-0.webp",
+    "thumb": "karaoke-0.thumb.webp",
+    "title": "Karaoke in Nha Trang.jpg",
+    "author": "Christophe95",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Karaoke_in_Nha_Trang.jpg"
+   }
+  ],
+  "kem": [
+   {
+    "file": "kem-0.webp",
+    "thumb": "kem-0.thumb.webp",
+    "title": "Chocolate and mango icecream.jpg",
+    "author": "Wind Hashira",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Chocolate_and_mango_icecream.jpg"
+   }
+  ],
+  "lau": [
+   {
+    "file": "lau-0.webp",
+    "thumb": "lau-0.thumb.webp",
+    "title": "Beef hot pot.jpg",
+    "author": "Khanh Ha, Tran",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Beef_hot_pot.jpg"
+   }
+  ],
+  "mi": [
+   {
+    "file": "mi-0.webp",
+    "thumb": "mi-0.thumb.webp",
+    "title": "Wonton noodles at Yunshan Café, Beijing Guangdong Hotel (20240128125129).jpg",
+    "author": "N509FZ",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Wonton_noodles_at_Yunshan_Caf%C3%A9,_Beijing_Guangdong_Hotel_(20240128125129).jpg"
+   }
+  ],
+  "mi-cay": [
+   {
+    "file": "mi-cay-0.webp",
+    "thumb": "mi-cay-0.thumb.webp",
+    "title": "Jeonbok-haemul-jjamppong 2.jpg",
+    "author": "대경라이프",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Jeonbok-haemul-jjamppong_2.jpg"
+   }
+  ],
+  "mi-quang": [
+   {
+    "file": "mi-quang-0.webp",
+    "thumb": "mi-quang-0.thumb.webp",
+    "title": "Mi Quang 1A Danang.jpg",
+    "author": "Jpatokal",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Mi_Quang_1A_Danang.jpg"
+   }
+  ],
+  "nem-nuong": [
+   {
+    "file": "nem-nuong-0.webp",
+    "thumb": "nem-nuong-0.thumb.webp",
+    "title": "Mẹt nem nướng Nha Trang.jpg",
+    "author": "Letruongan1122",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:M%E1%BA%B9t_nem_n%C6%B0%E1%BB%9Bng_Nha_Trang.jpg"
+   }
+  ],
+  "oc": [
+   {
+    "file": "oc-0.webp",
+    "thumb": "oc-0.thumb.webp",
+    "title": "Ốc hương rang me.jpg",
+    "author": "Baoothersks",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:%E1%BB%90c_h%C6%B0%C6%A1ng_rang_me.jpg"
+   }
+  ],
+  "pho": [
+   {
+    "file": "pho-0.webp",
+    "thumb": "pho-0.thumb.webp",
+    "title": "Công viên Cọ Dầu ở Đông Hà dịp Lễ 2th9n2023 (phở Lý Quốc sư) (3).jpg",
+    "author": "Phương Huy",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:C%C3%B4ng_vi%C3%AAn_C%E1%BB%8D_D%E1%BA%A7u_%E1%BB%9F_%C4%90%C3%B4ng_H%C3%A0_d%E1%BB%8Bp_L%E1%BB%85_2th9n2023_(ph%E1%BB%9F_L%C3%BD_Qu%E1%BB%91c_s%C6%B0)_(3).jpg"
+   }
+  ],
+  "pizza": [
+   {
+    "file": "pizza-0.webp",
+    "thumb": "pizza-0.thumb.webp",
+    "title": "Pizza-napoletana.jpg",
+    "author": "Fabryx98",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Pizza-napoletana.jpg"
+   }
+  ],
+  "ramen": [
+   {
+    "file": "ramen-0.webp",
+    "thumb": "ramen-0.thumb.webp",
+    "title": "Bikkuri-rahmen.jpg",
+    "author": "Inoue-hiro",
+    "license": "CC BY-SA 3.0",
+    "license_url": "http://creativecommons.org/licenses/by-sa/3.0/",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Bikkuri-rahmen.jpg"
+   }
+  ],
+  "rap-phim": [
+   {
+    "file": "rap-phim-0.webp",
+    "thumb": "rap-phim-0.thumb.webp",
+    "title": "4DX seats in cinema (motion and environmental effects synced with the on-screen action) bench rows in a movie theater hall Kinostoler kinosal Kilden kino Tønsberg, Norway 2023 IMG 7849.jpg",
+    "author": "Wolfmann",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:4DX_seats_in_cinema_(motion_and_environmental_effects_synced_with_the_on-screen_action)_bench_rows_in_a_movie_theater_hall_Kinostoler_kinosal_Kilden_kino_T%C3%B8nsberg,_Norway_2023_IMG_7849.jpg"
+   }
+  ],
+  "sieu-thi": [
+   {
+    "file": "sieu-thi-0.webp",
+    "thumb": "sieu-thi-0.thumb.webp",
+    "title": "Instant-noodle-isle-2007.jpg",
+    "author": "Kham Tran",
+    "license": "CC BY-SA 3.0",
+    "license_url": "http://creativecommons.org/licenses/by-sa/3.0/",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Instant-noodle-isle-2007.jpg"
+   }
+  ],
+  "sinh-to": [
+   {
+    "file": "sinh-to-0.webp",
+    "thumb": "sinh-to-0.thumb.webp",
+    "title": "Orange juice.jpg",
+    "author": "Scott Bauer, U.S. Department of Agriculture",
+    "license": "Public domain",
+    "license_url": null,
+    "source_url": "https://commons.wikimedia.org/wiki/File:Orange_juice.jpg"
+   }
+  ],
+  "sushi": [
+   {
+    "file": "sushi-0.webp",
+    "thumb": "sushi-0.thumb.webp",
+    "title": "Chef sushi.jpg",
+    "author": "Chefpsalima",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Chef_sushi.jpg"
+   }
+  ],
+  "tiec-cuoi": [
+   {
+    "file": "tiec-cuoi-0.webp",
+    "thumb": "tiec-cuoi-0.thumb.webp",
+    "title": "Nhà Hàng Tiệc Cưới Tiệc Cưới Eros Palace Luxury Sảnh tiệc Paradise.jpg",
+    "author": "Ngô Minh Vương",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Nh%C3%A0_H%C3%A0ng_Ti%E1%BB%87c_C%C6%B0%E1%BB%9Bi_Ti%E1%BB%87c_C%C6%B0%E1%BB%9Bi_Eros_Palace_Luxury_S%E1%BA%A3nh_ti%E1%BB%87c_Paradise.jpg"
+   }
+  ],
+  "tra": [
+   {
+    "file": "tra-0.webp",
+    "thumb": "tra-0.thumb.webp",
+    "title": "Trà xanh Thái Nguyên đầu năm, ng1th1n2022 (Ấm trà xanh) (3).jpg",
+    "author": "Phương Huy",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Tr%C3%A0_xanh_Th%C3%A1i_Nguy%C3%AAn_%C4%91%E1%BA%A7u_n%C4%83m,_ng1th1n2022_(%E1%BA%A4m_tr%C3%A0_xanh)_(3).jpg"
+   }
+  ],
+  "tra-sua": [
+   {
+    "file": "tra-sua-0.webp",
+    "thumb": "tra-sua-0.thumb.webp",
+    "title": "Pearl Milk Tea in Chun Shui Tang.jpg",
+    "author": "Battlesnake1",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Pearl_Milk_Tea_in_Chun_Shui_Tang.jpg"
+   },
+   {
+    "file": "tra-sua-1.webp",
+    "thumb": "tra-sua-1.thumb.webp",
+    "title": "Bubble tea by Johnny.jpg",
+    "author": "Baoothersks",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Bubble_tea_by_Johnny.jpg"
+   }
+  ],
+  "trung-tam-thuong-mai": [
+   {
+    "file": "trung-tam-thuong-mai-0.webp",
+    "thumb": "trung-tam-thuong-mai-0.thumb.webp",
+    "title": "Van Hanh Mall interior.jpg",
+    "author": "Blueconcorde",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Van_Hanh_Mall_interior.jpg"
+   }
+  ],
+  "vit": [
+   {
+    "file": "vit-0.webp",
+    "thumb": "vit-0.thumb.webp",
+    "title": "Peking duck by Mr Wabu in Beijing.jpg",
+    "author": "Mr Wabu",
+    "license": "CC BY-SA 2.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Peking_duck_by_Mr_Wabu_in_Beijing.jpg"
+   }
+  ]
+ }
+}

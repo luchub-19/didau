@@ -120,11 +120,17 @@ describe('placeThumb: thứ tự tầng', () => {
     expect(t.brand?.name).toBe('KFC');
   });
 
-  it('chưa nạp manifest / quán không có brand_key / thương hiệu không ảnh → rơi xuống bản đồ thu nhỏ', () => {
+  it('quán chuỗi thiếu brand_key → khớp thương hiệu theo tên (ranh giới từ)', () => {
+    const t = placeThumb({ ...base, brand_key: undefined }, null, BRANDS);
+    expect(t.src).toBe('/brands/kfc.thumb.webp');
+    expect(t.brand?.name).toBe('KFC');
+  });
+
+  it('chưa nạp manifest / quán không có brand_key và tên không khớp / thương hiệu không ảnh → rơi xuống bản đồ thu nhỏ', () => {
     for (const t of [
       placeThumb(base, null, null),
-      placeThumb({ ...base, brand_key: undefined }, null, BRANDS),
-      placeThumb({ ...base, brand_key: 'cong-caphe' }, null, BRANDS),
+      placeThumb({ ...base, name: 'Quán Bà Tư', brand_key: undefined }, null, BRANDS),
+      placeThumb({ ...base, name: 'Cộng Cà Phê', brand_key: 'cong-caphe' }, null, BRANDS),
     ]) {
       expect(t.src).toBeNull();
       expect(t.brand).toBeUndefined();
