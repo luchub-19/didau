@@ -167,6 +167,7 @@ export const DiscoveryRails: React.FC<DiscoveryRailsProps> = ({
       illustration={it.illustration}
       lat={it.lat}
       lng={it.lng}
+      city={room.city}
       meta={metaFor(it)}
       added={findAddedPlace(it.poi, places) !== null}
       adding={addingKeys.has(it.key)}
@@ -312,6 +313,7 @@ export const DiscoveryRails: React.FC<DiscoveryRailsProps> = ({
                 illustration={Boolean(th.dish)}
                 lat={w.place.latitude}
                 lng={w.place.longitude}
+                city={room.city}
                 meta={w.place.address || t((CATEGORY_METADATA[w.place.category] ?? CATEGORY_METADATA.OTHER).labelKey)}
                 added
                 onOpen={() => onOpenPlace(w.place)}

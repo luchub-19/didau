@@ -4,6 +4,7 @@ import type { Member, PlaceCategory } from '../../types';
 import { CATEGORY_METADATA } from '../common/categoryMetadata';
 import { Avatar } from '../ui/Avatar';
 import { Check, Plus } from '../ui/Icon';
+import { useLiveVenuePhoto } from '../../hooks/useVenuePhoto';
 import { useMapThumb } from '../../room/mapThumb';
 import { mapThumbTarget } from '../../room/placeView';
 
@@ -20,6 +21,8 @@ export interface DiscoveryCardProps {
   /** Toạ độ quán cho bản đồ thu nhỏ (T-117); thiếu thì chỉ có minh hoạ. */
   lat?: number | null;
   lng?: number | null;
+  /** Thành phố của phòng để tra cứu API ảnh Wikimedia/Wikipedia khi thiếu ảnh tĩnh. */
+  city?: string | null;
   /** Một dòng meta (khoảng cách · giá · món). */
   meta: string;
   /** Đã trong danh sách → nút ＋ thành ✓ "Đã thêm". */
@@ -44,6 +47,7 @@ export const DiscoveryCard: React.FC<DiscoveryCardProps> = ({
   illustration = false,
   lat,
   lng,
+  city,
   meta,
   added,
   adding = false,
@@ -56,8 +60,11 @@ export const DiscoveryCard: React.FC<DiscoveryCardProps> = ({
   const { t } = useTranslation();
   const cat = CATEGORY_METADATA[category] ?? CATEGORY_METADATA.OTHER;
   const Icon = cat.IconComponent;
-  const mapThumb = useMapThumb(mapThumbTarget(thumb, category, lat, lng), CARD_THUMB_SIZE);
-  const src = thumb ?? mapThumb.src;
+  // Khi chưa có ảnh tĩnh (curated / brand / dish), gọi API ảnh Wikimedia/Wikipedia thay vì để ảnh bản đồ
+  const livePhoto = useLiveVenuePhoto(name, !thumb, city);
+  const resolvedPhoto = thumb ?? livePhoto.url;
+  const mapThumb = useMapThumb(mapThumbTarget(resolvedPhoto, category, lat, lng), CARD_THUMB_SIZE);
+  const src = resolvedPhoto ?? mapThumb.src;
 
   return (
     <div
@@ -73,7 +80,7 @@ export const DiscoveryCard: React.FC<DiscoveryCardProps> = ({
         <span
           ref={mapThumb.ref}
           aria-hidden="true"
-          data-thumb={thumb ? (illustration ? 'dish' : 'photo') : mapThumb.src ? 'map' : 'icon'}
+          data-thumb={resolvedPhoto ? (thumb && illustration ? 'dish' : 'photo') : mapThumb.src ? 'map' : 'icon'}
           className={`relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-t-card ${cat.bg} ${cat.text}`}
         >
           {src ? (

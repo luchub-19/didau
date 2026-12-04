@@ -52,6 +52,42 @@ async function fetchLiveVenuePhoto(name: string, city?: string | null): Promise<
   return pending;
 }
 
+/**
+ * Tra cứu ảnh trực tiếp từ API `/pois/photo` (Wikimedia/Wikipedia, có cache chung với `useVenuePhoto`).
+ * Dùng cho các thẻ chưa có ảnh tĩnh (curated / brand / dish) như DiscoveryCard trong Browse spots.
+ */
+export function useLiveVenuePhoto(
+  name: string | null | undefined,
+  enabled: boolean,
+  city?: string | null,
+): LivePhotoCacheEntry {
+  const [entry, setEntry] = useState<LivePhotoCacheEntry>(() =>
+    enabled && name ? (livePhotoCache.get(normalizePhotoKey(name)) ?? { url: null, source: null }) : { url: null, source: null },
+  );
+
+  useEffect(() => {
+    if (!enabled || !name || typeof window === 'undefined') {
+      setEntry({ url: null, source: null });
+      return;
+    }
+    const key = normalizePhotoKey(name);
+    const cached = livePhotoCache.get(key);
+    if (cached) {
+      setEntry(cached);
+      return;
+    }
+    let alive = true;
+    void fetchLiveVenuePhoto(name, city).then((res) => {
+      if (alive) setEntry(res);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [enabled, name, city]);
+
+  return entry;
+}
+
 export interface VenuePhotoInput {
   name?: string | null;
   address?: string | null;

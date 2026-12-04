@@ -155,36 +155,49 @@ export interface RoutePalette {
 }
 
 /**
- * Bảng màu chỉ đường phân tách 3 chặng rõ ràng:
- * - `to` (Nhà → Điểm 1): Xanh ngọc tươi (khởi hành)
- * - `leg` (Điểm 1 → 2 → … → N): Xanh dương dẫn đường
- * - `home` (Điểm N → Về nhà): Cam ấm (chiều về)
+ * Bảng màu chỉ đường:
+ * - `to` (Nhà → Điểm 1): Đỏ nổi bật (không mũi tên)
+ * - `leg` (Điểm 1 → 2 → … → N): Xanh dương dẫn đường (kèm mũi tên `»`)
  */
 export function getRoutePalette(dark = isDarkTheme()): RoutePalette {
   if (dark) {
     return {
-      to: '#10B981',
+      to: '#EF4444',
       leg: '#38BDF8',
       home: '#FB923C',
       casing: '#0B1220',
-      toStroke: '#064E3B',
+      toStroke: '#7F1D1D',
       legStroke: '#0C4A6E',
       homeStroke: '#7C2D12',
     };
   }
   return {
-    to: '#059669',
+    to: '#DC2626',
     leg: '#2563EB',
     home: '#EA580C',
     casing: getCssColor('--color-surface', '#FFFFFF'),
-    toStroke: '#064E3B',
+    toStroke: '#7F1D1D',
     legStroke: '#1E3A8A',
     homeStroke: '#7C2D12',
   };
 }
 
-const colorExpr = (c: RoutePalette): import('maplibre-gl').ExpressionSpecification => ['literal', c.leg];
+const colorExpr = (c: RoutePalette): import('maplibre-gl').ExpressionSpecification => [
+  'match',
+  ['get', 'kind'],
+  'mine-to',
+  c.to,
+  c.leg,
+];
 
+/** Các đoạn đường được vẽ: Nhà → Chặng 1 (đỏ) và giữa các chặng (xanh dương); ẩn chiều về nhà (`mine-home`). */
+const isVisibleRoute: import('maplibre-gl').ExpressionSpecification = [
+  'in',
+  ['get', 'kind'],
+  ['literal', ['mine-to', 'mine-leg', 'schedule']],
+];
+
+/** Chỉ vẽ mũi tên dẫn hướng ở các chặng giữa (1 → 2 → … → N), không vẽ trên đoạn Nhà → Chặng 1. */
 const isBetweenStops: import('maplibre-gl').ExpressionSpecification = [
   'in',
   ['get', 'kind'],
@@ -195,7 +208,7 @@ const isLine = (real: boolean): import('maplibre-gl').FilterSpecification => [
   'all',
   ['==', ['geometry-type'], 'LineString'],
   ['==', ['get', 'real'], real],
-  isBetweenStops,
+  isVisibleRoute,
 ];
 
 /** Vẽ 3 kiểu mũi tên chỉ hướng (2× DPI, xoay tự động theo chiều đường đi):

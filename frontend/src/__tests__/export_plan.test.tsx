@@ -15,7 +15,7 @@ import {
   type PlanLeg,
 } from '../stage/card/planText';
 import { cardFileName } from '../stage/card/exportCard';
-import { MAX_CARD_AVATARS, MAX_CARD_STOPS, TripCard } from '../stage/card/TripCard';
+import { MAX_CARD_STOPS, TripCard } from '../stage/card/TripCard';
 import { buildScheduleIcs } from '../stage/reveal/actions';
 import type { Member, ScheduleItem } from '../types';
 
@@ -136,27 +136,33 @@ describe('T-82: cắt danh sách, tên tệp, địa chỉ', () => {
 describe('T-82: planText', () => {
   const base = { room, members: members(2), url: URL_ROOM };
 
-  it('VI không có số liệu: không có dòng 🛵/💡', () => {
+  it('VI: định dạng gọn tiêu đề + ngày/khung giờ + các chặng thụt lề 4 khoảng trắng', () => {
     const text = buildPlanText({ ...base, items: items(2), lang: 'vi', t: i18n.getFixedT('vi') });
     const lines = text.split('\n');
-    expect(lines[0]).toBe('🎉 KẾ HOẠCH ĐI CHƠI: Tối thứ Bảy');
-    expect(lines[1]).toBe('📅 Thứ Bảy (07/11/2026) | Khung giờ: 18:00 – 22:30');
-    expect(lines[2]).toBe('📍 18:00 – 19:00: Quán 0 (0 Nguyễn Huệ, Quận 1)');
-    expect(lines.filter((l) => l.startsWith('📍'))).toHaveLength(2);
+    expect(lines).toEqual([
+      '🎉 KẾ HOẠCH ĐI CHƠI: Tối thứ Bảy',
+      '📅 Thứ Bảy (07/11/2026) | Khung giờ: 18:00 – 22:30',
+      '    📍 18:00 – 19:00: Quán 0 (0 Nguyễn Huệ, Quận 1)',
+      '    📍 19:10 – 20:10: Quán 1 (1 Nguyễn Huệ, Quận 1)',
+    ]);
     expect(text).not.toContain('🛵');
+    expect(text).not.toContain('👥');
     expect(text).not.toContain('💡');
-    expect(lines.at(-2)).toBe('👥 Bạn 0, Bạn 1');
-    expect(lines.at(-1)).toBe(`👉 ${URL_ROOM}`);
+    expect(text).not.toContain('👉');
   });
 
-  it('EN dùng giờ 12h và nhãn tiếng Anh', () => {
+  it('EN: dùng giờ 12h và nhãn tiếng Anh, thụt lề 4 khoảng trắng', () => {
     const text = buildPlanText({ ...base, items: items(1), lang: 'en', t: i18n.getFixedT('en') });
-    expect(text).toContain('🎉 PLAN FOR THE OUTING: Tối thứ Bảy');
-    expect(text).toContain('📅 Saturday (Nov 7, 2026) | Time window: 6 – 10:30 PM');
-    expect(text).toMatch(/📍 6 – 7 PM: Quán 0/);
+    expect(text).toBe(
+      [
+        '🎉 PLAN FOR THE OUTING: Tối thứ Bảy',
+        '📅 Saturday (Nov 7, 2026) | Time window: 6 – 10:30 PM',
+        '    📍 6 – 7 PM: Quán 0 (0 Nguyễn Huệ, Quận 1)',
+      ].join('\n'),
+    );
   });
 
-  it('có legs + feasibility: dòng 🛵 giữa hai điểm, 💡 còn dư, "(ước lượng)"', () => {
+  it('không kèm dòng di chuyển/thành viên/link ngay cả khi truyền legs và feasibility', () => {
     const legs: PlanLeg[] = [{ fromId: 'it-0', toId: 'it-1', minutes: 20, km: 3.2, estimated: true }];
     const text = buildPlanText({
       ...base,
@@ -166,26 +172,10 @@ describe('T-82: planText', () => {
       legs,
       feasibility: { spareMinutes: 65, estimated: true },
     });
-    const lines = text.split('\n');
-    const at = lines.findIndex((l) => l.startsWith('🛵'));
-    expect(lines[at]).toBe('🛵 Di chuyển: ~20 phút (3,2 km) (ước lượng)');
-    expect(lines[at - 1].startsWith('📍')).toBe(true);
-    expect(lines[at + 1].startsWith('📍')).toBe(true);
-    expect(text).toContain('💡 Lịch hợp lý, còn dư 65 phút dự phòng. (ước lượng)');
-  });
-
-  it('thiếu giờ: ⚠️ nêu tên hai quán; chặng không liền kề thì bỏ', () => {
-    const text = buildPlanText({
-      ...base,
-      items: items(3),
-      lang: 'vi',
-      t: i18n.getFixedT('vi'),
-      legs: [{ fromId: 'it-0', toId: 'it-2', minutes: 10 }], // không liền kề → bỏ
-      feasibility: { shortfall: { fromId: 'it-0', toId: 'it-1', minutes: 8 } },
-    });
-    expect(text).toContain('⚠️ Đoạn Quán 0 → Quán 1 thiếu 8 phút');
     expect(text).not.toContain('🛵');
     expect(text).not.toContain('💡');
+    expect(text).not.toContain('👥');
+    expect(text).not.toContain('👉');
   });
 
   it('thiếu địa chỉ: không in ngoặc trống', () => {
@@ -195,15 +185,8 @@ describe('T-82: planText', () => {
       lang: 'vi',
       t: i18n.getFixedT('vi'),
     });
-    expect(text).toContain('📍 18:00 – 19:00: Quán 0\n');
+    expect(text).toContain('    📍 18:00 – 19:00: Quán 0');
     expect(text).not.toContain('()');
-  });
-
-  it('hơn 6 thành viên: 6 tên + (+N); không thành viên thì bỏ dòng 👥', () => {
-    const t = i18n.getFixedT('vi');
-    const text = buildPlanText({ ...base, members: members(9), items: items(1), lang: 'vi', t });
-    expect(text).toContain('👥 Bạn 0, Bạn 1, Bạn 2, Bạn 3, Bạn 4, Bạn 5 (+3)');
-    expect(buildPlanText({ ...base, members: [], items: items(1), lang: 'vi', t })).not.toContain('👥');
   });
 });
 
@@ -226,35 +209,38 @@ describe('T-82: TripCard markup tĩnh', () => {
     expect(html).toMatch(/data-palette="light"/);
     expect(html).toMatch(/width:540px;height:675px/);
     expect(render({ palette: 'dark' })).toMatch(/data-palette="dark"/);
-    expect(render({ palette: 'dark' })).toContain('--c-paper:26 20 32');
+    expect(render({ palette: 'dark' })).toContain('--c-paper:15 23 42');
   });
 
-  it('VI: tên buổi, ngày, giờ bắt đầu, chân thẻ có mã phòng, có phác thảo tuyến', () => {
+  it('VI: tên buổi, ngày, giờ bắt đầu, ẩn mã phòng & danh sách user, có phác thảo hoặc ảnh bản đồ', () => {
     const html = render();
     expect(html).toContain('Tối thứ Bảy');
     expect(html).toContain('Thứ Bảy (07/11/2026)');
     expect(html).toContain('19:10'); // giờ bắt đầu điểm thứ hai
-    expect(html).toContain('Mã phòng ABC123');
+    expect(html).not.toContain('Mã phòng ABC123');
+    expect(html).not.toContain('trip-card-members');
     expect(html).toContain('aria-label="Tripper"');
     expect(html).toContain('data-testid="trip-card-sketch"');
     expect(html).not.toContain('trip-card-more');
+
+    const withMap = render({ mapImage: 'data:image/png;base64,abc' });
+    expect(withMap).toContain('data-testid="trip-card-map"');
+    expect(withMap).not.toContain('data-testid="trip-card-sketch"');
   });
 
-  it('EN: giờ 12h, chân thẻ tiếng Anh', async () => {
+  it('EN: giờ 12h, ẩn mã phòng trên ảnh', async () => {
     await i18n.changeLanguage('en');
     const html = render({ lang: 'en' });
     expect(html).toContain('Saturday (Nov 7, 2026)');
     expect(html).toContain('7:10 PM');
-    expect(html).toContain('Room code ABC123');
+    expect(html).not.toContain('Room code ABC123');
   });
 
-  it('hơn 6 điểm: chỉ 6 hàng + "+N điểm nữa"; hơn 8 avatar: +N; một điểm → không có phác thảo', () => {
+  it('hơn 6 điểm: chỉ 6 hàng + "+N điểm nữa"; một điểm → không có phác thảo', () => {
     const html = render({ items: items(9), places: places(9), members: members(12) });
     expect(html.match(/<li /g)).toHaveLength(MAX_CARD_STOPS);
     expect(html).toContain('+3 điểm nữa');
-    const beforeFooter = html.split('data-testid="trip-card-footer"')[0];
-    expect(beforeFooter.match(/<img /g)).toHaveLength(MAX_CARD_AVATARS);
-    expect(html).toContain('+4'); // 12 − 8 avatar
+    expect(html).not.toContain('trip-card-members');
     const one = render({ items: items(1), places: places(1) });
     expect(one).not.toContain('trip-card-sketch');
   });

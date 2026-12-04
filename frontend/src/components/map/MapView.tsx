@@ -403,7 +403,7 @@ export function MapView({
 
   // Tuyen duong theo lich trinh hoac ban xem truoc tu len lich. Lich that da co lop duong o tren (T-96) thi lop
   // thang nay chi con cho ban xem truoc tu xep lich, hoac khi chua tai duoc `schedule/routes`.
-  const hasScheduleRoutes = algoRoutes.schedule !== null;
+  const hasScheduleRoutes = algoRoutes.schedule !== null || algoRoutes.chain !== null;
   const routeCoordinates = useMemo<[number, number][]>(() => {
     const placeMap = new Map<string, Place>(places.map((p) => [p.id, p]));
     let orderedIds: string[] = [];

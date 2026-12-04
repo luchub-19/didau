@@ -407,7 +407,7 @@ export const en: Messages = {
     conflictHint: 'Some stops overlap in time. Please adjust the schedule or use Re-plan before exporting.',
     title: 'Export plan',
     tab: { image: 'Image', text: 'Text' },
-    palette: { label: 'Card colours', light: 'Sunny Saigon', dark: 'Saigon dusk' },
+    palette: { label: 'Card theme', light: 'Sunny Saigon', dark: 'Saigon night' },
     previewAlt: 'Plan card preview',
     download: 'Download image',
     share: 'Share',

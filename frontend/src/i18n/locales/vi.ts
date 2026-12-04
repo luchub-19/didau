@@ -406,7 +406,7 @@ export const vi = {
     conflictHint: 'Lịch trình đang có mục bị trùng giờ. Hãy điều chỉnh lại khung giờ hoặc dùng Xếp lại trước khi xuất kế hoạch.',
     title: 'Xuất kế hoạch',
     tab: { image: 'Ảnh', text: 'Văn bản' },
-    palette: { label: 'Màu thẻ', light: 'Sài Gòn nắng', dark: 'Chạng vạng' },
+    palette: { label: 'Giao diện ảnh', light: 'Sài Gòn nắng', dark: 'Sài Gòn đêm' },
     previewAlt: 'Xem trước thẻ kế hoạch',
     download: 'Tải ảnh',
     share: 'Chia sẻ',

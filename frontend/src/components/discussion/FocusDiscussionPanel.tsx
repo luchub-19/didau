@@ -1597,11 +1597,6 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                 ? `Cả nhóm nghĩ sao về ${activeVenue.name}?`
                 : `What does everyone think about ${activeVenue.name}?`}
             </p>
-            <p className={`mt-1 text-caption ${theme.textMuted}`}>
-              {isVi
-                ? 'Chọn nhanh một câu gợi ý bên dưới, gửi ảnh hoặc tạo bình chọn 1 chạm!'
-                : 'Pick a quick starter below, share a photo, or launch a 1-tap poll!'}
-            </p>
 
             <div className="mt-4 grid w-full max-w-sm grid-cols-1 gap-2">
               {icebreakers.map((ib, idx) => {
