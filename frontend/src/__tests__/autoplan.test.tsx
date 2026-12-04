@@ -211,7 +211,7 @@ describe('T-36: Frontend "✨ Lên lịch giúp tôi"', () => {
       expect(html).toContain('Chờ Host chốt');
     });
 
-    it('hiển thị đầy đủ thông tin timeline nháp, chip lý do, quán bị loại và chi phí', () => {
+    it('hiển thị timeline nháp gọn gàng (ẩn nút tính lại & chip lý do) và danh sách quán bị loại', () => {
       useScheduleStore.getState().setAutoPlanPreview(samplePreviewData);
 
       const html = renderToStaticMarkup(
@@ -225,11 +225,14 @@ describe('T-36: Frontend "✨ Lên lịch giúp tôi"', () => {
         />,
       );
 
-      // Timeline & lý do
-      expect(html).toContain('Ăn tối trong khung 17:30–20:30');
-      expect(html).toContain('Cách điểm trước ~15 phút di chuyển');
+      // Timeline & thời gian di chuyển giữa các chặng
+      expect(html).toContain('data-testid="slot-p-accepted-1"');
+      expect(html).toContain('data-testid="slot-p-accepted-2"');
       expect(html).toContain('~15 phút');
-      expect(html).toMatch(/350\.000\s?[₫đ]/);
+
+      // Đã bỏ chip lý do và nút "Tính lại thời lượng"
+      expect(html).not.toContain('Ăn tối trong khung 17:30–20:30');
+      expect(html).not.toContain('Tính lại thời lượng');
 
       // Quán không xếp được
       expect(html).toContain('data-testid="dropped-places-section"');

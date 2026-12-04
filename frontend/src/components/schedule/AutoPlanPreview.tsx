@@ -16,7 +16,6 @@ import { useRoomStore } from '../../store/useRoomStore';
 import { formatTime, formatDuration } from '../../i18n/format';
 import { useLanguage } from '../../i18n/useLanguage';
 import {
-  describeReasons,
   describeDropReason,
   describeApiError,
 } from '../../i18n/serverText';
@@ -54,6 +53,15 @@ export const AutoPlanPreview: React.FC<AutoPlanPreviewProps> = ({
   const room = useRoomStore((s) => s.room);
   const [isApplying, setIsApplying] = useState(false);
   const lastAlertKeyRef = useRef<string | null>(null);
+  const overflowToastIdRef = useRef<string | null>(null);
+  const prevOverflowRef = useRef(false);
+  const slotRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  const roomEnd = useMemo(() => {
+    if (room?.end_minute == null) return null;
+    const start = room.start_minute ?? 0;
+    return room.end_minute <= start ? room.end_minute + 1440 : room.end_minute;
+  }, [room?.start_minute, room?.end_minute]);
 
   const placeMap = useMemo(() => {
     return new Map<string, Place>(places.map((p) => [p.id, p]));
@@ -81,10 +89,31 @@ export const AutoPlanPreview: React.FC<AutoPlanPreviewProps> = ({
     return out;
   }, [preview, durationOverrides]);
 
-  // Đồng bộ cảnh báo lên hệ thống Toast trên cùng (phân biệt rõ "không kịp di chuyển" vs "vượt khung giờ hẹn")
+  const violatingIds = useMemo(() => {
+    if (roomEnd == null) return new Set<string>();
+    return new Set(
+      computedSlots.filter((s) => s.end_minute > roomEnd).map((s) => s.place_id),
+    );
+  }, [computedSlots, roomEnd]);
+
+  const firstViolatingId = useMemo(
+    () =>
+      roomEnd == null
+        ? null
+        : (computedSlots.find((s) => s.end_minute > roomEnd)?.place_id ?? null),
+    [computedSlots, roomEnd],
+  );
+
+  // Đồng bộ cảnh báo lên hệ thống Toast trên cùng:
+  // - Vượt khung giờ hẹn của phòng → toast ĐỎ (error) + tự cuộn tới chặng vi phạm; khi chỉnh về hợp lệ → tự tắt toast.
   useEffect(() => {
     if (!isOpen || !preview || computedSlots.length === 0) {
       lastAlertKeyRef.current = null;
+      prevOverflowRef.current = false;
+      if (overflowToastIdRef.current) {
+        toast.dismiss(overflowToastIdRef.current);
+        overflowToastIdRef.current = null;
+      }
       return;
     }
     const isVi = language === 'vi';
@@ -97,15 +126,32 @@ export const AutoPlanPreview: React.FC<AutoPlanPreviewProps> = ({
         break;
       }
     }
-    const roomStart = room?.start_minute ?? 0;
-    let roomEnd = room?.end_minute ?? 1439;
-    if (room?.start_minute != null && room?.end_minute != null && roomEnd <= roomStart) {
-      roomEnd += 1440;
-    }
     const lastEnd = computedSlots[computedSlots.length - 1].end_minute;
-    const hasWindowOverflow = room?.end_minute != null && lastEnd > roomEnd;
+    const hasWindowOverflow = roomEnd != null && lastEnd > roomEnd;
 
-    const alertKey = `${hasTravelShortage ? 'T' : ''}-${hasWindowOverflow ? 'W' : ''}-${preview.dropped.length}`;
+    // Xử lý riêng toast ĐỎ + auto-scroll khi vượt time range của host
+    if (hasWindowOverflow) {
+      if (overflowToastIdRef.current) {
+        toast.dismiss(overflowToastIdRef.current);
+      }
+      overflowToastIdRef.current = toast.error(
+        isVi
+          ? `Lịch trình kết thúc lúc ${formatTime(lastEnd, language)}, vượt quá khung giờ hẹn — không đi kịp hết các quán.`
+          : `Schedule ends at ${formatTime(lastEnd, language)}, exceeding the room time window.`,
+      );
+      if (!prevOverflowRef.current && firstViolatingId) {
+        slotRefs.current[firstViolatingId]?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        });
+      }
+    } else if (overflowToastIdRef.current) {
+      toast.dismiss(overflowToastIdRef.current);
+      overflowToastIdRef.current = null;
+    }
+    prevOverflowRef.current = hasWindowOverflow;
+
+    const alertKey = `${hasTravelShortage ? 'T' : ''}-${preview.dropped.length}-${preview.used_fallback ? 'F' : ''}`;
     if (alertKey === lastAlertKeyRef.current) return;
     lastAlertKeyRef.current = alertKey;
 
@@ -116,29 +162,21 @@ export const AutoPlanPreview: React.FC<AutoPlanPreviewProps> = ({
           : 'Not enough travel time between stops — adjust durations or recalculate.',
       );
     }
-    if (hasWindowOverflow) {
-      toast.warning(
-        isVi
-          ? `Lịch trình kết thúc lúc ${formatTime(lastEnd, language)}, vượt quá khung giờ hẹn — không đi kịp hết các quán.`
-          : `Schedule ends at ${formatTime(lastEnd, language)}, exceeding the room time window.`,
-      );
-    }
     if (preview.used_fallback) {
       toast.info(t('autoplan.fallbackNotice'));
     }
-  }, [isOpen, preview, computedSlots, room, language, t]);
+  }, [isOpen, preview, computedSlots, roomEnd, firstViolatingId, language, t]);
+
+  useEffect(() => {
+    return () => {
+      if (overflowToastIdRef.current) {
+        toast.dismiss(overflowToastIdRef.current);
+        overflowToastIdRef.current = null;
+      }
+    };
+  }, []);
 
   if (!isOpen) return null;
-
-  const handleRefreshPreview = async () => {
-    try {
-      await previewAutoPlan(roomId, {
-        duration_overrides: durationOverrides,
-      });
-    } catch (err: unknown) {
-      toast.error(describeApiError(err, t));
-    }
-  };
 
   const handleApply = async () => {
     if (!preview) return;
@@ -226,19 +264,23 @@ export const AutoPlanPreview: React.FC<AutoPlanPreviewProps> = ({
       description={t('autoplan.previewDescription')}
       footer={footerContent}
     >
-      <div className="space-y-4">
+      <div className="space-y-5">
         {/* Bảng thống kê tổng quan */}
         {preview && (
-          <div className="grid grid-cols-2 gap-3 p-3 bg-surface-2 border border-line rounded-card text-center">
-            <div>
-              <div className="text-caption text-ink-3">{t('autoplan.summaryPlaces')}</div>
-              <div className="text-body font-bold text-ink">
+          <div className="grid grid-cols-2 divide-x divide-line/80 rounded-card border border-line bg-surface-2/80 py-3 text-center">
+            <div className="px-3">
+              <div className="text-[11px] font-medium uppercase tracking-wider text-ink-3">
+                {t('autoplan.summaryPlaces')}
+              </div>
+              <div className="mt-0.5 text-base font-bold text-ink">
                 {t('autoplan.placesCount', { count: preview.slots.length })}
               </div>
             </div>
-            <div>
-              <div className="text-caption text-ink-3">{t('autoplan.summaryTravel')}</div>
-              <div className="text-body font-bold text-ink tabular-nums">
+            <div className="px-3">
+              <div className="text-[11px] font-medium uppercase tracking-wider text-ink-3">
+                {t('autoplan.summaryTravel')}
+              </div>
+              <div className="mt-0.5 text-base font-bold text-ink tabular-nums">
                 ~{formatDuration(preview.total_travel_min, language, 'short')}
               </div>
             </div>
@@ -247,7 +289,7 @@ export const AutoPlanPreview: React.FC<AutoPlanPreviewProps> = ({
 
         {/* Trạng thái đang tính toán */}
         {isAutoPlanLoading && !preview && (
-          <div className="py-8 text-center text-caption text-ink-3 flex items-center justify-center gap-2">
+          <div className="flex items-center justify-center gap-2 py-8 text-center text-caption text-ink-3">
             <CircleNotch size={18} className="animate-spin text-ink-3" />
             <span>{t('autoplan.calculatingInitial')}</span>
           </div>
@@ -256,118 +298,121 @@ export const AutoPlanPreview: React.FC<AutoPlanPreviewProps> = ({
         {/* Danh sách các slot trong lịch nháp */}
         {preview && preview.slots.length > 0 && (
           <div className="space-y-3">
-            <div className="flex items-center justify-between text-caption font-bold text-ink">
-              <span>{t('autoplan.detailedRoute')}</span>
-              <button
-                type="button"
-                onClick={handleRefreshPreview}
-                disabled={isAutoPlanLoading}
-                className="text-accent-text hover:underline text-caption font-medium disabled:opacity-50"
-              >
-                {isAutoPlanLoading
-                  ? t('autoplan.recalculating')
-                  : t('autoplan.recalculateDuration')}
-              </button>
+            <div className="text-xs font-semibold uppercase tracking-wider text-ink-3">
+              {t('autoplan.detailedRoute')}
             </div>
 
-            <div className="space-y-2.5">
+            <div>
               {computedSlots.map((slot, index) => {
                 const place = placeMap.get(slot.place_id);
                 const duration = slot.end_minute - slot.start_minute;
                 const currentOverride =
                   durationOverrides[slot.place_id] ?? duration;
-
-                const reasons = describeReasons(
-                  slot.reason_codes,
-                  slot.reasons,
-                  t,
-                );
+                const isOverflow = violatingIds.has(slot.place_id);
 
                 return (
                   <div
                     key={slot.place_id}
-                    className="p-3.5 bg-surface border border-line rounded-card space-y-2.5 shadow-xs slot-stagger"
+                    ref={(el) => {
+                      slotRefs.current[slot.place_id] = el;
+                    }}
+                    className="slot-stagger"
                     style={{ animationDelay: `${Math.min(index * 35, 260)}ms` }}
-                    data-testid={`slot-${slot.place_id}`}
                   >
-                    {slot.travel_from_prev_min > 0 && (
-                      <div className="text-caption font-medium text-ink-2 flex items-center gap-1.5 pb-0.5">
-                        <Clock size={14} className="text-ink-3" />
-                        <span>
-                          {t('autoplan.travelFromPrev', {
-                            minutes: slot.travel_from_prev_min,
-                          })}
-                        </span>
-                      </div>
-                    )}
-
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-5 h-5 rounded-full bg-surface-2 text-ink text-caption flex items-center justify-center font-bold shrink-0 tabular-nums">
-                          {index + 1}
-                        </span>
-                        <CategoryIcon category={place?.category ?? 'OTHER'} size="sm" />
-                        <span className="font-bold text-body text-ink truncate">
-                          {place?.name || slot.place_id}
-                        </span>
-                      </div>
-                      <div className="text-caption font-bold text-ink bg-surface-2 px-2 py-1 rounded-chip shrink-0 tabular-nums">
-                        {formatTime(slot.start_minute, language)} –{' '}
-                        {formatTime(slot.end_minute, language)}
-                      </div>
-                    </div>
-
-                    {/* Hiển thị lý do (nếu có; nếu null thì không chừa khoảng trống) */}
-                    {reasons.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 pt-0.5">
-                        {reasons.map((reason, rIdx) => (
-                          <span
-                            key={rIdx}
-                            className="text-caption bg-accent-soft text-accent-text px-2 py-0.5 rounded-chip border border-accent/20 flex items-center gap-1"
-                          >
-                            <Sparkle size={12} weight="fill" className="shrink-0" />
-                            <span>{reason}</span>
+                    {/* Thanh nối thời gian di chuyển giữa các chặng */}
+                    {index > 0 && (
+                      <div className="flex items-center gap-2.5 py-2 pl-5">
+                        <span className="h-4 w-px bg-line" aria-hidden="true" />
+                        {slot.travel_from_prev_min > 0 && (
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-line/70 bg-surface-2/80 px-2.5 py-0.5 text-xs font-medium text-ink-2">
+                            <Clock size={13} className="shrink-0 text-ink-3" />
+                            <span>
+                              {t('autoplan.travelFromPrev', {
+                                minutes: slot.travel_from_prev_min,
+                              })}
+                            </span>
                           </span>
-                        ))}
+                        )}
                       </div>
                     )}
 
-                    {/* Chỉnh sửa thời lượng */}
-                    <div className="flex items-center justify-between pt-1.5 border-t border-line text-caption text-ink-2">
-                      <span>{t('autoplan.experienceDuration')}</span>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-surface-2 hover:bg-line text-ink flex items-center justify-center font-bold transition-colors text-body"
-                          onClick={() =>
-                            setDurationOverride(
-                              slot.place_id,
-                              Math.max(15, currentOverride - 15),
-                            )
-                          }
-                          aria-label="-15m"
+                    <div
+                      className={`rounded-card border p-3.5 shadow-xs transition-colors ${
+                        isOverflow
+                          ? 'border-danger/70 bg-danger-soft/35 ring-1 ring-danger/30'
+                          : 'border-line bg-surface hover:border-line-strong/80'
+                      }`}
+                      data-testid={`slot-${slot.place_id}`}
+                      data-overflow={isOverflow ? 'true' : undefined}
+                    >
+                      {/* Hàng tiêu đề: số thứ tự + tên quán + khung giờ */}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-start gap-2.5">
+                          <span
+                            className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-bold tabular-nums ${
+                              isOverflow
+                                ? 'border-danger/50 bg-danger-soft text-danger'
+                                : 'border-accent/25 bg-accent-soft text-accent-text'
+                            }`}
+                          >
+                            {index + 1}
+                          </span>
+                          <div className="min-w-0 space-y-1">
+                            <div className="truncate text-[15px] font-bold leading-snug text-ink">
+                              {place?.name || slot.place_id}
+                            </div>
+                            <CategoryIcon category={place?.category ?? 'OTHER'} size="sm" />
+                          </div>
+                        </div>
+                        <div
+                          className={`shrink-0 rounded-full border px-2.5 py-1 text-xs tabular-nums transition-colors ${
+                            isOverflow
+                              ? 'border-danger/60 bg-danger-soft font-bold text-danger'
+                              : 'border-line/70 bg-surface-2 font-semibold text-ink'
+                          }`}
                         >
-                          -
-                        </button>
-                        <span
-                          className="font-semibold text-ink w-12 text-center tabular-nums text-caption"
-                          data-testid={`duration-${slot.place_id}`}
-                        >
-                          {currentOverride}{language === 'vi' ? 'p' : 'm'}
-                        </span>
-                        <button
-                          type="button"
-                          className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-surface-2 hover:bg-line text-ink flex items-center justify-center font-bold transition-colors text-body"
-                          onClick={() =>
-                            setDurationOverride(
-                              slot.place_id,
-                              Math.min(360, currentOverride + 15),
-                            )
-                          }
-                          aria-label="+15m"
-                        >
-                          +
-                        </button>
+                          {formatTime(slot.start_minute, language)} –{' '}
+                          {formatTime(slot.end_minute, language)}
+                        </div>
+                      </div>
+
+                      {/* Chỉnh sửa thời lượng */}
+                      <div className="mt-3 flex items-center justify-between border-t border-line/70 pt-2.5 text-caption text-ink-2">
+                        <span>{t('autoplan.experienceDuration')}</span>
+                        <div className="inline-flex items-center gap-1 rounded-full border border-line/80 bg-surface-2 p-0.5">
+                          <button
+                            type="button"
+                            className="flex h-8 w-8 items-center justify-center rounded-full text-body font-bold text-ink transition-colors hover:bg-line/70 active:scale-95"
+                            onClick={() =>
+                              setDurationOverride(
+                                slot.place_id,
+                                Math.max(15, currentOverride - 15),
+                              )
+                            }
+                            aria-label="-15m"
+                          >
+                            -
+                          </button>
+                          <span
+                            className="w-12 text-center text-xs font-bold text-ink tabular-nums"
+                            data-testid={`duration-${slot.place_id}`}
+                          >
+                            {currentOverride}{language === 'vi' ? 'p' : 'm'}
+                          </span>
+                          <button
+                            type="button"
+                            className="flex h-8 w-8 items-center justify-center rounded-full text-body font-bold text-ink transition-colors hover:bg-line/70 active:scale-95"
+                            onClick={() =>
+                              setDurationOverride(
+                                slot.place_id,
+                                Math.min(360, currentOverride + 15),
+                              )
+                            }
+                            aria-label="+15m"
+                          >
+                            +
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
