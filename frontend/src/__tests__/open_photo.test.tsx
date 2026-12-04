@@ -1,6 +1,6 @@
 // T-119: ảnh nguồn mở của đúng quán (tầng 2, Commons) — tra theo external_id, thứ tự tầng (tuyển chọn > nguồn mở >
 // thương hiệu > bản đồ), ghi công trong PhotoGallery, ảnh tuyển chọn lấy từ Commons cũng có ghi công, manifest khớp file.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -8,7 +8,7 @@ import '../i18n';
 import i18n from 'i18next';
 import type { BrandData } from '../brands/brands';
 import { PhotoGallery } from '../components/places/PhotoGallery';
-import { curatedPhotos, loadCurated, openPhotos, type CuratedData } from '../room/curated';
+import { MAPILLARY_PHOTOS_ENABLED, creditView, curatedPhotos, loadCurated, openPhotos, type CuratedData } from '../room/curated';
 import { itemFromPoi } from '../room/discovery';
 import { placeThumb } from '../room/placeView';
 import type { Poi } from '../types';
@@ -155,7 +155,7 @@ describe('ghi công', () => {
 });
 
 describe('manifest thật (open.json)', () => {
-  it('mỗi ảnh có file + thumb trong public/place-photos, license tự do, nguồn Commons, via hợp lệ', async () => {
+  it('mỗi ảnh có file + thumb trong public/place-photos, license tự do, nguồn Commons/Mapillary, via hợp lệ', async () => {
     const { open } = await loadCurated();
     const lists = Object.entries(open ?? {});
     for (const [ext, list] of lists) {
@@ -167,9 +167,81 @@ describe('manifest thật (open.json)', () => {
         expect(e.author.length).toBeGreaterThan(0);
         expect(e.license).toMatch(/^(CC0|Public domain|PD|CC[ -]BY)/i);
         expect(e.license).not.toMatch(/NC|ND/);
-        expect(e.source_url).toMatch(/^https:\/\/commons\.wikimedia\.org\//);
-        expect(['osm', 'wikidata', 'geosearch']).toContain(e.via);
+        expect(['osm', 'wikidata', 'geosearch', 'mapillary']).toContain(e.via);
+        // Mapillary (M3) CC BY-SA 4.0 + liên kết ảnh gốc; còn lại Commons. Ảnh Mapillary luôn đứng sau ảnh Commons.
+        expect(e.source_url).toMatch(e.via === 'mapillary' ? /^https:\/\/www\.mapillary\.com\/app\/\?pKey=\d+$/ : /^https:\/\/commons\.wikimedia\.org\//);
+      }
+      const street = list.map((e) => e.via === 'mapillary');
+      expect(street, `${ext}: ảnh Mapillary phải đứng sau ảnh Commons`).toEqual([...street].sort((a, b) => Number(a) - Number(b)));
+    }
+  });
+});
+
+describe('ảnh Mapillary tầng 2 (open-mly.json, định dạng gọn)', () => {
+  const MLY_DATA: CuratedData = { places: [], files: new Set(), open: { 'osm:way/7': [OPEN_ENTRY] }, openMly: { 'osm:way/7': ['123456', 'bob'], 'osm:node/9': ['777', 'Lê Văn'] } };
+
+  it('openPhotos: ảnh Mapillary đứng sau ảnh Commons, tên tệp + ghi công suy ra từ id', () => {
+    const got = openPhotos('osm:way/7', MLY_DATA);
+    expect(got.map((p) => p.src)).toEqual(['/place-photos/abc123.webp', '/place-photos/mly/123456.webp']);
+    expect(got[1].thumb).toBe('/place-photos/mly/123456.thumb.webp');
+    expect(got[1].credit).toEqual({ author: 'bob', license: 'CC BY-SA 4.0', href: 'https://www.mapillary.com/app/?pKey=123456', provider: 'mapillary' });
+    expect(got[0].credit.provider).toBeUndefined();
+  });
+
+  it('cờ tắt (mặc định): loadCurated không nạp ảnh Mapillary lên giao diện', async () => {
+    expect(MAPILLARY_PHOTOS_ENABLED).toBe(false);
+    expect((await loadCurated()).openMly).toEqual({});
+  });
+
+  it('quán chỉ có ảnh Mapillary; quán không có gì và khoá lạ ("constructor") → []', () => {
+    expect(openPhotos('osm:node/9', MLY_DATA).map((p) => p.src)).toEqual(['/place-photos/mly/777.webp']);
+    expect(openPhotos('osm:node/404', MLY_DATA)).toEqual([]);
+    expect(openPhotos('constructor', MLY_DATA)).toEqual([]);
+    expect(openPhotos('osm:node/9', { places: [], files: new Set() })).toEqual([]); // dữ liệu cũ thiếu cả hai tầng
+  });
+
+  it('thẻ khám phá lấy thumb Mapillary khi quán chưa có ảnh Commons/thương hiệu', () => {
+    const poi: Poi = { external_id: 'osm:node/9', name: 'Quán thử', category: 'FOOD', lat: 10.77, lng: 106.7, brand_key: null };
+    expect(itemFromPoi(poi, { lat: 10.77, lng: 106.7 }, MLY_DATA, BRANDS).thumb).toBe('/place-photos/mly/777.thumb.webp');
+  });
+
+  it('manifest thật: id số, tác giả không rỗng, đủ ảnh + thumb trong public/place-photos/mly', () => {
+    // Đọc thẳng file: loadCurated() chỉ nạp open-mly.json khi bật VITE_ENABLE_MAPILLARY_PHOTOS (mặc định tắt)
+    const openMly = (JSON.parse(readFileSync(resolve(__dirname, '../curated/open-mly.json'), 'utf8')) as { places: Record<string, [string, string]> }).places;
+    for (const [ext, row] of Object.entries(openMly)) {
+      expect(ext).toMatch(/^(osm|ovt):/);
+      const [id, author] = row;
+      expect(id, ext).toMatch(/^\d+$/);
+      expect(author.length, ext).toBeGreaterThan(0);
+      for (const f of [`${id}.webp`, `${id}.thumb.webp`]) {
+        expect(existsSync(resolve(__dirname, '../../public/place-photos/mly', f)), `${ext}: thiếu ${f}`).toBe(true);
       }
     }
+  });
+});
+
+describe('ghi công ảnh đường phố (Mapillary, M2)', () => {
+  const MLY = {
+    author: 'user123',
+    license: 'CC BY-SA 4.0',
+    license_url: 'https://creativecommons.org/licenses/by-sa/4.0/',
+    source_url: 'https://www.mapillary.com/app/?pKey=42',
+    via: 'mapillary',
+  };
+
+  it('creditView đánh dấu provider chỉ khi via = mapillary; nguồn khác không đổi', () => {
+    expect(creditView(MLY)).toEqual({ author: 'user123', license: 'CC BY-SA 4.0', href: MLY.source_url, provider: 'mapillary' });
+    expect('provider' in creditView({ ...MLY, via: 'osm' })).toBe(false);
+    expect('provider' in creditView({ author: 'A', license: 'CC0' })).toBe(false);
+  });
+
+  it('PhotoGallery: "Ảnh đường phố · tác giả · CC BY-SA · Mapillary" có liên kết; EN dịch đúng', async () => {
+    const photos = [{ src: '/curated/x-1.webp', alt: 'A', credit: creditView(MLY) }];
+    const render = () => renderToStaticMarkup(<PhotoGallery photos={photos} category="SIGHTSEEING" placeName="X" size="panel" />);
+    const vi = render();
+    expect(vi).toContain('Ảnh đường phố · user123 · CC BY-SA 4.0 · Mapillary');
+    expect(vi).toContain(`href="${MLY.source_url}"`);
+    await i18n.changeLanguage('en');
+    expect(render()).toContain('Street photo · user123 · CC BY-SA 4.0 · Mapillary');
   });
 });

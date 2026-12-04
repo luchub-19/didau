@@ -66,7 +66,7 @@ def missing_wave1(places: list[dict]) -> list[str]:
 
 
 def candidates(entry: dict) -> list[tuple[int, dict]]:
-    """Ứng viên Commons của quán (k, ghi công) theo thứ tự k; thư mục không có → []."""
+    """Ứng viên Commons/Mapillary của quán (k, ghi công; Mapillary có `via = "mapillary"`) theo thứ tự k; thư mục không có → []."""
     d = CANDIDATES / entry["id"]
     out = []
     for meta in sorted(d.glob("*.json"), key=lambda p: int(p.stem) if p.stem.isdigit() else 0) if d.is_dir() else []:
@@ -79,12 +79,13 @@ def render_candidates(entry: dict) -> str:
     items = []
     for k, m in candidates(entry):
         src = f"candidates/{entry['id']}/{k}.jpg"  # trang nằm cạnh candidates/ trong curated-inbox/
-        cap = f"{'khớp tên · ' if m.get('named') else ''}{m.get('dist', 0)} m · {m.get('license', '')} · {m.get('author', '')}"
+        tag = "Mapillary · ảnh đường phố · " if m.get("via") == "mapillary" else "khớp tên · " if m.get("named") else ""
+        cap = f"{tag}{m.get('dist', 0)} m · {m.get('license', '')} · {m.get('author', '')}"
         items.append(
             f'<label class="cand"><img src="{html.escape(src)}" loading="lazy" alt="">'
             f'<span><input type="checkbox" data-id="{html.escape(entry["id"])}" data-k="{k}"> giữ #{k}</span>'
             f'<small><a href="{html.escape(m.get("source_url") or "#")}" target="_blank" rel="noopener">'
-            f"{html.escape(cap[:90])}</a></small></label>"
+            f"{html.escape(cap[:110])}</a></small></label>"
         )
     return f'<div class="cands">{"".join(items)}</div>' if items else ""
 
@@ -132,7 +133,7 @@ ul{{margin:4px 0 0;padding-left:18px;font-size:14px}} code{{background:#eee;padd
 <li>Mở lại trang (F5) xem ✓. Làm đợt 1 trước; đợt 2 bổ sung dần.</li>
 </ol>
 <p><b>Ảnh Commons đề xuất (T-119):</b> chạy <code>python3 scripts/place_photos.py --curated-candidates</code>, tích
-"giữ" những ảnh đúng quán (ảnh đầu tiên được tích thành ảnh bìa), rồi chạy lệnh ở cuối trang. Ảnh Commons luôn kèm ghi công.</p>
+"giữ" những ảnh đúng quán (ảnh đầu tiên được tích thành ảnh bìa), rồi chạy lệnh ở cuối trang. Ảnh Commons/Mapillary (ảnh đường phố, CC BY-SA) luôn kèm ghi công.</p>
 {''.join(rows)}
 <div id="keep"><b>Lệnh xử lý ảnh đã tích:</b><br><textarea id="cmd" readonly></textarea></div>
 <script>

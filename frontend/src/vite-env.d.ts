@@ -5,6 +5,8 @@ interface ImportMetaEnv {
   readonly VITE_API_URL?: string;
   readonly VITE_MAP_STYLE_URL?: string;
   readonly VITE_GOOGLE_MAPS_BROWSER_KEY?: string;
+  /** `1` = hiện ảnh đường phố Mapillary (backup, mặc định TẮT vì chất lượng chưa đủ trình bày). */
+  readonly VITE_ENABLE_MAPILLARY_PHOTOS?: string;
 }
 
 interface ImportMeta {

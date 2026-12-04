@@ -7,7 +7,7 @@ Tầng 1 của DESIGN gđ5 §6: ảnh, giới thiệu vi/en, "nên thử", mức
 `name` · `address` · `lat` · `lng` · `category` (`PlaceCategory`) · `price_per_person` (VND, **ước lượng**) ·
 `collections` (`view|latenight|date|cheap|local|chill`, nhãn i18n `curated.collection.*`) · `intro {vi,en}` ·
 `try {vi[],en[]}` · `photos [{file,kind,source,credit?}]` (`kind` = `cover|dish|view`, đúng 1 `cover`; `file` = `<id>-<n>.webp`;
-`source` để trống, script điền `"user"` (ảnh bạn có quyền) hoặc `"commons"` + `credit {author,license,license_url,source_url}`
+`source` để trống, script điền `"user"` (ảnh bạn có quyền) hoặc `"commons"`/`"mapillary"` + `credit {author,license,license_url,source_url}`
 (ứng viên Commons đã duyệt, T-119 — FE hiện ghi công)) · `hours_note? {vi,en}`.
 Không có rating/số đánh giá. Giới thiệu tự viết, không chép Foody/Google.
 
@@ -33,7 +33,8 @@ python3 scripts/place_photos.py --curated-candidates   # tải ứng viên vào 
 # mở curated-inbox/checklist.html, tích "giữ" ảnh đúng quán (tích đầu tiên = ảnh bìa), chép lệnh ở cuối trang:
 python3 scripts/curated_images.py --keep <id>=1,3 --keep <id2>=2
 ```
-Ứng viên điền vào ô còn trống (ô `cover` trước); ô `dish` nhận ảnh Commons thì đổi `kind` thành `view`.
+Ứng viên điền vào ô còn trống (ô `cover` trước); ô `dish` nhận ảnh Commons/Mapillary thì đổi `kind` thành `view`.
+Ứng viên Mapillary (`via: "mapillary"`) ghi `source: "mapillary"` + `credit.via = "mapillary"`; FE hiện "Ảnh đường phố · tác giả · CC BY-SA · Mapillary".
 
 ## Tầng 2: ảnh nguồn mở của đúng quán (`open.json`, T-119)
 `python3 scripts/place_photos.py` (chạy tay) → `open.json` (`places[external_id] = [{file, thumb, author, license, license_url,

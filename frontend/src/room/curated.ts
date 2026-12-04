@@ -6,18 +6,20 @@ export type CollectionCode = (typeof COLLECTION_CODES)[number];
 
 export type PhotoKind = 'cover' | 'dish' | 'view';
 
-/** Ghi công ảnh nguồn mở (Commons): CC-BY/CC-BY-SA bắt buộc hiện tác giả · license · link. */
+/** Ghi công ảnh nguồn mở (Commons/Mapillary): CC-BY/CC-BY-SA bắt buộc hiện tác giả · license · link. */
 export interface PhotoCredit {
   author: string;
   license: string;
   license_url?: string | null;
   source_url?: string | null;
+  /** `"mapillary"` = ảnh đường phố (M2): dải ghi công đổi nhãn. Nguồn khác (osm/wikidata/geosearch) bỏ qua. */
+  via?: string;
 }
 
 export interface CuratedPhoto {
   file: string;
   kind: PhotoKind;
-  /** `"user"` (người dùng tự có quyền) hoặc `"commons"` (ứng viên T-119 đã duyệt, kèm `credit`). */
+  /** `"user"` (người dùng tự có quyền), `"commons"` (ứng viên T-119 đã duyệt) hoặc `"mapillary"` (M2); hai nguồn sau kèm `credit`. */
   source: string;
   credit?: PhotoCredit;
 }
@@ -44,6 +46,8 @@ export interface CreditView {
   author: string;
   license: string;
   href: string | null;
+  /** Chỉ có khi là ảnh đường phố Mapillary. */
+  provider?: 'mapillary';
 }
 
 export interface CuratedPhotoUrls {
@@ -73,7 +77,15 @@ export interface CuratedData {
   files: ReadonlySet<string>;
   /** Tầng 2 (T-119): `external_id` → ảnh nguồn mở. Thiếu (dữ liệu test cũ) = không có tầng 2. */
   open?: Readonly<Record<string, readonly OpenPhotoEntry[]>>;
+  /** Tầng 2 Mapillary (M3, `scripts/place_photos.py --mapillary-tier2`): `external_id` → `[id ảnh, tác giả]`. Gọn để chứa vài chục nghìn quán. */
+  openMly?: Readonly<Record<string, readonly [string, string]>>;
 }
+
+/** Ảnh Mapillary lưu ở `public/place-photos/mly/<id>.webp`; license luôn CC BY-SA 4.0 nên manifest không nhắc lại. */
+export const MAPILLARY_LICENSE = 'CC BY-SA 4.0';
+
+/** Cờ build `VITE_ENABLE_MAPILLARY_PHOTOS=1`; tắt thì `open-mly.json` không được nạp và `openPhotos()` không trả ảnh Mapillary. */
+export const MAPILLARY_PHOTOS_ENABLED: boolean = import.meta.env.VITE_ENABLE_MAPILLARY_PHOTOS === '1';
 
 /** Ngưỡng khớp theo tên + toạ độ. */
 export const MATCH_RADIUS_M = 50;
@@ -88,11 +100,14 @@ export function loadCurated(): Promise<CuratedData> {
     import('../curated/hcm.json'),
     import('../curated/photos.json'),
     import('../curated/open.json'),
-  ]).then(([hcm, photos, open]) => {
+    // Ảnh Mapillary là backup (2026-12-04: chất lượng chưa đủ để trình bày) ⇒ chỉ nạp khi bật cờ, mặc định không đưa lên giao diện
+    MAPILLARY_PHOTOS_ENABLED ? import('../curated/open-mly.json') : Promise.resolve(null),
+  ]).then(([hcm, photos, open, openMly]) => {
     cache = {
       places: (hcm.default as unknown as { places: CuratedEntry[] }).places,
       files: new Set((photos.default as { files: string[] }).files),
       open: (open.default as unknown as { places?: Record<string, OpenPhotoEntry[]> }).places ?? {},
+      openMly: (openMly?.default as unknown as { places?: Record<string, [string, string]> } | undefined)?.places ?? {},
     };
     return cache;
   });
@@ -156,7 +171,9 @@ export function thumbFile(file: string): string {
 }
 
 export function creditView(c: PhotoCredit): CreditView {
-  return { author: c.author, license: c.license, href: c.source_url || c.license_url || null };
+  const out: CreditView = { author: c.author, license: c.license, href: c.source_url || c.license_url || null };
+  if (c.via === 'mapillary') out.provider = 'mapillary';
+  return out;
 }
 
 /** Chỉ trả ảnh có trong manifest (file thật tồn tại); thiếu thì bỏ, tầng dưới lo. Ảnh Commons đã duyệt kèm ghi công. */
@@ -171,13 +188,24 @@ export function curatedPhotos(entry: CuratedEntry, data: CuratedData | null = ca
     });
 }
 
-/** Tầng 2 (T-119): ảnh nguồn mở của đúng quán theo `external_id`; chưa nạp/không có → []. */
+/** Tầng 2 (T-119): ảnh nguồn mở của đúng quán theo `external_id`; chưa nạp/không có → []. Ảnh Commons trước, ảnh đường phố Mapillary sau. */
 export function openPhotos(externalId: string | null | undefined, data: CuratedData | null = cache): OpenPhotoUrls[] {
-  if (!externalId || !data?.open) return [];
-  const list = Object.prototype.hasOwnProperty.call(data.open, externalId) ? data.open[externalId] : undefined;
-  return (list ?? []).map((e) => ({
+  if (!externalId || !data) return [];
+  const has = (o: object | undefined) => !!o && Object.prototype.hasOwnProperty.call(o, externalId);
+  const commons = (has(data.open) ? data.open?.[externalId] : undefined) ?? [];
+  const out: OpenPhotoUrls[] = commons.map((e) => ({
     src: `/place-photos/${e.file}`,
     thumb: `/place-photos/${e.thumb}`,
     credit: creditView(e),
   }));
+  const mly = has(data.openMly) ? data.openMly?.[externalId] : undefined;
+  if (mly) {
+    const [id, author] = mly;
+    out.push({
+      src: `/place-photos/mly/${id}.webp`,
+      thumb: `/place-photos/mly/${id}.thumb.webp`,
+      credit: { author, license: MAPILLARY_LICENSE, href: `https://www.mapillary.com/app/?pKey=${id}`, provider: 'mapillary' },
+    });
+  }
+  return out;
 }

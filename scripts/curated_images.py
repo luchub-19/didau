@@ -7,8 +7,9 @@ Hai nguồn ảnh:
   * `curated-inbox/<id>-<n>.<đuôi>`: ảnh bạn tự có quyền dùng → `source = "user"`.
   * `--keep id=1,3` (T-119): ứng viên Commons đã duyệt ở checklist (`curated-inbox/candidates/<id>/<k>.jpg` + `.json`,
     do `scripts/place_photos.py --curated-candidates` sinh) → điền vào ô còn trống, ô bìa trước, `source = "commons"` +
-    `credit` (tác giả, license, link) để FE hiện ghi công. Ảnh Commons đặt vào ô `dish` đổi `kind` thành `view` (không
-    phải ảnh món).
+    `credit` (tác giả, license, link) để FE hiện ghi công. Ứng viên Mapillary (M2, `via = "mapillary"` trong `<k>.json`)
+    đi cùng đường này nhưng `source = "mapillary"` và `credit.via = "mapillary"` (FE hiện "Ảnh đường phố"). Ảnh ngoài
+    nguồn người dùng đặt vào ô `dish` đổi `kind` thành `view` (không phải ảnh món).
 """
 
 import argparse
@@ -56,6 +57,19 @@ def process(src: Path, kind: str) -> tuple["Image.Image", "Image.Image"]:
     thumb = img.copy()
     thumb.thumbnail((THUMB_SIDE, THUMB_SIDE))
     return big, thumb
+
+
+def source_of(meta: dict) -> str:
+    """`source` của ảnh tuyển chọn theo ứng viên: Mapillary (`via`) hoặc Commons (mọi nguồn khớp còn lại)."""
+    return "mapillary" if meta.get("via") == "mapillary" else "commons"
+
+
+def credit_of(meta: dict) -> dict:
+    """Ghi công lưu vào hcm.json; ảnh Mapillary kèm `via` để FE đổi nhãn dải ghi công."""
+    credit = {key: meta.get(key) for key in ("author", "license", "license_url", "source_url")}
+    if source_of(meta) == "mapillary":
+        credit["via"] = "mapillary"
+    return credit
 
 
 def parse_keep(specs: list[str]) -> dict[str, list[int]]:
@@ -116,8 +130,8 @@ def apply_keep(data: dict, keep: dict[str, list[int]], dry_run: bool) -> tuple[i
                 big, thumb = process(cl.CANDIDATES / pid / f"{k}.jpg", photo["kind"])
                 big.save(cl.PUBLIC / photo["file"], "WEBP", quality=QUALITY)
                 thumb.save(cl.PUBLIC / photo["file"].replace(".webp", ".thumb.webp"), "WEBP", quality=QUALITY)
-                photo["source"] = "commons"
-                photo["credit"] = {key: meta.get(key) for key in ("author", "license", "license_url", "source_url")}
+                photo["source"] = source_of(meta)
+                photo["credit"] = credit_of(meta)
             done += 1
     return done, warns
 

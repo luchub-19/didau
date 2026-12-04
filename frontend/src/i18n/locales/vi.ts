@@ -250,6 +250,7 @@ export const vi = {
       brandPhotoAlt: 'Ảnh thương hiệu {{brand}}',
       brandCredit: '{{author}} · {{license}}',
       photoCredit: 'Ảnh: {{author}} · {{license}}',
+      streetCredit: 'Ảnh đường phố · {{author}} · {{license}} · Mapillary',
       openPhotoAlt: 'Ảnh {{name}} trên Wikimedia Commons',
       mapAttribution: '© OpenFreeMap © OpenMapTiles © OpenStreetMap',
       galleryRole: 'bộ ảnh',

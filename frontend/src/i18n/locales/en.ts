@@ -252,6 +252,7 @@ export const en: Messages = {
       brandPhotoAlt: '{{brand}} brand photo',
       brandCredit: '{{author}} · {{license}}',
       photoCredit: 'Photo: {{author}} · {{license}}',
+      streetCredit: 'Street photo · {{author}} · {{license}} · Mapillary',
       openPhotoAlt: 'Photo of {{name}} on Wikimedia Commons',
       mapAttribution: '© OpenFreeMap © OpenMapTiles © OpenStreetMap',
       galleryRole: 'carousel',
