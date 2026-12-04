@@ -537,7 +537,7 @@ export const OPINION_MOODS: Record<
     emoji: '🔥',
     labelVi: 'Chốt luôn',
     labelEn: 'Must go',
-    badgeClass: 'bg-amber-500/15 text-amber-500 border-amber-500/35',
+    badgeClass: 'bg-accent-soft text-accent-text border-accent/35',
   },
   thinking: {
     emoji: '🤔',

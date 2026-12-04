@@ -10,7 +10,7 @@ export interface SectionProps {
   titleId: string;
   title: React.ReactNode;
   sub?: React.ReactNode;
-  /** night = nền đêm; night-2 = dải hoà phiếu; lamp = dải vàng đèn đường của số đo. */
+  /** night = nền chính; night-2 = nền phụ; lamp = nền của phần số đo. */
   tone?: SectionTone;
   className?: string;
   children?: React.ReactNode;
@@ -19,7 +19,7 @@ export interface SectionProps {
 const TONE: Record<SectionTone, { bg: string; sub: string }> = {
   night: { bg: '', sub: 'text-night-moon-2' },
   'night-2': { bg: 'bg-night-2 border-y border-night-line', sub: 'text-night-moon-2' },
-  lamp: { bg: 'bg-lamp text-lamp-ink landing-on-lamp', sub: 'text-lamp-ink-2' },
+  lamp: { bg: 'landing-on-lamp', sub: 'landing-section-sub' },
 };
 
 /** Một phần của landing: tiêu đề h2 + phụ đề thật (hiện một lần khi tới), nội dung do task của phần đó lấp. */

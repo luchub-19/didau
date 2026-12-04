@@ -10,7 +10,8 @@ import { Sheet } from '../../components/ui/Sheet';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { toast } from '../../components/ui/toastStore';
 import { CalendarBlank, Copy, Moon, ShareNetwork, Sun } from '../../components/ui/Icon';
-import { buildInviteUrl, copyText, shareRoom } from '../../components/room/shareRoom';
+import { buildInviteUrl, copyText } from '../../components/room/shareRoom';
+import { RoomShareDialog } from '../../components/room/RoomShareDialog';
 import { useLanguage } from '../../i18n/useLanguage';
 import { curatedPhotos, findCurated, loadCurated } from '../../room/curated';
 import { buildScheduleIcs, downloadIcs, icsFileName, type IcsLeg } from '../reveal/actions';
@@ -229,8 +230,6 @@ export const ExportPlanModal: React.FC<ExportPlanModalProps> = ({
     downloadIcs(buildScheduleIcs({ room, items, places, legs: icsLegs, url }), icsFileName(room.title));
   }, [sorted, legs, t, lang, room, items, places, url]);
 
-  const handleSendLink = () => void shareRoom({ roomId: room.id, code: room.code, title: room.title, t });
-
   const handleCopyText = () => void copyText(planText, t('export.textCopied'), t('invite.copyFailed'));
 
   return (
@@ -320,9 +319,13 @@ export const ExportPlanModal: React.FC<ExportPlanModalProps> = ({
             <Button variant="secondary" onClick={handleIcs} leftIcon={<CalendarBlank size={16} />} data-testid="export-ics">
               {t('export.ics.button')}
             </Button>
-            <Button variant="secondary" onClick={handleSendLink} leftIcon={<ShareNetwork size={16} />} data-testid="export-send-link">
-              {t('export.sendLink')}
-            </Button>
+            <RoomShareDialog roomId={room.id} code={room.code} title={room.title}>
+              {(open) => (
+                <Button variant="secondary" onClick={open} aria-haspopup="dialog" leftIcon={<ShareNetwork size={16} aria-hidden="true" />} data-testid="export-send-link">
+                  {t('export.sendLink')}
+                </Button>
+              )}
+            </RoomShareDialog>
           </div>
         </div>
       </Sheet>

@@ -79,6 +79,10 @@ function getSnapshot(): Theme {
   return currentTheme;
 }
 
+function getResolvedSnapshot(): ResolvedTheme {
+  return currentTheme === 'system' ? getSystemTheme() : currentTheme;
+}
+
 /**
  * Đổi theme toàn cục, lưu vào localStorage và gắn data-theme lên <html>.
  */
@@ -118,8 +122,7 @@ if (typeof window !== 'undefined' && window.matchMedia) {
  */
 export function useTheme() {
   const theme = useSyncExternalStore<Theme>(subscribe, getSnapshot, () => 'system');
-  const resolvedTheme: ResolvedTheme =
-    theme === 'system' ? getSystemTheme() : theme;
+  const resolvedTheme = useSyncExternalStore<ResolvedTheme>(subscribe, getResolvedSnapshot, () => 'light');
 
   const updateTheme = useCallback((next: Theme) => {
     setTheme(next);

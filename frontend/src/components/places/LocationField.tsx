@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../ui/Button';
 import { TextField } from '../ui/TextField';
@@ -23,7 +23,9 @@ export interface LocationFieldProps {
   location: PlaceLocation | null;
   onChange: (location: PlaceLocation | null) => void;
   /** Mở chế độ ghim trên bản đồ phòng (form ẩn đi trong lúc ghim). */
-  onPickOnMap: () => void;
+  onPickOnMap?: () => void;
+  showLocationLabel?: boolean;
+  autoFocus?: boolean;
   /** Ô tên đang đọc vị trí từ link vừa dán. */
   readingLink?: boolean;
   /** Thông báo dưới ô (vd. link không có toạ độ). */
@@ -86,12 +88,15 @@ export const LocationField: React.FC<LocationFieldProps> = ({
   location,
   onChange,
   onPickOnMap,
+  showLocationLabel = true,
+  autoFocus = false,
   readingLink = false,
   notice = null,
   error = null,
 }) => {
   const { t } = useTranslation();
   const { lang } = useLanguage();
+  const locationLabelId = useId();
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<RankedCandidate[] | null>(null);
@@ -244,10 +249,12 @@ export const LocationField: React.FC<LocationFieldProps> = ({
         : t('place.form.location.viaAddress');
 
   return (
-    <div role="group" aria-labelledby="place-location-label" className="space-y-2" data-testid="place-location">
-      <p id="place-location-label" className="text-label font-medium text-ink">
-        {t('place.form.location.label')} <span className="text-danger" aria-hidden="true">*</span>
-      </p>
+    <div role={showLocationLabel ? 'group' : undefined} aria-labelledby={showLocationLabel ? locationLabelId : undefined} className="min-w-0 space-y-2" data-testid="place-location">
+      {showLocationLabel && (
+        <p id={locationLabelId} className="text-label font-medium text-ink">
+          {t('place.form.location.label')} <span className="text-danger" aria-hidden="true">*</span>
+        </p>
+      )}
 
       {readingLink && (
         <p className="inline-flex items-center gap-1.5 text-caption text-ink-2" role="status">
@@ -269,13 +276,15 @@ export const LocationField: React.FC<LocationFieldProps> = ({
               {formatCoords(location.lat, location.lng)}
             </p>
             <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-              <button
-                type="button"
-                onClick={onPickOnMap}
-                className="text-caption font-semibold text-accent-text hover:underline cursor-pointer"
-              >
-                {t('place.form.location.repin')}
-              </button>
+              {onPickOnMap && (
+                <button
+                  type="button"
+                  onClick={onPickOnMap}
+                  className="text-caption font-semibold text-accent-text hover:underline cursor-pointer"
+                >
+                  {t('place.form.location.repin')}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => onChange(null)}
@@ -292,8 +301,15 @@ export const LocationField: React.FC<LocationFieldProps> = ({
             <TextField
               label={t('place.form.location.searchLabel')}
               placeholder={t('place.form.location.searchPlaceholder')}
+              autoFocus={autoFocus}
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                searchSeqRef.current += 1;
+                setQuery(e.target.value);
+                setResults(null);
+                setSearchError(null);
+                setSearching(false);
+              }}
               onKeyDown={(e) => {
                 // Enter ở ô địa chỉ = Tìm, không gửi cả form
                 if (e.key === 'Enter') {
@@ -301,7 +317,7 @@ export const LocationField: React.FC<LocationFieldProps> = ({
                   void runSearch();
                 }
               }}
-              containerClassName="flex-1"
+              containerClassName="min-w-0 flex-1"
               enterKeyHint="search"
             />
             <Button
@@ -359,14 +375,16 @@ export const LocationField: React.FC<LocationFieldProps> = ({
             </ul>
           )}
 
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={onPickOnMap}
-            leftIcon={<Crosshair size={16} />}
-          >
-            {t('place.form.location.pickOnMap')}
-          </Button>
+          {onPickOnMap && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onPickOnMap}
+              leftIcon={<Crosshair size={16} />}
+            >
+              {t('place.form.location.pickOnMap')}
+            </Button>
+          )}
         </div>
       )}
 
@@ -376,7 +394,7 @@ export const LocationField: React.FC<LocationFieldProps> = ({
           {error}
         </p>
       ) : (
-        !location && <p className="text-caption text-ink-3">{t('place.form.location.hint')}</p>
+        !location && onPickOnMap && <p className="text-caption text-ink-3">{t('place.form.location.hint')}</p>
       )}
     </div>
   );

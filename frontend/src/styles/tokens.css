@@ -129,7 +129,7 @@
   --night-moon: 241 245 249;       /* #F1F5F9 chữ chính */
   --night-moon-2: 148 163 184;     /* #94A3B8 chữ phụ */
   --night-moon-3: 125 141 163;     /* #7D8DA3 chữ mờ */
-  --lamp: 245 196 81;              /* #F5C451 đèn vàng ấm trên nền slate */
+  --lamp: var(--coral-on-dark);    /* Xanh ngọc cho điểm nhấn trên nền slate */
   --lamp-ink: 15 23 42;            /* #0F172A chữ trên nền lamp */
   --lamp-ink-2: 51 65 85;          /* #334155 chữ phụ trên nền lamp */
   --coral-on-dark: 45 212 191;     /* #2DD4BF Mint Teal nhấn trên đêm */
@@ -207,8 +207,8 @@
   /* Trạng thái (đạt ≥4.5:1 chữ / ≥3:1 icon) */
   --color-success: 52 211 153;        /* #34D399 (9.7:1 trên bg, 8.7:1 trên surface) */
   --color-success-soft: 13 51 40;     /* #0D3328 */
-  --color-warning: 251 191 36;        /* #FBBF24 (11.2:1 trên bg, 10.1:1 trên surface) */
-  --color-warning-soft: 56 38 12;     /* #38260C */
+  --color-warning: 230 177 105;       /* #E6B169 */
+  --color-warning-soft: 48 40 39;     /* #302827 */
   --color-danger: 248 113 113;        /* #F87171 (6.8:1 trên bg, 6.1:1 trên surface) */
   --color-danger-soft: 59 20 20;      /* #3B1414 */
   --color-info: 56 189 248;           /* #38BDF8 (8.7:1 trên bg, 7.8:1 trên surface) */
@@ -276,8 +276,8 @@
     /* Trạng thái */
     --color-success: 52 211 153;
     --color-success-soft: 13 51 40;
-    --color-warning: 251 191 36;
-    --color-warning-soft: 56 38 12;
+    --color-warning: 230 177 105;
+    --color-warning-soft: 48 40 39;
     --color-danger: 248 113 113;
     --color-danger-soft: 59 20 20;
     --color-info: 56 189 248;

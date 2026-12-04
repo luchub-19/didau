@@ -1,10 +1,12 @@
 /* Landing "Sài Gòn về đêm" (gđ11, docs/phase11/PLAN.md §4.2, §4.5). Chỉ chứa thứ Tailwind không diễn đạt gọn:
    lề an toàn, cỡ chữ display, thanh đỉnh, núm VI/EN và ngữ pháp chuyển động một lần.
-   Landing luôn tối: mọi màu lấy từ --night-* / --lamp-* (không đổi theo data-theme). Cửa sổ app bên trong
-   (T-125, T-127) tự ép token sáng. */
+   Màu landing lấy từ --night-* / --lamp-* theo theme. Cửa sổ app minh họa (T-125, T-127) dùng token sáng. */
 
 .landing {
   color-scheme: dark;
+  --lamp-band: 16 83 78;
+  --lamp-band-ink: 255 255 255;
+  --lamp-band-ink-2: 204 251 241;
   /* Thời lượng của ngữ pháp chuyển động landing (PLAN §4.5): tên biến, không viết số rời trong component */
   --landing-t-rise: 760ms;
   --landing-t-bar: var(--t-ui);
@@ -33,7 +35,7 @@
   --night-moon-3: 82 97 118;
   --lamp: 13 133 123;
   --lamp-ink: 255 255 255;
-  --lamp-ink-2: 204 251 241;
+  --lamp-band: var(--color-accent-hover);
   --coral-on-dark: 15 118 110;
   --house-1: 226 232 240;
   --house-2: 203 213 225;
@@ -53,7 +55,7 @@
     --night-moon-3: 82 97 118;
     --lamp: 13 133 123;
     --lamp-ink: 255 255 255;
-    --lamp-ink-2: 204 251 241;
+    --lamp-band: var(--color-accent-hover);
     --coral-on-dark: 15 118 110;
     --house-1: 226 232 240;
     --house-2: 203 213 225;
@@ -71,14 +73,22 @@
   outline-offset: 3px;
 }
 
-/* Dải vàng đèn đường (số đo): chọn chữ và viền focus đổi sang mực đèn để còn thấy trên nền lamp */
+.landing-on-lamp {
+  background-color: rgb(var(--lamp-band));
+  color: rgb(var(--lamp-band-ink));
+}
+
+.landing-on-lamp .landing-section-sub {
+  color: rgb(var(--lamp-band-ink-2));
+}
+
 .landing-on-lamp ::selection {
-  background: rgb(var(--lamp-ink));
-  color: rgb(var(--lamp));
+  background: rgb(var(--lamp-band-ink));
+  color: rgb(var(--lamp-band));
 }
 
 .landing-on-lamp :focus-visible {
-  outline-color: rgb(var(--lamp-ink));
+  outline-color: rgb(var(--lamp-band-ink));
 }
 
 .landing h1,
