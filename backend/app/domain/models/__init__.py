@@ -1,6 +1,7 @@
 """Khởi tạo và export toàn bộ các SQLAlchemy Domain Models."""
 
 from app.core.database import Base
+from app.domain.models.chat_image import ChatImage
 from app.domain.models.conflict import Conflict
 from app.domain.models.decision import DecisionSession, DecisionSwipe
 from app.domain.models.external_link import ExternalPlaceLink
@@ -18,6 +19,7 @@ from app.domain.models.vote import Vote
 
 __all__ = [
     "Base",
+    "ChatImage",
     "Conflict",
     "DecisionSession",
     "DecisionSwipe",

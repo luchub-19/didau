@@ -25,6 +25,8 @@ export {
   ShareNetwork,
   Copy,
   MagnifyingGlass,
+  MagnifyingGlassPlus,
+  MagnifyingGlassMinus,
   ArrowLeft,
   ArrowRight,
   ArrowUp,

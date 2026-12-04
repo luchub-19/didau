@@ -55,6 +55,8 @@ const googleLinks: Map<string, string | null> = new Map();
 // CR-13: số phiên bản trạng thái phòng — tăng 1 ở mỗi thay đổi (như backend), trả qua header
 // `X-State-Version` và trường `state_version` của phòng.
 let stateVersion = 0;
+// Ảnh chat ở chế độ mock: giữ trong bộ nhớ theo id
+const chatImages = new Map<string, Blob>();
 // CR-11: vị trí xuất phát riêng của từng thành viên (chỉ chính chủ đọc được toạ độ)
 const memberOrigins: Map<string, { lat: number; lng: number }> = new Map();
 const memberVisibility: Map<string, OriginVisibility> = new Map();
@@ -1546,6 +1548,19 @@ export const handlers = [
       messages: [],
       notesByVenue,
     });
+  }),
+
+  // Ảnh chat: upload byte thô → id; GET trả lại đúng ảnh
+  http.post('*/api/v1/rooms/:roomId/images', async ({ request }) => {
+    const blob = await request.blob();
+    const id = crypto.randomUUID();
+    chatImages.set(id, blob);
+    return HttpResponse.json({ id, mime: blob.type, sizeBytes: blob.size }, { status: 201 });
+  }),
+  http.get('*/api/v1/images/:imageId', ({ params }) => {
+    const blob = chatImages.get(String(params.imageId));
+    if (!blob) return new HttpResponse(null, { status: 404 });
+    return new HttpResponse(blob, { headers: { 'Content-Type': blob.type || 'image/webp' } });
   }),
 
   // 33. T2.1 Focus Discussion: PATCH ghi chú chung của quán

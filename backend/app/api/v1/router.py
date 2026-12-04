@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from app.api.v1.admin import router as admin_router
 from app.api.v1.algorithms import router as algorithms_router
 from app.api.v1.auth import router as auth_router
+from app.api.v1.chat_images import router as chat_images_router
 from app.api.v1.conflicts import router as conflicts_router
 from app.api.v1.discussions import router as discussions_router
 from app.api.v1.history import router as history_router
@@ -35,6 +36,7 @@ api_router.include_router(algorithms_router)
 api_router.include_router(routes_router)
 api_router.include_router(locate_router)
 api_router.include_router(discussions_router)
+api_router.include_router(chat_images_router)
 api_router.include_router(history_router)
 api_router.include_router(auth_router)
 api_router.include_router(admin_router)

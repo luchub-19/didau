@@ -1034,6 +1034,21 @@ Khi có lỗi (status $\ge 400$):
 - **Response 200 OK**: `{ "success": true, "item_id": "...", "message": "..." }`; đánh giá lại xung đột, lưu lại bảng `conflicts` và phát WS `SCHEDULE_UPDATED`.
 - **Error Codes**: `ROOM_NOT_FOUND` (404), `SCHEDULE_ITEM_NOT_FOUND` (404).
 
+#### 42. Tải ảnh chat lên (thảo luận quán, 2026-12-04)
+- **Method & Path**: `POST /api/v1/rooms/{room_id}/images`
+- **Auth**: Header `X-Member-Token: <token>` (thành viên của đúng phòng)
+- **Payload**: body là **byte thô** của ảnh (không multipart), `Content-Type: image/webp|image/jpeg|image/png`. Trình duyệt đã thu ảnh về cạnh dài ≤ 1600px (`prepareChatImage` trong `room/chatCodec.ts`). Server nhận dạng định dạng theo byte đầu file, không tin `Content-Type`.
+- **Giới hạn**: ≤ 1 500 000 byte/ảnh; ≤ 100 ảnh/phòng; ≤ 20 ảnh/60 giây/thành viên.
+- **Response 201 Created**: `{ "id": "<uuid>", "mime": "image/webp", "sizeBytes": 312345 }`. Ảnh xoá theo phòng (`ON DELETE CASCADE`, bảng `chat_images`, migration 017).
+- **Tin nhắn mang ảnh**: `content = "[[TRIPPER_V2]]" + JSON {t:"image", id, w, h, thumb?, caption?}` (`thumb` = data URL ~24px để hiện mờ khi tải). Bản cũ `{t:"image", src:"data:image/...;base64,..."}` vẫn đọc được.
+- **Error Codes**: `UNAUTHORIZED` (401) khi thiếu token hoặc khác phòng, `VALIDATION_ERROR` (422) khi rỗng hoặc không phải JPEG/PNG/WebP, `IMAGE_TOO_LARGE` (413), `IMAGE_LIMIT_REACHED` (409), `RATE_LIMIT_EXCEEDED` (429).
+
+#### 43. Xem ảnh chat
+- **Method & Path**: `GET /api/v1/images/{image_id}`
+- **Auth**: không cần — `image_id` là UUID ngẫu nhiên 128 bit, ai có link thì xem được (giống Messenger/Discord).
+- **Response 200 OK**: byte ảnh, `Content-Type` theo định dạng đã nhận dạng, `Cache-Control: public, max-age=31536000, immutable`, `X-Content-Type-Options: nosniff`.
+- **Error Codes**: `IMAGE_NOT_FOUND` (404).
+
 ---
 
 ## 4. GIAO THỨC VÀ SỰ KIỆN WEBSOCKET (WEBSOCKET CONTRACT)

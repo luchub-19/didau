@@ -5,6 +5,7 @@
  * so everything persists in PostgreSQL and syncs realtime over WebSocket.
  */
 import type { ChatMessage, PlaceCategory } from '../types';
+import { API_BASE } from '../config';
 
 export const RICH_PREFIX = '[[TRIPPER_V2]]';
 
@@ -21,6 +22,21 @@ export interface PollOption {
 
 export type OpinionMood = 'love' | 'thinking' | 'fire' | 'note';
 
+/**
+ * Ảnh trong chat. Bản mới: `id` trỏ tới ảnh lưu ở server (GET /api/v1/images/{id}), kèm `w`/`h` để giữ chỗ
+ * đúng tỉ lệ và `thumb` (data URL ~24px) hiện mờ trong lúc tải. Bản cũ: `src` là data URL ~220px nằm ngay
+ * trong tin nhắn — vẫn đọc được.
+ */
+export interface ImagePayload {
+  t: 'image';
+  id?: string;
+  src?: string;
+  w?: number;
+  h?: number;
+  thumb?: string;
+  caption?: string;
+}
+
 export type RichPayload =
   | { t: 'reply'; replyTo: ReplyPreview; text: string }
   | { t: 'poll'; pollId: string; question: string; options: PollOption[] }
@@ -28,11 +44,40 @@ export type RichPayload =
   | { t: 'react'; messageId: string; emoji: string }
   | { t: 'recall'; messageId: string }
   | { t: 'forward'; fromVenueName: string; text: string }
-  | { t: 'image'; src: string; caption?: string }
+  | ImagePayload
   | { t: 'opinion'; noteId?: string; mood: OpinionMood; text: string }
   | { t: 'opinion_edit'; noteId: string; mood: OpinionMood; text: string }
   | { t: 'opinion_delete'; noteId: string }
   | { t: 'moved_notice'; targetVenueId: string; targetVenueName: string; snippet: string; originalId?: string };
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Ảnh kiểu cũ chỉ là data URL raster; chặn mọi thứ khác (vd. javascript:, svg) để không nhúng nội dung lạ.
+function isSafeInlineImageSrc(src: string): boolean {
+  return /^data:image\/(jpeg|png|webp);base64,/i.test(src);
+}
+
+/** URL đầy đủ của ảnh chat đã lưu ở server. */
+export function chatImageUrl(id: string): string {
+  return `${API_BASE}/api/v1/images/${id}`;
+}
+
+/** Ảnh mờ giữ chỗ: chỉ nhận data URL raster, ngược lại bỏ qua. */
+export function safeImageThumb(p: ImagePayload): string | undefined {
+  return typeof p.thumb === 'string' && isSafeInlineImageSrc(p.thumb) ? p.thumb : undefined;
+}
+
+/** Kích thước khai báo trong tin nhắn (chỉ dùng để giữ chỗ đúng tỉ lệ), bỏ qua nếu không hợp lệ. */
+export function imagePayloadSize(p: ImagePayload): { w: number; h: number } | null {
+  const ok = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0 && n <= 10000;
+  return ok(p.w) && ok(p.h) ? { w: p.w, h: p.h } : null;
+}
+
+/** URL để hiển thị ảnh chat (bản mới theo id, bản cũ theo data URL). */
+export function imagePayloadSrc(p: ImagePayload): string {
+  if (p.id) return chatImageUrl(p.id);
+  return p.src ?? '';
+}
 
 export function encodeRichPayload(payload: RichPayload): string {
   return `${RICH_PREFIX}${JSON.stringify(payload)}`;
@@ -66,8 +111,11 @@ export function decodeRichPayload(content: string): RichPayload | null {
         return typeof parsed.fromVenueName === 'string' && typeof parsed.text === 'string'
           ? (parsed as RichPayload)
           : null;
-      case 'image':
-        return typeof parsed.src === 'string' ? (parsed as RichPayload) : null;
+      case 'image': {
+        const img = parsed as Partial<ImagePayload>;
+        if (typeof img.id === 'string' && UUID_RE.test(img.id)) return img as ImagePayload;
+        return typeof img.src === 'string' && isSafeInlineImageSrc(img.src) ? (img as ImagePayload) : null;
+      }
       case 'opinion':
         return typeof parsed.text === 'string' && typeof parsed.mood === 'string'
           ? (parsed as RichPayload)
@@ -311,46 +359,79 @@ export function extractMentionedTimeMinute(text: string): { minute: number; labe
   return { minute, label };
 }
 
-/**
- * Compress an uploaded image File into a tiny JPEG data URL (< 3400 chars)
- * so it fits cleanly inside RoomMessage.content (max 4000 chars) and syncs realtime.
- */
-export function compressImageFileToDataUrl(file: File, maxChars = 3400): Promise<string> {
+/** Cạnh dài tối đa của ảnh chat sau khi thu nhỏ ở trình duyệt (đủ đọc chữ trên menu khi phóng to). */
+export const CHAT_IMAGE_MAX_DIM = 1600;
+/** Ảnh gốc lớn hơn mức này thì từ chối luôn, khỏi giải mã (ảnh điện thoại thường 3–8 MB). */
+export const CHAT_IMAGE_MAX_SOURCE_BYTES = 25 * 1024 * 1024;
+const CHAT_IMAGE_QUALITY = 0.85;
+const THUMB_DIM = 24;
+
+export interface PreparedChatImage {
+  blob: Blob;
+  w: number;
+  h: number;
+  thumb: string;
+}
+
+function loadImageFromFile(file: File): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('READ_FAILED'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('DECODE_FAILED'));
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          reject(new Error('CANVAS_UNAVAILABLE'));
-          return;
-        }
-        const sizes = [220, 170, 130, 100];
-        const qualities = [0.68, 0.55, 0.42, 0.3];
-        for (const maxDim of sizes) {
-          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-          canvas.width = Math.max(1, Math.round(img.width * scale));
-          canvas.height = Math.max(1, Math.round(img.height * scale));
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          for (const q of qualities) {
-            const dataUrl = canvas.toDataURL('image/jpeg', q);
-            if (dataUrl.length <= maxChars) {
-              resolve(dataUrl);
-              return;
-            }
-          }
-        }
-        reject(new Error('IMAGE_TOO_LARGE'));
-      };
-      img.src = String(reader.result);
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(img);
     };
-    reader.readAsDataURL(file);
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('DECODE_FAILED'));
+    };
+    img.src = url;
   });
+}
+
+function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob | null> {
+  return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+}
+
+/**
+ * Thu ảnh về cạnh dài ≤ 1600px rồi mã hoá WebP (lùi JPEG nếu trình duyệt không mã hoá được WebP, vd. Safari cũ).
+ * Vẽ lại qua canvas nên metadata EXIF (GPS) bị bỏ. Kèm `thumb` ~24px để hiện mờ trong lúc tải ảnh thật.
+ */
+export async function prepareChatImage(file: File): Promise<PreparedChatImage> {
+  if (file.size > CHAT_IMAGE_MAX_SOURCE_BYTES) throw new Error('SOURCE_TOO_LARGE');
+  const img = await loadImageFromFile(file);
+  const srcW = img.naturalWidth || img.width;
+  const srcH = img.naturalHeight || img.height;
+  if (!srcW || !srcH) throw new Error('DECODE_FAILED');
+
+  const scale = Math.min(1, CHAT_IMAGE_MAX_DIM / Math.max(srcW, srcH));
+  const w = Math.max(1, Math.round(srcW * scale));
+  const h = Math.max(1, Math.round(srcH * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('CANVAS_UNAVAILABLE');
+  // Nền trắng cho ảnh PNG trong suốt (JPEG không có kênh alpha)
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, w, h);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, w, h);
+
+  let blob = await canvasToBlob(canvas, 'image/webp', CHAT_IMAGE_QUALITY);
+  if (!blob || blob.type !== 'image/webp') {
+    blob = await canvasToBlob(canvas, 'image/jpeg', CHAT_IMAGE_QUALITY);
+  }
+  if (!blob) throw new Error('ENCODE_FAILED');
+
+  const tScale = THUMB_DIM / Math.max(w, h);
+  const thumbCanvas = document.createElement('canvas');
+  thumbCanvas.width = Math.max(1, Math.round(w * tScale));
+  thumbCanvas.height = Math.max(1, Math.round(h * tScale));
+  thumbCanvas.getContext('2d')?.drawImage(canvas, 0, 0, thumbCanvas.width, thumbCanvas.height);
+  const thumb = thumbCanvas.toDataURL('image/jpeg', 0.6);
+
+  return { blob, w, h, thumb };
 }
 
 export type ChatThemeId = 'webui' | 'dark' | 'light';

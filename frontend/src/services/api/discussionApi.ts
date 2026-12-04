@@ -26,4 +26,16 @@ export const discussionApi = {
     );
     return data;
   },
+
+  /**
+   * Tải ảnh chat (đã thu nhỏ ở trình duyệt) lên server; body là byte thô. Trả `id` để gắn vào tin nhắn.
+   */
+  uploadChatImage: async (roomId: string, blob: Blob): Promise<{ id: string }> => {
+    const { data } = await apiClient.post<{ id: string; mime: string; sizeBytes: number }>(
+      `/rooms/${roomId}/images`,
+      blob,
+      { headers: { 'Content-Type': blob.type || 'application/octet-stream' }, timeout: 60000 },
+    );
+    return { id: data.id };
+  },
 };

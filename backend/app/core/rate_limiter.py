@@ -94,3 +94,6 @@ presence_update_limiter = InMemoryRateLimiter(max_requests=5, window_seconds=1.0
 
 # Chống spam đề xuất quán ngầm: tối đa 5 quán / phút / thành viên
 place_submission_limiter = InMemoryRateLimiter(max_requests=5, window_seconds=60.0)
+
+# Upload ảnh chat: tối đa 20 ảnh / 60 giây / thành viên.
+chat_image_upload_limiter = InMemoryRateLimiter(max_requests=20, window_seconds=60.0)

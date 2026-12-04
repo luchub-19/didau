@@ -19,7 +19,6 @@ import {
   EMOJI_PICKER_LIST,
   OPINION_MOODS,
   QUICK_REACTIONS,
-  compressImageFileToDataUrl,
   decodeRichPayload,
   encodeRichPayload,
   extractLinkPreview,
@@ -27,10 +26,17 @@ import {
   extractVisibleText,
   foldVenueMessages,
   getIcebreakers,
+  imagePayloadSize,
+  imagePayloadSrc,
+  prepareChatImage,
+  safeImageThumb,
   type ChatThemeId,
   type ReplyPreview,
 } from '../../room/chatCodec';
 import { useVenuePhoto } from '../../hooks/useVenuePhoto';
+import { discussionApi } from '../../services/api';
+import { ImageViewer, type ViewerImage } from './ImageViewer';
+import { ChatImageBubble } from './ChatImageBubble';
 import { useRoomStore } from '../../store/useRoomStore';
 import { useDiscussionStore } from '../../store/useDiscussionStore';
 import { useScheduleStore } from '../../store/useScheduleStore';
@@ -47,6 +53,7 @@ import {
   ChartBar,
   ChatCircleText,
   Check,
+  CircleNotch,
   Clock,
   ImageSquare,
   LinkSimple,
@@ -266,7 +273,8 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
   const [activePanelTab, setActivePanelTab] = useState<'chat' | 'notes'>('chat');
   const [forwardMenuMsgId, setForwardMenuMsgId] = useState<string | null>(null);
   const [mentionQuery, setMentionQuery] = useState<{ trigger: '@' | '#'; term: string; startIdx: number } | null>(null);
-  const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
+  // Ảnh đang mở trong trình xem: khoá = id tin nhắn (ảnh link thì thêm hậu tố ':link')
+  const [viewerKey, setViewerKey] = useState<string | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
 
   // Searchable Venue Switcher Dropdown (replaces horizontal scrolling pills)
@@ -403,6 +411,41 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
   );
 
   const folded = useMemo(() => foldVenueMessages(rawMessages), [rawMessages]);
+
+  // Mọi ảnh trong cuộc thảo luận của quán đang mở (ảnh gửi lên + ảnh dán bằng link), theo thứ tự thời gian
+  const viewerImages = useMemo<ViewerImage[]>(() => {
+    const list: ViewerImage[] = [];
+    for (const msg of folded.visibleMessages) {
+      if (folded.recalledIds.has(msg.id)) continue;
+      const rich = decodeRichPayload(msg.content);
+      if (rich?.t === 'image') {
+        const src = imagePayloadSrc(rich);
+        if (src) {
+          list.push({
+            key: msg.id,
+            src,
+            thumb: safeImageThumb(rich),
+            alt: rich.caption || (isVi ? `Ảnh của ${msg.senderName}` : `Photo from ${msg.senderName}`),
+            caption: rich.caption,
+            senderName: msg.senderName,
+          });
+        }
+        continue;
+      }
+      if (rich?.t === 'poll' || rich?.t === 'moved_notice') continue;
+      const preview = extractLinkPreview(extractVisibleText(msg.content));
+      if (preview?.isDirectImage) {
+        list.push({
+          key: `${msg.id}:link`,
+          src: preview.url,
+          alt: preview.label,
+          senderName: msg.senderName,
+        });
+      }
+    }
+    return list;
+  }, [folded, isVi]);
+  const viewerIndex = viewerKey ? viewerImages.findIndex((img) => img.key === viewerKey) : -1;
 
   // Smart scroll
   const feedRef = useRef<HTMLDivElement | null>(null);
@@ -678,25 +721,44 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
     toast.info(isVi ? 'Đã thu hồi tin nhắn' : 'Message unsent');
   };
 
-  // Gửi ảnh (từ nút chọn ảnh hoặc Ctrl+V dán ảnh)
+  // Gửi ảnh (từ nút chọn ảnh hoặc Ctrl+V dán ảnh): thu về ≤1600px ở trình duyệt, tải lên server,
+  // tin nhắn chỉ mang id + kích thước + ảnh mờ ~24px (ảnh base64 cũ trong tin nhắn chỉ còn ~220px, không xem được).
   const handleImageFile = async (file: File) => {
     if (!file.type.startsWith('image/')) {
       toast.error(isVi ? 'Vui lòng chọn tệp hình ảnh hợp lệ' : 'Please pick a valid image file');
       return;
     }
+    const venueId = activeVenue.id;
     setUploadingImage(true);
     try {
-      const dataUrl = await compressImageFileToDataUrl(file);
+      const prepared = await prepareChatImage(file);
+      const { id } = await discussionApi.uploadChatImage(roomId, prepared.blob);
       const caption = draft.trim() || undefined;
-      const payload = encodeRichPayload({ t: 'image', src: dataUrl, caption });
-      if (sendRawToVenue(activeVenue.id, payload) && caption) {
-        setDraft(activeVenue.id, '');
+      const base = { t: 'image' as const, id, w: prepared.w, h: prepared.h, caption };
+      let payload = encodeRichPayload({ ...base, thumb: prepared.thumb });
+      // Chú thích dài: bỏ ảnh mờ cho vừa giới hạn tin nhắn
+      if (payload.length > MAX_MSG_CHARS) payload = encodeRichPayload(base);
+      if (sendRawToVenue(venueId, payload) && caption) {
+        setDraft(venueId, '');
       }
-    } catch {
+    } catch (err) {
+      const code = (err as { code?: string; message?: string })?.code ?? (err as Error)?.message;
       toast.error(
-        isVi
-          ? 'Ảnh quá lớn để gửi trực tiếp, bạn có thể dán link ảnh vào ô chat.'
-          : 'Image is too large — try a smaller image or paste an image link.',
+        code === 'SOURCE_TOO_LARGE' || code === 'IMAGE_TOO_LARGE'
+          ? isVi
+            ? 'Ảnh quá lớn (tối đa 25 MB).'
+            : 'Image is too large (max 25 MB).'
+          : code === 'IMAGE_LIMIT_REACHED'
+            ? isVi
+              ? 'Phòng đã đủ 100 ảnh, không gửi thêm được.'
+              : 'This room has reached its 100-photo limit.'
+            : code === 'DECODE_FAILED'
+              ? isVi
+                ? 'Không đọc được ảnh này. Hãy thử ảnh JPEG hoặc PNG.'
+                : 'Could not read this image. Try a JPEG or PNG.'
+              : isVi
+                ? 'Gửi ảnh thất bại, thử lại sau nhé.'
+                : 'Could not send the image. Please try again.',
       );
     } finally {
       setUploadingImage(false);
@@ -1776,17 +1838,15 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                         isOwn ? theme.ownBubble : theme.otherBubble
                       }`}
                     >
-                      <button
-                        type="button"
-                        onClick={() => setLightboxSrc(rich.src)}
-                        className="block overflow-hidden rounded-xl cursor-zoom-in"
-                      >
-                        <img
-                          src={rich.src}
-                          alt={rich.caption || 'Chat image'}
-                          className="max-h-56 max-w-[240px] rounded-xl object-cover"
-                        />
-                      </button>
+                      <ChatImageBubble
+                        src={imagePayloadSrc(rich)}
+                        alt={rich.caption || (isVi ? `Ảnh của ${msg.senderName}` : `Photo from ${msg.senderName}`)}
+                        thumb={safeImageThumb(rich)}
+                        size={imagePayloadSize(rich)}
+                        onOpen={() => setViewerKey(msg.id)}
+                        openLabel={isVi ? 'Mở ảnh' : 'Open photo'}
+                        failedLabel={isVi ? 'Không tải được ảnh' : 'Image unavailable'}
+                      />
                       {rich.caption && (
                         <p className="mt-1.5 px-1.5 pb-0.5 text-caption whitespace-pre-wrap break-words">
                           {renderRichText(rich.caption, isOwn)}
@@ -1856,7 +1916,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                         linkPreview.isDirectImage ? (
                           <button
                             type="button"
-                            onClick={() => setLightboxSrc(linkPreview.url)}
+                            onClick={() => setViewerKey(`${msg.id}:link`)}
                             className="mt-2 block overflow-hidden rounded-xl cursor-zoom-in"
                           >
                             <img
@@ -2202,10 +2262,16 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
               type="button"
               disabled={uploadingImage}
               onClick={() => fileInputRef.current?.click()}
-              title={isVi ? 'Gửi ảnh' : 'Send photo'}
-              className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer disabled:opacity-40 ${theme.textMuted} hover:bg-black/10`}
+              title={uploadingImage ? (isVi ? 'Đang gửi ảnh…' : 'Sending photo…') : isVi ? 'Gửi ảnh' : 'Send photo'}
+              aria-label={uploadingImage ? (isVi ? 'Đang gửi ảnh' : 'Sending photo') : isVi ? 'Gửi ảnh' : 'Send photo'}
+              aria-busy={uploadingImage}
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer disabled:cursor-wait disabled:opacity-60 ${theme.textMuted} hover:bg-black/10`}
             >
-              <ImageSquare size={18} weight="bold" />
+              {uploadingImage ? (
+                <CircleNotch size={18} weight="bold" className="animate-spin" aria-hidden="true" />
+              ) : (
+                <ImageSquare size={18} weight="bold" />
+              )}
             </button>
             <button
               type="button"
@@ -2299,18 +2365,35 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
       </>
       )}
 
-      {/* Image Lightbox Preview */}
-      {lightboxSrc && (
-        <div
-          onClick={() => setLightboxSrc(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 cursor-zoom-out"
-        >
-          <img
-            src={lightboxSrc}
-            alt="Preview"
-            className="max-h-[85vh] max-w-[90vw] rounded-2xl object-contain shadow-2xl"
-          />
-        </div>
+      {/* Trình xem ảnh toàn màn hình (phóng to, kéo, ←/→ trong chat của quán này) */}
+      {viewerIndex >= 0 && (
+        <ImageViewer
+          images={viewerImages}
+          index={viewerIndex}
+          onIndexChange={(i) => setViewerKey(viewerImages[i]?.key ?? null)}
+          onClose={() => setViewerKey(null)}
+          labels={
+            isVi
+              ? {
+                  dialog: 'Xem ảnh',
+                  close: 'Đóng',
+                  zoomIn: 'Phóng to',
+                  zoomOut: 'Thu nhỏ',
+                  prev: 'Ảnh trước',
+                  next: 'Ảnh sau',
+                  loadFailed: 'Không tải được ảnh',
+                }
+              : {
+                  dialog: 'Image viewer',
+                  close: 'Close',
+                  zoomIn: 'Zoom in',
+                  zoomOut: 'Zoom out',
+                  prev: 'Previous image',
+                  next: 'Next image',
+                  loadFailed: 'Could not load image',
+                }
+          }
+        />
       )}
     </div>
   );
