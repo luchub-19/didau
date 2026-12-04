@@ -159,8 +159,8 @@ Không test nào gọi mạng thật (httpx `MockTransport` / MSW). Chưa bật 
 - **Sửa:** `docs/VALHALLA.md` (thêm mục "Stadia": env, credit, cách quay lại PC, rủi ro điều khoản theo Q1), `docs/DEPLOY.md`
   (env Render), mục Tiến độ ở file này.
 - **Người dùng làm:** trên Render đặt `VALHALLA_FLAVOR=stadia`, `VALHALLA_URL=https://api.stadiamaps.com`,
-  `VALHALLA_KEY=<khoá Stadia>`, (tuỳ) `VALHALLA_DAILY_CREDITS`; bảo session push
-  (`git push origin main && git push didau main`).
+  `VALHALLA_KEY=<khoá Stadia>` và (tuỳ) `VALHALLA_DAILY_CREDITS`. Quy trình triển khai từ `From-haven/Hangout-planner/main`
+  nằm trong [hướng dẫn deploy](DEPLOY.md#41-chuyển-nguồn-deploy-sang-repo-đồ-án).
 - **Session kiểm sau deploy:** `scripts/warm_routes.py` trên một phòng demo ⇒ thoát 0; xác nhận log gate PC
   (`docker logs valhalla-gate`) không có `/route` mới sau deploy ⇒ Render đang gọi Stadia; xem dashboard Stadia số credit
   đã dùng (người dùng chụp gửi).

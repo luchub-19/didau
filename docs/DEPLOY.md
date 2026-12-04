@@ -4,6 +4,8 @@ Tài liệu này cung cấp hướng dẫn chi tiết về kiến trúc triển 
 
 ---
 
+Repo chính của đồ án là [`From-haven/Hangout-planner`](https://github.com/From-haven/Hangout-planner), nhánh `main`. Quy trình ở mục 4 dùng lại project Vercel phục vụ [`didau-omega.vercel.app`](https://didau-omega.vercel.app), service Render [`didau-backend`](https://didau-backend.onrender.com) và cơ sở dữ liệu Neon hiện có.
+
 ## 1. SƠ ĐỒ TRIỂN KHAI KIẾN TRÚC (DEPLOYMENT ARCHITECTURE)
 
 ```mermaid
@@ -42,7 +44,7 @@ flowchart TD
 | `APP_ENV` | Có | `production` | Khi đặt `production`, FastAPI tự động tắt `/docs`, `/redoc`, `/openapi.json` và debug mode. |
 | `PORT` | Không | `8000` (Render tự cấp cổng) | Cổng mạng Uvicorn lắng nghe. |
 | `DATABASE_URL` | Có | `postgresql://user:pass@ep-xyz.aws.neon.tech/neondb?sslmode=require` | Chuỗi kết nối Neon PostgreSQL (Direct connection). Mã nguồn tự động chuẩn hóa sang asyncpg driver. |
-| `ALLOWED_ORIGINS` | Có | `https://your-app.vercel.app` | Danh sách domain frontend được phép gọi API (CORS) và mở kết nối WebSocket (kiểm tra `Origin`). Phân tách bằng dấu phẩy. Không chứa dấu `/` ở cuối. |
+| `ALLOWED_ORIGINS` | Có | `https://didau-omega.vercel.app` | Danh sách domain frontend được phép gọi API (CORS) và mở kết nối WebSocket (kiểm tra `Origin`). Phân tách bằng dấu phẩy. Không chứa dấu `/` ở cuối. |
 | `NOMINATIM_USER_AGENT` | Không | `Tripper/1.0 (student project)` | Header User-Agent gửi kèm khi gọi OpenStreetMap / Nominatim API theo quy định OSM Policy. |
 | `SEED_DEMO` | Không | `false` | Nếu đặt `true`, container sẽ chạy nạp dữ liệu mẫu (`app.core.seed`) mỗi khi khởi động. |
 | `PLACES_PROVIDER` | Không | `osm` | `osm` (mặc định, không cần key) hoặc `google` (bật khớp `place_id`). Thiếu key hoặc vượt quota thì tự lùi về `osm`. |
@@ -60,7 +62,7 @@ flowchart TD
 
 | Tên biến | Bắt buộc | Giá trị mẫu | Mô tả |
 | :--- | :---: | :--- | :--- |
-| `VITE_API_URL` | Có | `https://tripper-backend.onrender.com` | URL gốc của backend trên Render (không có dấu `/` ở cuối). Dùng cho REST API và WebSocket (`wss://`). |
+| `VITE_API_URL` | Có | `https://didau-backend.onrender.com` | URL gốc của backend trên Render (không có dấu `/` ở cuối). Dùng cho REST API và WebSocket (`wss://`). |
 | `VITE_ENABLE_MOCK` | Có | `false` | Tắt toàn bộ mock MSW để kết nối backend thực tế. |
 | `VITE_GOOGLE_MAPS_BROWSER_KEY` | Chỉ khi `google` | _(trống)_ | Key trình duyệt (giới hạn referrer). Để trống thì frontend **không gửi request nào** tới `googleapis.com`. |
 | `VITE_MAP_STYLE_URL` | Không | OpenFreeMap Liberty | Style MapLibre; đổi nhà cung cấp tile chỉ cần đổi biến này rồi redeploy. |
@@ -73,7 +75,7 @@ flowchart TD
 ## 3. CÁCH XEM LOG TRÊN RENDER
 
 1. Truy cập [Render Dashboard](https://dashboard.render.com).
-2. Nhấp chọn Web Service **`tripper-backend`**.
+2. Nhấp chọn Web Service **`didau-backend`**.
 3. Chọn tab **Logs** ở menu bên trái:
    - Bạn có thể xem log khởi động: tiến trình chạy Alembic migration (`alembic upgrade head`), Uvicorn startup.
    - Khi có request hoặc kết nối WebSocket, Uvicorn sẽ ghi nhận HTTP method, path, status code và log của WebSocket Connection Manager.
@@ -83,16 +85,23 @@ flowchart TD
 
 ## 4. QUY TRÌNH DEPLOY LẠI KHI CẬP NHẬT CODE (RE-DEPLOYMENT)
 
-### 4.1. Tự động deploy qua Git (Khuyên dùng)
-- Cả **Render** và **Vercel** đều đã liên kết với nhánh `main` của repo GitHub `luchub-19/didau`.
-- Khi bạn push commit mới lên nhánh `main`:
-  ```bash
-  git add .
-  git commit -m "feat/fix: mô tả thay đổi"
-  git push origin main
-  ```
-- **Vercel**: Đặt **Root Directory** là thư mục gốc `.` (dùng `vercel.json` ở gốc để build `frontend/` kèm `database/frontend/data/`), deploy bản mới trong ~30-45 giây.
-- **Render**: Tự động build lại Docker image từ `backend/Dockerfile` với context `.` (đã cấu hình trong `render.yaml` để đóng gói kèm `database/backend/`), chạy `start.sh` và switch traffic không gián đoạn.
+### 4.1. Chuyển nguồn deploy sang repo đồ án
+
+1. **GitHub.** Cấp quyền cho GitHub App của dịch vụ cần kết nối với repo private `From-haven/Hangout-planner`. Nếu cần phê duyệt, nhờ owner của tổ chức `From-haven` cấp quyền cho repo này. [Cài GitHub App](https://docs.github.com/en/apps/using-github-apps/installing-a-github-app-from-a-third-party)
+2. **Render.** Mở service `didau-backend` → **Settings → Build → Source → Edit**. Chọn `From-haven/Hangout-planner`, nhánh `main` và runtime **Docker**. Để trống **Root Directory**, đặt **Dockerfile Path** là `backend/Dockerfile` và **Docker Build Context** là `.`. Lưu cấu hình sẽ kích hoạt deploy. Giữ kết nối Neon (`DATABASE_URL`), CORS, Google OAuth và Stadia của service. `start.sh` áp migration trên DB đang kết nối. Migration 015 đặt quyền chia sẻ vị trí mặc định thành `HIDDEN` và migration 016 thêm trường hoạt động cho phòng. [Đổi nguồn trên Render](https://render.com/changelog/change-your-services-backing-repo-or-image-in-the-render-dashboard)
+3. **Vercel.** Với gói Pro, mở project hiện có → **Settings → Git**, kết nối `From-haven/Hangout-planner` và chọn `main` làm production branch. Đặt **Root Directory** ở gốc để dùng `vercel.json` và dữ liệu `database/frontend/data/`. Kiểm Production Environment có `VITE_API_URL=https://didau-backend.onrender.com` và `VITE_ENABLE_MOCK=false`. Với gói Hobby, Git integration bị giới hạn với repo private thuộc tổ chức. Có thể build từ checkout của repo đồ án và tải bản build lên project hiện có bằng Vercel CLI. [Git integration của Vercel](https://vercel.com/docs/git#deploying-private-git-repositories) · [Deploy bằng Vercel CLI](https://vercel.com/docs/cli/deploying-from-cli)
+4. **Kiểm bản demo.** Đối chiếu commit trên dashboard. Kiểm `/healthz` trả `200` và `/api/v1/pois/photo?name=Maison%20Marou` trả JSON có `url` và `source` (giá trị có thể là `null`). Mở một phòng thử bằng hai trình duyệt để kiểm WebSocket, chat, lập lịch và chỉ đường.
+
+Nếu dùng Vercel CLI, chạy ở thư mục gốc repo đồ án với tài khoản có quyền trên project hiện có. Khi `vercel link` hỏi, chọn project đang phục vụ URL demo. Sau khi bản deploy từ CLI hoạt động, gỡ liên kết repo Git cũ trong **Settings → Git**. Nếu nhóm cần tự động hóa đường CLI, dùng [GitHub Actions của repo đồ án](https://vercel.com/kb/guide/how-can-i-use-github-actions-with-vercel) để chạy build và deploy khi cập nhật `main`.
+
+```bash
+npx vercel link
+npx vercel pull --environment=production
+npx vercel build --prod
+npx vercel deploy --prebuilt --prod
+```
+
+Đẩy code lên `origin/main` trong repo đồ án. Dịch vụ dùng Git integration sẽ build từ nhánh đã kết nối theo cài đặt auto-deploy. Dịch vụ dùng CLI lấy bản build từ checkout của `origin/main`.
 
 ### 4.1a. Bước nạp bảng tìm quán `pois` (T-102, CR-17 B)
 - `start.sh` chạy `python -m app.repositories.poi_repo` ngay sau `alembic upgrade head` (migration `006` tạo bảng `pois`,
@@ -125,9 +134,9 @@ flowchart TD
    - Gói Free của Render cấp 0.1 vCPU và 512MB RAM, do đó container backend được cấu hình chạy `--workers 1` với kết nối connection pool `pool_size=5, max_overflow=5` để tối ưu hóa bộ nhớ và độ ổn định.
 4. **Backend treo sau khi auto-deploy (đã gặp 2026-11-08):**
    - Triệu chứng: sau khi push lên `main`, `/healthz` không trả lời gì (quá 2 phút, khác với cold start ~1 phút); tạo phòng trên web thất bại liên tục. TLS vẫn bắt tay được với Render nhưng không có phản hồi HTTP.
-   - Cách xử lý đầu tiên: Render Dashboard → `tripper-backend` → **Manual Deploy → Clear build cache & deploy**. Lần 2026-11-08 chỉ cần bước này là chạy lại, không phải sửa code hay DB.
+   - Cách xử lý đầu tiên: Render Dashboard → `didau-backend` → **Manual Deploy → Clear build cache & deploy**. Lần 2026-11-08 chỉ cần bước này là chạy lại, không phải sửa code hay DB.
    - Nếu vẫn treo: xem **Logs** — nếu dừng ở `=== Running Database Migrations ===` (`start.sh` chạy `alembic upgrade head` trước uvicorn) thì kiểm tra Neon (project bị tạm dừng, hết quota compute, `DATABASE_URL` sai).
-   - Kiểm tra nhanh: `curl -s -m 90 https://tripper-backend.onrender.com/healthz` phải trả `{"status":"ok"}`.
+   - Kiểm tra nhanh: `curl -s -m 90 https://didau-backend.onrender.com/healthz` phải trả `{"status":"ok"}`.
 
 ---
 
@@ -160,9 +169,9 @@ Mặc định ứng dụng chạy chế độ `osm` (miễn phí, không key). C
 
 ```bash
 # Chế độ osm (mặc định)
-python3 scripts/smoke_test.py https://tripper-backend.onrender.com https://your-app.vercel.app osm
+python3 scripts/smoke_test.py https://didau-backend.onrender.com https://didau-omega.vercel.app osm
 # Chế độ google (sau khi đặt key)
-python3 scripts/smoke_test.py https://tripper-backend.onrender.com https://your-app.vercel.app google
+python3 scripts/smoke_test.py https://didau-backend.onrender.com https://didau-omega.vercel.app google
 ```
 
 Ở chế độ `osm`, mở DevTools → Network, lọc `googleapis`: phải **không có** request nào. Smoke test tạo phòng thật trên backend, nên chạy trên DB demo.
