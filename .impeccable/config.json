@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "curated-inbox/mapillary-sheet.html"
+        ],
+        "createdAt": "2026-12-04T05:13:37.305Z",
+        "reason": "Agent: Chromium confirms this generated sheet has a #111111 body background. Text #aaaaaa and link #88ccff achieve 8.13:1 and 10.91:1 respectively. Static detector reports both against #ffffff because the body tag is implicit."
+      }
+    ]
+  }
+}
