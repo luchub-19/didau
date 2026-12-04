@@ -1486,7 +1486,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
       <div
         ref={feedRef}
         onScroll={handleFeedScroll}
-        className={`relative flex-1 min-h-0 overflow-y-auto px-3.5 py-3 space-y-1.5 ${theme.feedBg}`}
+        className={`relative flex-1 min-h-0 overflow-y-auto px-3.5 pt-3 pb-7 space-y-1.5 ${theme.feedBg}`}
       >
         {isHistoryLoading && folded.visibleMessages.length === 0 ? (
           <div className={`space-y-3 py-6 text-center text-caption ${theme.textMuted}`}>
@@ -1643,7 +1643,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                 key={msg.id}
                 className={`group relative flex items-end gap-2 ${
                   isOwn ? 'flex-row-reverse' : 'flex-row'
-                } ${isGroupedWithPrev ? 'mt-0.5' : 'mt-2.5'}`}
+                } ${isGroupedWithPrev ? '!mt-2' : '!mt-3'}`}
               >
                 {!isOwn && (
                   <div className="w-7 shrink-0">
@@ -1676,87 +1676,6 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                     </div>
                   )}
 
-                  {/* Hover Floating Toolbar: Emoji · Reply · Forward · Toggle Pin · Recall (own) */}
-                  {!isRecalled && (
-                    <div
-                      className={`mb-1 hidden items-center gap-0.5 rounded-full border border-line bg-surface px-1.5 py-0.5 text-ink shadow-float group-hover:flex ${
-                        isOwn ? 'flex-row-reverse' : 'flex-row'
-                      }`}
-                    >
-                      {QUICK_REACTIONS.slice(0, 5).map((emoji) => (
-                        <button
-                          key={emoji}
-                          type="button"
-                          onClick={() => handleToggleReaction(msg.id, emoji)}
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-full text-sm transition-transform hover:scale-125 hover:bg-surface-2 cursor-pointer"
-                          title={emoji}
-                        >
-                          {emoji}
-                        </button>
-                      ))}
-                      <span className="mx-0.5 h-3.5 w-px bg-line" />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setReplyTo({
-                            id: msg.id,
-                            senderName: msg.senderName,
-                            snippet: visibleText.slice(0, 70),
-                          });
-                          textareaRef.current?.focus();
-                        }}
-                        title={isVi ? 'Trả lời' : 'Reply'}
-                        className="inline-flex h-6 w-6 items-center justify-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-ink cursor-pointer"
-                      >
-                        <ArrowUUpLeft size={13} />
-                      </button>
-                      {otherVenues.length > 0 && rich?.t !== 'poll' && rich?.t !== 'image' && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setForwardMenuMsgId((cur) => (cur === msg.id ? null : msg.id))
-                          }
-                          title={isVi ? 'Chuyển tiếp tin nhắn' : 'Forward message'}
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-full text-ink-2 hover:bg-accent-soft hover:text-accent-text cursor-pointer"
-                        >
-                          <ShareNetwork size={13} />
-                        </button>
-                      )}
-                      {rich?.t !== 'image' && (
-                        <button
-                          type="button"
-                          onClick={() => void handleTogglePinMessage(visibleText)}
-                          title={
-                            isCurrentlyPinned
-                              ? isVi
-                                ? 'Bỏ ghim trên cùng'
-                                : 'Unpin message'
-                              : isVi
-                                ? 'Ghim lên đầu khung chat'
-                                : 'Pin to top'
-                          }
-                          className={`inline-flex h-6 w-6 items-center justify-center rounded-full transition-colors cursor-pointer ${
-                            isCurrentlyPinned
-                              ? 'bg-amber-500/20 text-amber-500 hover:bg-amber-500/30'
-                              : 'text-ink-2 hover:bg-amber-500/15 hover:text-amber-500'
-                          }`}
-                        >
-                          <PushPin size={13} weight={isCurrentlyPinned ? 'fill' : 'regular'} />
-                        </button>
-                      )}
-                      {isOwn && (
-                        <button
-                          type="button"
-                          onClick={() => handleRecallMessage(msg)}
-                          title={isVi ? 'Thu hồi tin nhắn' : 'Unsend message'}
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-full text-ink-2 hover:bg-rose-500/20 hover:text-rose-500 cursor-pointer"
-                        >
-                          <Trash size={13} />
-                        </button>
-                      )}
-                    </div>
-                  )}
-
                   {/* Forward target venue picker */}
                   {forwardMenuMsgId === msg.id && otherVenues.length > 0 && (
                     <div className="mb-1.5 flex flex-wrap items-center gap-1 rounded-card border border-line bg-surface p-2 text-[11px] text-ink shadow-md">
@@ -1776,194 +1695,278 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                     </div>
                   )}
 
-                  {/* Message Content Body */}
-                  {isRecalled ? (
-                    <div className={`rounded-2xl px-3 py-1.5 text-xs ${theme.recalledBubble}`}>
-                      {isVi
-                        ? `${msg.senderName} đã thu hồi một tin nhắn`
-                        : `${msg.senderName} unsent a message`}
-                    </div>
-                  ) : isBigThumb ? (
-                    <div className="px-1 py-0.5 text-3xl leading-none select-none">👍</div>
-                  ) : rich?.t === 'poll' ? (
-                    <div className={`w-full min-w-[230px] max-w-[300px] rounded-2xl border p-3 space-y-2 ${theme.pollCard}`}>
-                      <div className="flex items-start gap-1.5">
-                        <ChartBar size={15} weight="fill" className="mt-0.5 shrink-0" style={{ color: theme.swatch }} />
-                        <p className="text-caption font-bold leading-snug">{rich.question}</p>
+                  <div className={`relative flex max-w-full flex-col ${isOwn ? 'items-end' : 'items-start'}`}>
+                    {/* Message Content Body */}
+                    {isRecalled ? (
+                      <div className={`rounded-2xl px-3 py-1.5 text-xs ${theme.recalledBubble}`}>
+                        {isVi
+                          ? `${msg.senderName} đã thu hồi một tin nhắn`
+                          : `${msg.senderName} unsent a message`}
                       </div>
-                      <div className="space-y-1.5">
-                        {rich.options.map((opt) => {
-                          const pollState = folded.pollStateById[rich.pollId];
-                          const voters = pollState?.votesByOption[opt.id] ?? [];
-                          const total = pollState?.totalVotes ?? 0;
-                          const pct = total > 0 ? Math.round((voters.length / total) * 100) : 0;
-                          const votedByMe = Boolean(currentMemberId && voters.includes(currentMemberId));
+                    ) : isBigThumb ? (
+                      <div className="px-1 py-0.5 text-3xl leading-none select-none">👍</div>
+                    ) : rich?.t === 'poll' ? (
+                      <div className={`w-full min-w-[230px] max-w-[300px] rounded-2xl border p-3 space-y-2 ${theme.pollCard}`}>
+                        <div className="flex items-start gap-1.5">
+                          <ChartBar size={15} weight="fill" className="mt-0.5 shrink-0" style={{ color: theme.swatch }} />
+                          <p className="text-caption font-bold leading-snug">{rich.question}</p>
+                        </div>
+                        <div className="space-y-1.5">
+                          {rich.options.map((opt) => {
+                            const pollState = folded.pollStateById[rich.pollId];
+                            const voters = pollState?.votesByOption[opt.id] ?? [];
+                            const total = pollState?.totalVotes ?? 0;
+                            const pct = total > 0 ? Math.round((voters.length / total) * 100) : 0;
+                            const votedByMe = Boolean(currentMemberId && voters.includes(currentMemberId));
 
-                          return (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => handleVotePoll(rich.pollId, opt.id)}
-                              className={`relative w-full overflow-hidden rounded-field border px-2.5 py-1.5 text-left transition-all cursor-pointer ${
-                                votedByMe
-                                  ? 'border-current font-bold'
-                                  : `${theme.borderClass} hover:opacity-90`
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => handleVotePoll(rich.pollId, opt.id)}
+                                className={`relative w-full overflow-hidden rounded-field border px-2.5 py-1.5 text-left transition-all cursor-pointer ${
+                                  votedByMe
+                                    ? 'border-current font-bold'
+                                    : `${theme.borderClass} hover:opacity-90`
+                                }`}
+                              >
+                                <div
+                                  className="pointer-events-none absolute inset-y-0 left-0 opacity-20 transition-all duration-300"
+                                  style={{ width: `${pct}%`, backgroundColor: theme.swatch }}
+                                />
+                                <div className="relative flex items-center justify-between gap-2 text-caption">
+                                  <span className="truncate font-semibold">
+                                    {votedByMe ? '✓ ' : ''}
+                                    {opt.label}
+                                  </span>
+                                  <span className="shrink-0 text-[11px] font-bold tabular-nums opacity-80">
+                                    {voters.length} ({pct}%)
+                                  </span>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <p className={`text-[10px] tabular-nums ${theme.textMuted}`}>
+                          {(folded.pollStateById[rich.pollId]?.totalVotes ?? 0)}{' '}
+                          {isVi ? 'lượt bình chọn · Bấm để chọn' : 'votes · Tap to vote'}
+                        </p>
+                      </div>
+                    ) : rich?.t === 'image' ? (
+                      <div
+                        className={`overflow-hidden rounded-2xl p-1.5 ${
+                          isOwn ? theme.ownBubble : theme.otherBubble
+                        }`}
+                      >
+                        <ChatImageBubble
+                          src={imagePayloadSrc(rich)}
+                          alt={rich.caption || (isVi ? `Ảnh của ${msg.senderName}` : `Photo from ${msg.senderName}`)}
+                          thumb={safeImageThumb(rich)}
+                          size={imagePayloadSize(rich)}
+                          onOpen={() => setViewerKey(msg.id)}
+                          openLabel={isVi ? 'Mở ảnh' : 'Open photo'}
+                          failedLabel={isVi ? 'Không tải được ảnh' : 'Image unavailable'}
+                        />
+                        {rich.caption && (
+                          <p className="mt-1.5 px-1.5 pb-0.5 text-caption whitespace-pre-wrap break-words">
+                            {renderRichText(rich.caption, isOwn)}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <div
+                        className={`rounded-2xl px-3.5 py-2 text-caption leading-relaxed transition-all ${
+                          isOwn
+                            ? `${theme.ownBubble} ${isGroupedWithPrev ? 'rounded-tr-md' : 'rounded-br-md'}`
+                            : `${theme.otherBubble} ${isGroupedWithPrev ? 'rounded-tl-md' : 'rounded-bl-md'}`
+                        }`}
+                      >
+                        {/* Forwarded Header */}
+                        {rich?.t === 'forward' && (
+                          <p className={`mb-1 flex items-center gap-1 text-[10px] font-semibold ${isOwn ? 'text-white/80' : theme.textMuted}`}>
+                            <ShareNetwork size={11} />
+                            <span>
+                              {isVi
+                                ? `Chuyển tiếp từ ${rich.fromVenueName}`
+                                : `Forwarded from ${rich.fromVenueName}`}
+                            </span>
+                          </p>
+                        )}
+
+                        {/* Personal Opinion Badge */}
+                        {rich?.t === 'opinion' && (
+                          <div className="mb-1 flex items-center gap-1.5">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                isOwn
+                                  ? 'bg-white/20 text-white'
+                                  : OPINION_MOODS[rich.mood].badgeClass
                               }`}
                             >
-                              <div
-                                className="pointer-events-none absolute inset-y-0 left-0 opacity-20 transition-all duration-300"
-                                style={{ width: `${pct}%`, backgroundColor: theme.swatch }}
-                              />
-                              <div className="relative flex items-center justify-between gap-2 text-caption">
-                                <span className="truncate font-semibold">
-                                  {votedByMe ? '✓ ' : ''}
-                                  {opt.label}
-                                </span>
-                                <span className="shrink-0 text-[11px] font-bold tabular-nums opacity-80">
-                                  {voters.length} ({pct}%)
-                                </span>
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                      <p className={`text-[10px] tabular-nums ${theme.textMuted}`}>
-                        {(folded.pollStateById[rich.pollId]?.totalVotes ?? 0)}{' '}
-                        {isVi ? 'lượt bình chọn · Bấm để chọn' : 'votes · Tap to vote'}
-                      </p>
-                    </div>
-                  ) : rich?.t === 'image' ? (
-                    <div
-                      className={`overflow-hidden rounded-2xl p-1.5 ${
-                        isOwn ? theme.ownBubble : theme.otherBubble
-                      }`}
-                    >
-                      <ChatImageBubble
-                        src={imagePayloadSrc(rich)}
-                        alt={rich.caption || (isVi ? `Ảnh của ${msg.senderName}` : `Photo from ${msg.senderName}`)}
-                        thumb={safeImageThumb(rich)}
-                        size={imagePayloadSize(rich)}
-                        onOpen={() => setViewerKey(msg.id)}
-                        openLabel={isVi ? 'Mở ảnh' : 'Open photo'}
-                        failedLabel={isVi ? 'Không tải được ảnh' : 'Image unavailable'}
-                      />
-                      {rich.caption && (
-                        <p className="mt-1.5 px-1.5 pb-0.5 text-caption whitespace-pre-wrap break-words">
-                          {renderRichText(rich.caption, isOwn)}
-                        </p>
-                      )}
-                    </div>
-                  ) : (
-                    <div
-                      className={`rounded-2xl px-3.5 py-2 text-caption leading-relaxed transition-all ${
-                        isOwn
-                          ? `${theme.ownBubble} ${isGroupedWithPrev ? 'rounded-tr-md' : 'rounded-br-md'}`
-                          : `${theme.otherBubble} ${isGroupedWithPrev ? 'rounded-tl-md' : 'rounded-bl-md'}`
-                      }`}
-                    >
-                      {/* Forwarded Header */}
-                      {rich?.t === 'forward' && (
-                        <p className={`mb-1 flex items-center gap-1 text-[10px] font-semibold ${isOwn ? 'text-white/80' : theme.textMuted}`}>
-                          <ShareNetwork size={11} />
-                          <span>
-                            {isVi
-                              ? `Chuyển tiếp từ ${rich.fromVenueName}`
-                              : `Forwarded from ${rich.fromVenueName}`}
-                          </span>
-                        </p>
-                      )}
+                              <span>{OPINION_MOODS[rich.mood].emoji}</span>
+                              <span>
+                                {isVi ? 'Ý kiến:' : 'Opinion:'}{' '}
+                                {isVi ? OPINION_MOODS[rich.mood].labelVi : OPINION_MOODS[rich.mood].labelEn}
+                              </span>
+                            </span>
+                          </div>
+                        )}
 
-                      {/* Personal Opinion Badge */}
-                      {rich?.t === 'opinion' && (
-                        <div className="mb-1 flex items-center gap-1.5">
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        {/* Quoted Reply Preview */}
+                        {rich?.t === 'reply' && (
+                          <div
+                            className={`mb-1.5 rounded-lg border-l-2 px-2 py-1 text-[11px] ${
                               isOwn
-                                ? 'bg-white/20 text-white'
-                                : OPINION_MOODS[rich.mood].badgeClass
+                                ? 'border-white/60 bg-black/15 text-white/90'
+                                : 'border-current/40 bg-black/5 opacity-85'
                             }`}
                           >
-                            <span>{OPINION_MOODS[rich.mood].emoji}</span>
-                            <span>
-                              {isVi ? 'Ý kiến:' : 'Opinion:'}{' '}
-                              {isVi ? OPINION_MOODS[rich.mood].labelVi : OPINION_MOODS[rich.mood].labelEn}
-                            </span>
-                          </span>
-                        </div>
-                      )}
+                            <p className="font-bold">{rich.replyTo.senderName}</p>
+                            <p className="truncate opacity-85">{rich.replyTo.snippet}</p>
+                          </div>
+                        )}
 
-                      {/* Quoted Reply Preview */}
-                      {rich?.t === 'reply' && (
-                        <div
-                          className={`mb-1.5 rounded-lg border-l-2 px-2 py-1 text-[11px] ${
-                            isOwn
-                              ? 'border-white/60 bg-black/15 text-white/90'
-                              : 'border-current/40 bg-black/5 opacity-85'
-                          }`}
-                        >
-                          <p className="font-bold">{rich.replyTo.senderName}</p>
-                          <p className="truncate opacity-85">{rich.replyTo.snippet}</p>
-                        </div>
-                      )}
+                        {/* Main Text */}
+                        <p className="whitespace-pre-wrap break-words font-normal">
+                          {renderRichText(visibleText, isOwn)}
+                        </p>
 
-                      {/* Main Text */}
-                      <p className="whitespace-pre-wrap break-words font-normal">
-                        {renderRichText(visibleText, isOwn)}
-                      </p>
+                        {/* Direct Image URL Preview OR Compact Link Preview */}
+                        {linkPreview && (
+                          linkPreview.isDirectImage ? (
+                            <button
+                              type="button"
+                              onClick={() => setViewerKey(`${msg.id}:link`)}
+                              className="mt-2 block overflow-hidden rounded-xl cursor-zoom-in"
+                            >
+                              <img
+                                src={linkPreview.url}
+                                alt={linkPreview.label}
+                                className="max-h-52 max-w-[230px] rounded-xl object-cover"
+                              />
+                            </button>
+                          ) : (
+                            <a
+                              href={linkPreview.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={`mt-2 flex items-center gap-2 rounded-field border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                                isOwn
+                                  ? 'border-white/25 bg-black/15 text-white hover:bg-black/25'
+                                  : `${theme.borderClass} bg-black/5 hover:opacity-85`
+                              }`}
+                            >
+                              <LinkSimple size={14} className="shrink-0" />
+                              <span className="truncate">{linkPreview.label}</span>
+                              <span className="ml-auto shrink-0 opacity-70">↗</span>
+                            </a>
+                          )
+                        )}
 
-                      {/* Direct Image URL Preview OR Compact Link Preview */}
-                      {linkPreview && (
-                        linkPreview.isDirectImage ? (
+                        {/* Message-to-Schedule Time Suggestion Chip */}
+                        {timeMention && activeScheduleItem && (
                           <button
                             type="button"
-                            onClick={() => setViewerKey(`${msg.id}:link`)}
-                            className="mt-2 block overflow-hidden rounded-xl cursor-zoom-in"
-                          >
-                            <img
-                              src={linkPreview.url}
-                              alt={linkPreview.label}
-                              className="max-h-52 max-w-[230px] rounded-xl object-cover"
-                            />
-                          </button>
-                        ) : (
-                          <a
-                            href={linkPreview.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={`mt-2 flex items-center gap-2 rounded-field border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                            onClick={() => void handleApplyTimeToSchedule(timeMention.minute, timeMention.label)}
+                            className={`mt-2 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-all active:scale-95 cursor-pointer ${
                               isOwn
-                                ? 'border-white/25 bg-black/15 text-white hover:bg-black/25'
+                                ? 'border-white/30 bg-white/15 text-white hover:bg-white/25'
                                 : `${theme.borderClass} bg-black/5 hover:opacity-85`
                             }`}
                           >
-                            <LinkSimple size={14} className="shrink-0" />
-                            <span className="truncate">{linkPreview.label}</span>
-                            <span className="ml-auto shrink-0 opacity-70">↗</span>
-                          </a>
-                        )
-                      )}
+                            <Clock size={12} weight="bold" />
+                            <span>
+                              {isVi
+                                ? `Áp giờ ${timeMention.label} vào lịch?`
+                                : `Set schedule to ${timeMention.label}?`}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    )}
 
-                      {/* Message-to-Schedule Time Suggestion Chip */}
-                      {timeMention && activeScheduleItem && (
+                    {/* Thanh thao tác khi rê chuột (kiểu Telegram): nổi dưới tin nhắn, đè nhẹ lên mép dưới bong bóng/ảnh,
+                        không chiếm chỗ trong luồng nên tin nhắn không bị đẩy khi hiện */}
+                    {!isRecalled && (
+                      <div
+                        className={`pointer-events-none absolute top-full z-20 -mt-2.5 flex translate-y-1 scale-95 items-center gap-0.5 whitespace-nowrap rounded-full border border-line bg-surface px-1.5 py-0.5 text-ink opacity-0 shadow-float transition duration-150 ease-out motion-reduce:transition-none group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100 group-hover:delay-75 focus-within:pointer-events-auto focus-within:translate-y-0 focus-within:scale-100 focus-within:opacity-100 ${
+                          isOwn ? 'right-1 origin-top-right flex-row-reverse' : 'left-1 origin-top-left flex-row'
+                        }`}
+                      >
+                        {QUICK_REACTIONS.slice(0, 5).map((emoji) => (
+                          <button
+                            key={emoji}
+                            type="button"
+                            onClick={() => handleToggleReaction(msg.id, emoji)}
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-sm transition-transform hover:scale-125 hover:bg-surface-2 cursor-pointer"
+                            title={emoji}
+                          >
+                            {emoji}
+                          </button>
+                        ))}
+                        <span className="mx-0.5 h-3.5 w-px bg-line" />
                         <button
                           type="button"
-                          onClick={() => void handleApplyTimeToSchedule(timeMention.minute, timeMention.label)}
-                          className={`mt-2 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-all active:scale-95 cursor-pointer ${
-                            isOwn
-                              ? 'border-white/30 bg-white/15 text-white hover:bg-white/25'
-                              : `${theme.borderClass} bg-black/5 hover:opacity-85`
-                          }`}
+                          onClick={() => {
+                            setReplyTo({
+                              id: msg.id,
+                              senderName: msg.senderName,
+                              snippet: visibleText.slice(0, 70),
+                            });
+                            textareaRef.current?.focus();
+                          }}
+                          title={isVi ? 'Trả lời' : 'Reply'}
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-ink cursor-pointer"
                         >
-                          <Clock size={12} weight="bold" />
-                          <span>
-                            {isVi
-                              ? `Áp giờ ${timeMention.label} vào lịch?`
-                              : `Set schedule to ${timeMention.label}?`}
-                          </span>
+                          <ArrowUUpLeft size={13} />
                         </button>
-                      )}
-                    </div>
-                  )}
+                        {otherVenues.length > 0 && rich?.t !== 'poll' && rich?.t !== 'image' && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setForwardMenuMsgId((cur) => (cur === msg.id ? null : msg.id))
+                            }
+                            title={isVi ? 'Chuyển tiếp tin nhắn' : 'Forward message'}
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-ink-2 hover:bg-accent-soft hover:text-accent-text cursor-pointer"
+                          >
+                            <ShareNetwork size={13} />
+                          </button>
+                        )}
+                        {rich?.t !== 'image' && (
+                          <button
+                            type="button"
+                            onClick={() => void handleTogglePinMessage(visibleText)}
+                            title={
+                              isCurrentlyPinned
+                                ? isVi
+                                  ? 'Bỏ ghim trên cùng'
+                                  : 'Unpin message'
+                                : isVi
+                                  ? 'Ghim lên đầu khung chat'
+                                  : 'Pin to top'
+                            }
+                            className={`inline-flex h-6 w-6 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                              isCurrentlyPinned
+                                ? 'bg-amber-500/20 text-amber-500 hover:bg-amber-500/30'
+                                : 'text-ink-2 hover:bg-amber-500/15 hover:text-amber-500'
+                            }`}
+                          >
+                            <PushPin size={13} weight={isCurrentlyPinned ? 'fill' : 'regular'} />
+                          </button>
+                        )}
+                        {isOwn && (
+                          <button
+                            type="button"
+                            onClick={() => handleRecallMessage(msg)}
+                            title={isVi ? 'Thu hồi tin nhắn' : 'Unsend message'}
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-ink-2 hover:bg-rose-500/20 hover:text-rose-500 cursor-pointer"
+                          >
+                            <Trash size={13} />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
 
                   {/* Reaction Pills Row */}
                   {msgReactions.length > 0 && (
