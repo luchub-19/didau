@@ -577,6 +577,43 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
   const activeMeta = CATEGORY_METADATA[activeVenue.category] ?? CATEGORY_METADATA.OTHER;
   const activeScheduleItem = scheduleItems.find((it) => it.place_id === activeVenue.id) ?? null;
 
+  // Thanh thao tác của tin nhắn: chọn canh giữa/trên/dưới theo chỗ trống trong khung chat. Ghi thẳng
+  // data-tb lên hàng (không setState) để rê chuột không render lại cả danh sách.
+  const placeMsgToolbar = (e: React.SyntheticEvent<HTMLElement>) => {
+    const row = e.currentTarget;
+    const bar = row.querySelector<HTMLElement>('[data-msg-toolbar]');
+    const anchor = row.querySelector<HTMLElement>('[data-msg-anchor]');
+    const feed = feedRef.current;
+    if (!bar || !anchor || !feed) return;
+    const a = anchor.getBoundingClientRect();
+    const f = feed.getBoundingClientRect();
+    const half = bar.offsetHeight / 2;
+    const center = a.top + a.height / 2;
+    row.dataset.tb = center - half < f.top + 4 ? 'top' : center + half > f.bottom - 4 ? 'bottom' : 'center';
+    // Tin dài: rìa đối diện còn ít chỗ → lấn thêm vào bong bóng thay vì tràn ra ngoài khung chat
+    // (tràn sẽ sinh thanh cuộn ngang). Đặt thẳng --tw-translate-x để cộng với dịch dọc của Tailwind.
+    const overlap = 8;
+    const minX = f.left + 4;
+    const maxX = f.left + feed.clientWidth - 4;
+    const barW = bar.offsetWidth;
+    const isOwnRow = row.dataset.own === '1';
+    const shift = isOwnRow
+      ? Math.max(0, minX - (a.left + overlap - barW))
+      : -Math.max(0, a.right - overlap + barW - maxX);
+    bar.style.setProperty('--tw-translate-x', `${Math.round(shift)}px`);
+  };
+
+  // Bấm một nút trên thanh (react, trả lời, ghim…) xong thì ẩn thanh tới khi chuột rời tin nhắn, như Telegram.
+  // Bỏ focus nút vừa bấm, nếu không focus-within giữ thanh hiện mãi.
+  const dismissMsgToolbar = (e: React.MouseEvent<HTMLElement>) => {
+    const bar = e.currentTarget;
+    const row = bar.closest<HTMLElement>('[data-msg-row]');
+    if (row) row.dataset.tbhide = '1';
+    if (document.activeElement instanceof HTMLElement && bar.contains(document.activeElement)) {
+      document.activeElement.blur();
+    }
+  };
+
   const sendRawToVenue = (targetVenueId: string, content: string): boolean => {
     return onSendMessage({
       targetId: targetVenueId,
@@ -1486,7 +1523,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
       <div
         ref={feedRef}
         onScroll={handleFeedScroll}
-        className={`relative flex-1 min-h-0 overflow-y-auto px-3.5 pt-3 pb-7 space-y-1.5 ${theme.feedBg}`}
+        className={`relative flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-3.5 py-3 space-y-1.5 ${theme.feedBg}`}
       >
         {isHistoryLoading && folded.visibleMessages.length === 0 ? (
           <div className={`space-y-3 py-6 text-center text-caption ${theme.textMuted}`}>
@@ -1641,6 +1678,13 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
             return (
               <div
                 key={msg.id}
+                data-msg-row
+                data-own={isOwn ? '1' : undefined}
+                onMouseEnter={placeMsgToolbar}
+                onFocus={placeMsgToolbar}
+                onMouseLeave={(e) => {
+                  delete e.currentTarget.dataset.tbhide;
+                }}
                 className={`group relative flex items-end gap-2 ${
                   isOwn ? 'flex-row-reverse' : 'flex-row'
                 } ${isGroupedWithPrev ? '!mt-2' : '!mt-3'}`}
@@ -1695,7 +1739,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                     </div>
                   )}
 
-                  <div className={`relative flex max-w-full flex-col ${isOwn ? 'items-end' : 'items-start'}`}>
+                  <div data-msg-anchor className={`relative flex max-w-full flex-col ${isOwn ? 'items-end' : 'items-start'}`}>
                     {/* Message Content Body */}
                     {isRecalled ? (
                       <div className={`rounded-2xl px-3 py-1.5 text-xs ${theme.recalledBubble}`}>
@@ -1885,14 +1929,20 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                       </div>
                     )}
 
-                    {/* Thanh thao tác khi rê chuột (kiểu Telegram): nổi dưới tin nhắn, đè nhẹ lên mép dưới bong bóng/ảnh,
-                        không chiếm chỗ trong luồng nên tin nhắn không bị đẩy khi hiện */}
+                    {/* Thanh thao tác khi rê chuột: khối dọc 2 cột (emoji | trả lời·chuyển·ghim·thu hồi) ở rìa đối diện
+                        bong bóng (phía giữa khung chat), đè nhẹ lên mép bên — không che chữ/ảnh/react của chính tin đó,
+                        không chiếm chỗ trong luồng. Mặc định canh giữa bong bóng; `placeMsgToolbar` đổi sang canh
+                        trên/dưới khi sát mép khung chat. Bấm xong thì ẩn (`dismissMsgToolbar`) tới khi chuột rời tin;
+                        lúc ẩn khung vẫn giữ con trỏ (nút thì không bấm được) để tin bên dưới không bật thanh của nó. */}
                     {!isRecalled && (
                       <div
-                        className={`pointer-events-none absolute top-full z-20 -mt-2.5 flex translate-y-1 scale-95 items-center gap-0.5 whitespace-nowrap rounded-full border border-line bg-surface px-1.5 py-0.5 text-ink opacity-0 shadow-float transition duration-150 ease-out motion-reduce:transition-none group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100 group-hover:delay-75 focus-within:pointer-events-auto focus-within:translate-y-0 focus-within:scale-100 focus-within:opacity-100 ${
-                          isOwn ? 'right-1 origin-top-right flex-row-reverse' : 'left-1 origin-top-left flex-row'
+                        data-msg-toolbar
+                        onClick={dismissMsgToolbar}
+                        className={`pointer-events-none absolute top-1/2 z-20 flex -translate-y-1/2 scale-90 items-stretch gap-0.5 rounded-2xl border border-line bg-surface p-1 text-ink opacity-0 shadow-float transition duration-150 ease-out motion-reduce:transition-none group-hover:pointer-events-auto group-hover:scale-100 group-hover:opacity-100 group-hover:delay-75 focus-within:pointer-events-auto focus-within:scale-100 focus-within:opacity-100 group-data-[tb=top]:top-0 group-data-[tb=top]:translate-y-0 group-data-[tb=bottom]:top-auto group-data-[tb=bottom]:bottom-0 group-data-[tb=bottom]:translate-y-0 group-data-[tbhide]:!scale-90 group-data-[tbhide]:!opacity-0 group-data-[tbhide]:[&_button]:pointer-events-none ${
+                          isOwn ? 'right-full -mr-2 origin-right flex-row-reverse' : 'left-full -ml-2 origin-left flex-row'
                         }`}
                       >
+                        <div className="flex flex-col gap-0.5">
                         {QUICK_REACTIONS.slice(0, 5).map((emoji) => (
                           <button
                             key={emoji}
@@ -1904,7 +1954,9 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                             {emoji}
                           </button>
                         ))}
-                        <span className="mx-0.5 h-3.5 w-px bg-line" />
+                        </div>
+                        <span className="my-1 w-px self-stretch bg-line" aria-hidden="true" />
+                        <div className="flex flex-col justify-center gap-0.5">
                         <button
                           type="button"
                           onClick={() => {
@@ -1964,6 +2016,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                             <Trash size={13} />
                           </button>
                         )}
+                        </div>
                       </div>
                     )}
                   </div>
