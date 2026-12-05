@@ -33,6 +33,16 @@
   align-items: start;
 }
 
+/* Room menus open above the street and snow layers. */
+.hero-grid[data-recent-open='true'] {
+  z-index: 4;
+}
+
+.hero-copy {
+  position: relative;
+  z-index: 20;
+}
+
 @media (min-width: 961px) {
   .hero {
     padding-top: 112px;
@@ -43,8 +53,6 @@
     align-items: start;
   }
   .hero-copy {
-    position: relative;
-    z-index: 20;
     padding-top: 36px;
     padding-bottom: 44px;
   }
@@ -212,25 +220,36 @@
   overflow: visible;
 }
 
+.hero-sun {
+  --sun-disc: 60px;
+}
+
 .hero-sun-halo {
-  width: 420px;
-  height: 420px;
-  background: radial-gradient(circle, rgb(255 236 170 / 0.65) 0, rgb(255 214 120 / 0.25) 28%, rgb(255 200 110 / 0) 62%);
+  width: 184px;
+  height: 184px;
+  background: radial-gradient(circle, rgb(255 238 193 / 0.48), rgb(255 238 193 / 0) 68%);
+}
+
+.hero-sun-core,
+.hero-sun-low {
+  width: var(--sun-disc);
+  height: var(--sun-disc);
 }
 
 .hero-sun-core {
-  width: 74px;
-  height: 74px;
-  background: radial-gradient(circle at 42% 40%, #fffbe6, #ffd86b 72%);
-  box-shadow: 0 0 40px 10px rgb(255 214 110 / 0.55);
+  background: radial-gradient(circle at 32% 28%, #fff8e2, #ffedc2 54%, #edc181 100%);
 }
 
 /* Mặt trời sát chân trời ngả cam: lớp phủ chỉ hiện trong màn chuyển (skyMotion.ts) */
 .hero-sun-low {
-  width: 74px;
-  height: 74px;
-  background: radial-gradient(circle at 42% 40%, #ffe2b8, #ff9445 72%);
+  background: radial-gradient(circle at 32% 28%, #ffeed3, #f4c185 62%, #db9a63 100%);
   opacity: 0;
+}
+
+@media (max-width: 520px) {
+  .hero-sun {
+    --sun-disc: 50px;
+  }
 }
 
 /* Lớp riêng trên mây, dưới chữ/phố: mây đi SAU nhà cao tầng (mây vắt ngang thân Landmark 81 nhìn như tháp đứt khúc).

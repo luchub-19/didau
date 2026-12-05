@@ -106,25 +106,21 @@ export const MultiStageOmpCard: React.FC<MultiStageOmpCardProps> = ({
 
   if (stops.length === 0) return null;
 
-  const sourceLabel = result.estimated ? t('workspace.omp.sourceEstimate') : t('workspace.omp.sourceReal');
   const farthest = result.member_round_trips.reduce<OmpMemberTrip | null>(
     (longest, member) => !longest || member.minutes > longest.minutes ? member : longest,
     null,
   );
 
   return (
-    <section data-testid="multi-stage-omp-card" className="rounded-xl border border-line bg-surface p-4">
-      <header className="flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-label font-bold text-ink">
-          <Compass size={18} className="shrink-0 text-accent-text" aria-hidden="true" />
-          {t('workspace.omp.title')}
-        </h3>
-        <span className="shrink-0 text-caption text-ink-2">{sourceLabel}</span>
-      </header>
+    <section data-testid="multi-stage-omp-card" className="rounded-xl border border-line bg-surface p-3">
+      <h3 className="flex items-center gap-2 text-label font-bold text-ink">
+        <Compass size={16} className="shrink-0 text-accent-text" aria-hidden="true" />
+        {t('workspace.omp.title')}
+      </h3>
 
-      <ol className="room-journey-stops my-4 grid gap-1" role="list">
+      <ol className="room-journey-stops my-2.5 grid" role="list">
         {stops.map(({ activityId, activity, place }, index) => (
-          <li key={activityId} className="relative flex items-center gap-3">
+          <li key={activityId} className="relative flex items-center gap-2.5">
             <span className="room-journey-marker" aria-hidden="true">{index + 1}</span>
             <button type="button" onClick={() => onSelectPlace?.(place)} className="group grid min-h-[44px] min-w-0 content-center text-left">
               <span className="text-caption text-ink-2">{resolveActivityTitle(activity, t)}</span>
@@ -134,12 +130,12 @@ export const MultiStageOmpCard: React.FC<MultiStageOmpCardProps> = ({
         ))}
       </ol>
 
-      <footer className="room-journey-actions border-t border-line pt-2">
-        <details className="room-journey-why">
-          <summary className="w-fit cursor-pointer py-3 text-caption font-semibold text-accent-text" data-testid="omp-why-toggle">
+      <footer className="flex flex-wrap items-start gap-x-2 gap-y-1 border-t border-line pt-1.5">
+        <details className="min-w-0 flex-auto open:basis-full">
+          <summary className="min-h-11 w-fit cursor-pointer content-center text-caption font-semibold text-accent-text" data-testid="omp-why-toggle">
             {t('workspace.omp.whyToggle')}
           </summary>
-          <div className="space-y-2 pb-1 pt-1 text-caption text-ink-2" data-testid="omp-why-panel">
+          <div className="space-y-1.5 pt-1 text-caption text-ink-2" data-testid="omp-why-panel">
             <p>{t('workspace.omp.whySummary')}</p>
             {farthest && (
               <p>
@@ -156,7 +152,7 @@ export const MultiStageOmpCard: React.FC<MultiStageOmpCardProps> = ({
           <Button
             variant="primary"
             size="md"
-            className="room-journey-lock rounded-field"
+            className="ml-auto shrink-0 !px-3"
             onClick={() => onLockChain(stops.map(({ activityId, place }) => ({ activityId, placeId: place.id })))}
             leftIcon={<Check size={14} weight="bold" />}
             data-testid="omp-lock-chain"

@@ -215,7 +215,8 @@ describe('Kho Quan -> Chuoi Hoat Dong -> OMP + Layered DP', () => {
       }),
     );
     expect(htmlSingle).not.toContain('omp-single-origin-hint');
-    const singleDetails = htmlSingle.match(/<details(?![^>]*\bopen\b)[^>]*>([\s\S]*?)<\/details>/)?.[1];
+    const closedDetails = /<details\b(?![^>]*\sopen(?:\s|=|>))[^>]*>([\s\S]*?)<\/details>/;
+    const singleDetails = htmlSingle.match(closedDetails)?.[1];
     expect(singleDetails).toContain(i18n.t('workspace.omp.whySummary'));
     expect(singleDetails).toMatch(/<strong[^>]*>An<\/strong>[\s\S]*25/);
     expect(htmlSingle).not.toContain('omp-mode-minsum');
@@ -261,7 +262,7 @@ describe('Kho Quan -> Chuoi Hoat Dong -> OMP + Layered DP', () => {
     expect(htmlMulti).not.toContain('omp-mode-');
     expect(htmlMulti).toContain('Quan Q1');
     expect(htmlMulti).toContain('omp-why-toggle');
-    const multiDetails = htmlMulti.match(/<details(?![^>]*\bopen\b)[^>]*>([\s\S]*?)<\/details>/)?.[1];
+    const multiDetails = htmlMulti.match(closedDetails)?.[1];
     expect(multiDetails).toMatch(/<strong[^>]*>Dung<\/strong>[\s\S]*32/);
     expect(htmlMulti).not.toContain('10 km');
     expect(htmlMulti).not.toContain('~32');

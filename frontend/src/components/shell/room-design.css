@@ -1,3 +1,5 @@
+@import '@fontsource/lora/600.css';
+
 :root[data-theme='light'] .room-shell-vt {
   --color-bg: 244 246 242;
   --color-surface: 255 254 250;
@@ -57,7 +59,7 @@
 }
 
 .room-activities-heading h2 {
-  font: 600 clamp(21px, 2vw, 27px)/1.2 Georgia, serif;
+  font: 600 clamp(21px, 2vw, 27px)/1.2 'Lora', Georgia, serif;
 }
 
 .room-journey-stops li + li::before {
@@ -86,20 +88,7 @@
 }
 
 .room-journey-name {
-  font: 600 1.375rem/1.2 Georgia, serif;
-}
-
-.room-journey-actions {
-  position: relative;
-  min-height: 53px;
-}
-
-.room-journey-actions .room-journey-lock {
-  position: absolute;
-  top: 8px;
-  right: 0;
-  min-height: 44px;
-  border-radius: 8px;
+  font: 600 1.1875rem/1.25 'Lora', Georgia, serif;
 }
 
 [data-map-loading-theme='dark'] .maplibregl-canvas {

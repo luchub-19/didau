@@ -188,7 +188,7 @@ export const Hero: React.FC<HeroProps> = ({
       data-xmas={xmas ? 'true' : undefined}
     >
       <HeroSky refs={skyRefs} />
-      <div className="landing-wrap hero-grid">
+      <div className="landing-wrap hero-grid" data-recent-open={recentOpen ? 'true' : undefined}>
         <div className="hero-copy">
           <h1 id="hero-title" className="landing-h1">
             <span className={`hero-title-main block ${intro(0).className}`} style={intro(0).style}>
@@ -236,7 +236,7 @@ export const Hero: React.FC<HeroProps> = ({
                   role="menu"
                   aria-label={t('landing.hero.recentRooms')}
                   data-testid="recent-rooms-dropdown"
-                  className="absolute left-0 top-full z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-night-moon/15 bg-night/95 p-1.5 shadow-2xl backdrop-blur-md"
+                  className="absolute left-0 top-full z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-night-moon/15 bg-night p-1.5 shadow-2xl"
                 >
                   <div className="flex items-center justify-between px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-night-moon-3">
                     <span>{t('landing.hero.recentRooms')}</span>
