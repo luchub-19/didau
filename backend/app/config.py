@@ -58,7 +58,7 @@ class Settings(BaseSettings):
 
     # Chỉ flavor "stadia": trần credit mỗi ngày (giờ VN) trong process; vượt → không gọi, lùi về ước lượng.
     # 6 000 ≈ 200 000 credit/tháng của gói Free chia 31 ngày.
-    VALHALLA_DAILY_CREDITS: int = 6000
+    VALHALLA_DAILY_CREDITS: int = 10000
 
     # Chỉ flavor "stadia": nghỉ bao lâu (giây) sau HTTP 429 (hết credit/quá tốc độ) trước khi thử lại
     VALHALLA_COOLDOWN_429_S: float = 900.0
