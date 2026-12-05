@@ -1530,6 +1530,11 @@ export const en: Messages = {
     title: 'Where to tonight?',
     desc: 'Search for a place or pick from the ideas below. The whole group votes together.',
     railAria: '{{title}}, scroll sideways for more',
+    railPrev: 'Previous places',
+    railNext: 'More places',
+    addTo: {
+      title: 'Add "{{name}}" to which activity?',
+    },
     loading: 'Loading ideas…',
     rail: {
       nearby: 'Near the meeting point',

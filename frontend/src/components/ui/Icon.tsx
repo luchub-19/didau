@@ -33,6 +33,8 @@ export {
   ArrowDown,
   ArrowUUpLeft,
   CaretDown,
+  CaretLeft,
+  CaretRight,
   CaretUp,
   CircleNotch,
   DotsThree,

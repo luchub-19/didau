@@ -1530,6 +1530,11 @@ export const vi = {
     title: 'Tối nay đi đâu?',
     desc: 'Tìm một quán hoặc chọn từ gợi ý. Cả nhóm sẽ cùng bình chọn.',
     railAria: '{{title}}, cuộn ngang để xem thêm',
+    railPrev: 'Xem các quán trước',
+    railNext: 'Xem thêm quán',
+    addTo: {
+      title: 'Thêm "{{name}}" vào hoạt động nào?',
+    },
     loading: 'Đang tải gợi ý…',
     rail: {
       nearby: 'Gần điểm hẹn',

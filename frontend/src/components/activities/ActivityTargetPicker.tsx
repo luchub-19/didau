@@ -19,6 +19,10 @@ export interface ActivityTargetPickerProps {
   highlight?: boolean;
   onCancelHighlight?: () => void;
   testId?: string;
+  /** `lg`: chip cao 40px dễ bấm bằng chuột (bảng nổi "Thêm vào hoạt động nào?" trên thẻ quán). */
+  size?: 'md' | 'lg';
+  /** Bỏ khung viền/nền ngoài (khi nằm trong bảng nổi đã có khung). */
+  bare?: boolean;
 }
 
 /**
@@ -34,7 +38,14 @@ export const ActivityTargetPicker: React.FC<ActivityTargetPickerProps> = ({
   highlight = false,
   onCancelHighlight,
   testId = 'activity-target-picker',
+  size = 'md',
+  bare = false,
 }) => {
+  const lg = size === 'lg';
+  // Cỡ chip: md giữ như cũ; lg đủ to để nhắm bằng chuột (định luật Fitts)
+  const chipSize = lg ? 'min-h-[40px] px-3.5 text-label' : 'px-2.5 py-1 text-xs';
+  const presetSize = lg ? 'min-h-[36px] px-3 text-[13px]' : 'px-2.5 py-1 text-xs';
+  const fieldSize = lg ? 'h-10 text-[14px]' : 'h-8 text-xs';
   const { t } = useTranslation();
   const activities = useActivityStore((s) => s.activities);
   const addActivity = useActivityStore((s) => s.addActivity);
@@ -87,13 +98,13 @@ export const ActivityTargetPicker: React.FC<ActivityTargetPickerProps> = ({
   return (
     <div
       data-testid={testId}
-      className={`rounded-card border transition-colors ${
-        compact ? 'p-2.5 space-y-2' : 'p-3 space-y-2.5'
-      } ${
-        highlight || error
-          ? 'border-accent bg-accent-soft/45'
-          : 'border-line bg-surface-2/60'
-      }`}
+      className={
+        bare
+          ? 'space-y-2.5'
+          : `rounded-card border transition-colors ${compact ? 'p-2.5 space-y-2' : 'p-3 space-y-2.5'} ${
+              highlight || error ? 'border-accent bg-accent-soft/45' : 'border-line bg-surface-2/60'
+            }`
+      }
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -115,7 +126,7 @@ export const ActivityTargetPicker: React.FC<ActivityTargetPickerProps> = ({
       </div>
 
       {/* Existing activity chips */}
-      <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label={label ?? t('workspace.activities.pickActivityLabel')}>
+      <div className={`flex flex-wrap items-center ${lg ? 'gap-2' : 'gap-1.5'}`} role="radiogroup" aria-label={label ?? t('workspace.activities.pickActivityLabel')}>
         {ordered.map((act) => {
           const active = selectedId === act.id;
           const title = resolveActivityTitle(act, t);
@@ -127,7 +138,7 @@ export const ActivityTargetPicker: React.FC<ActivityTargetPickerProps> = ({
               aria-checked={active}
               data-testid={`activity-pick-chip-${act.id}`}
               onClick={() => onSelect(act.id)}
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`inline-flex items-center gap-1 rounded-full border ${chipSize} font-medium transition-colors ${
                 active
                   ? 'border-accent bg-accent-soft text-accent-text font-semibold'
                   : 'border-line bg-surface text-ink hover:border-ink-3/60 hover:bg-surface-2'
@@ -144,7 +155,7 @@ export const ActivityTargetPicker: React.FC<ActivityTargetPickerProps> = ({
             type="button"
             onClick={() => setCreating((v) => !v)}
             data-testid="activity-pick-new-toggle"
-            className="inline-flex items-center gap-1 rounded-full border border-dashed border-line bg-transparent px-2.5 py-1 text-xs font-medium text-ink-2 transition-colors hover:border-ink-3/60 hover:text-ink"
+            className={`inline-flex items-center gap-1 rounded-full border border-dashed border-line bg-transparent ${chipSize} font-medium text-ink-2 transition-colors hover:border-ink-3/60 hover:text-ink`}
           >
             <Plus size={12} weight="bold" aria-hidden="true" />
             <span>{t('workspace.activities.newActivityTrigger')}</span>
@@ -163,7 +174,7 @@ export const ActivityTargetPicker: React.FC<ActivityTargetPickerProps> = ({
                   type="button"
                   onClick={() => handleCreatePreset(preset)}
                   data-testid={`activity-pick-preset-${preset}`}
-                  className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:border-accent-text hover:bg-accent-soft hover:text-accent-text"
+                  className={`inline-flex items-center gap-1 rounded-full border border-line bg-surface ${presetSize} font-medium text-ink transition-colors hover:border-accent-text hover:bg-accent-soft hover:text-accent-text`}
                 >
                   <Plus size={11} weight="bold" aria-hidden="true" />
                   <span>{t(`workspace.activities.presets.${preset}`)}</span>
@@ -180,14 +191,14 @@ export const ActivityTargetPicker: React.FC<ActivityTargetPickerProps> = ({
               onKeyDown={handleCustomKeyDown}
               placeholder={t('workspace.activities.addPlaceholder')}
               data-testid="activity-pick-custom-input"
-              className="h-8 min-w-0 flex-1 rounded-field border border-line bg-surface px-2.5 text-xs text-ink placeholder:text-ink-3 focus:border-accent-text focus:outline-none"
+              className={`${fieldSize} min-w-0 flex-1 rounded-field border border-line bg-surface px-2.5 text-ink placeholder:text-ink-3 focus:border-accent-text focus:outline-none`}
             />
             <button
               type="button"
               disabled={!customTitle.trim()}
               onClick={() => handleCreateCustom()}
               data-testid="activity-pick-custom-add"
-              className="inline-flex h-8 shrink-0 items-center rounded-field border border-line bg-surface px-3 text-xs font-semibold text-ink transition-colors hover:bg-surface-2 disabled:opacity-40"
+              className={`inline-flex ${fieldSize} shrink-0 items-center rounded-field border border-line bg-surface px-3 font-semibold text-ink transition-colors hover:bg-surface-2 disabled:opacity-40`}
             >
               {t('workspace.activities.addButton')}
             </button>

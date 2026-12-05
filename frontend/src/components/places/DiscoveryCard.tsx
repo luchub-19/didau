@@ -30,8 +30,10 @@ export interface DiscoveryCardProps {
   adding?: boolean;
   /** Bấm thẻ = mở trang chi tiết. */
   onOpen: () => void;
-  /** Thiếu thì không có nút ＋ (quán đã trong danh sách ở dải "Nhóm đang để ý"). */
-  onAdd?: () => void;
+  /** Thiếu thì không có nút ＋ (quán đã trong danh sách ở dải "Nhóm đang để ý"). Nhận nút ＋ để bảng chọn chặng neo vào. */
+  onAdd?: (anchor: HTMLButtonElement) => void;
+  /** Bảng "Thêm vào hoạt động nào?" đang mở từ nút ＋ của thẻ này. */
+  addExpanded?: boolean;
   /** Đã đủ số quán được đề xuất (CR-14): nút ＋ khoá, `title` nêu lý do. */
   addLockedReason?: string;
   /** Dải "Nhóm đang để ý": người đang xem (tối đa 3 + "+N"). */
@@ -53,6 +55,7 @@ export const DiscoveryCard: React.FC<DiscoveryCardProps> = ({
   adding = false,
   onOpen,
   onAdd,
+  addExpanded = false,
   addLockedReason,
   viewers,
   extraViewers = 0,
@@ -70,7 +73,7 @@ export const DiscoveryCard: React.FC<DiscoveryCardProps> = ({
     <div
       data-testid="discovery-card"
       data-added={added ? 'true' : 'false'}
-      className="group relative w-[200px] shrink-0 snap-start rounded-card border border-line bg-surface"
+      className="group relative w-[200px] shrink-0 snap-start rounded-card border border-line bg-surface transition-[transform,border-color] duration-150 ease-out motion-reduce:transition-none [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:border-accent/45 motion-reduce:hover:translate-y-0"
     >
       <button
         type="button"
@@ -135,15 +138,26 @@ export const DiscoveryCard: React.FC<DiscoveryCardProps> = ({
         onAdd && (
           <button
             type="button"
-            onClick={onAdd}
+            onClick={(e) => onAdd(e.currentTarget)}
             disabled={adding || Boolean(addLockedReason)}
             aria-label={t('discovery.addAria', { name })}
+            aria-haspopup="dialog"
+            aria-expanded={addExpanded}
+            aria-controls={addExpanded ? 'discovery-add-popover' : undefined}
             title={addLockedReason ?? t('discovery.add')}
             data-locked={addLockedReason ? 'true' : undefined}
             data-testid="discovery-add"
-            className="absolute right-2 top-2 inline-flex h-11 w-11 items-center justify-center rounded-full bg-accent text-ink shadow-float [@media(hover:hover)]:hover:bg-accent-hover transition-transform active:scale-95 disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
+            className={`absolute right-2 top-2 inline-flex h-11 w-11 items-center justify-center rounded-full bg-accent text-ink shadow-float transition-[transform,background-color] duration-150 ease-out motion-reduce:transition-none [@media(hover:hover)]:hover:scale-110 [@media(hover:hover)]:hover:bg-accent-hover motion-reduce:hover:scale-100 active:scale-95 disabled:opacity-60 disabled:hover:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text ${
+              // Giữ bg-accent (luật màu chữ on-accent ở base.css), đè nền khi bảng đang mở
+              addExpanded ? '!bg-accent-hover' : ''
+            }`}
           >
-            <Plus size={20} weight="bold" aria-hidden="true" />
+            <Plus
+              size={20}
+              weight="bold"
+              aria-hidden="true"
+              className={`transition-transform duration-150 motion-reduce:transition-none ${addExpanded ? 'rotate-45' : ''}`}
+            />
           </button>
         )
       )}

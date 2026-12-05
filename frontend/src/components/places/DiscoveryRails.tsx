@@ -1,11 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Member, Place, Room } from '../../types';
 import { useLanguage } from '../../i18n/useLanguage';
 import { formatDistance, formatMoney, formatTime } from '../../i18n/format';
 import { cuisineLabel } from '../../i18n/osm';
 import { CATEGORY_METADATA } from '../common/categoryMetadata';
-import { MapPin } from '../ui/Icon';
+import { CaretLeft, CaretRight, MapPin } from '../ui/Icon';
+import { getMotionTier } from '../../motion/useMotionTier';
 import { Button } from '../ui/Button';
 import { useMapStore } from '../../store/useMapStore';
 import { useScheduleStore } from '../../store/useScheduleStore';
@@ -36,8 +37,31 @@ import {
 } from '../../room/discovery';
 import { placeThumb } from '../../room/placeView';
 import { DiscoveryCard, DiscoveryCardSkeleton } from './DiscoveryCard';
+import { railMask } from '../../room/discoveryAdd';
 
 /* ---------- Một dải ---------- */
+
+/** Thẻ đầu/cuối hiện ≥ 95 % thì coi như đã chạm mép dải. */
+const EDGE_RATIO = 0.95;
+
+const RailNavButton: React.FC<{ dir: -1 | 1; disabled: boolean; label: string; onClick: () => void }> = ({
+  dir,
+  disabled,
+  label,
+  onClick,
+}) => (
+  <button
+    type="button"
+    onClick={onClick}
+    disabled={disabled}
+    aria-label={label}
+    title={label}
+    data-testid={dir < 0 ? 'rail-prev' : 'rail-next'}
+    className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface text-ink transition-colors hover:bg-surface-2 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
+  >
+    {dir < 0 ? <CaretLeft size={18} weight="bold" aria-hidden="true" /> : <CaretRight size={18} weight="bold" aria-hidden="true" />}
+  </button>
+);
 
 const Rail: React.FC<{
   testId: string;
@@ -48,15 +72,73 @@ const Rail: React.FC<{
   children: React.ReactNode;
 }> = ({ testId, title, subtitle, header, children }) => {
   const { t } = useTranslation();
+  const listRef = useRef<HTMLUListElement>(null);
+  const [edge, setEdge] = useState({ start: true, end: false });
+  const count = React.Children.count(children);
+
+  // Theo dõi thẻ đầu + cuối bằng IntersectionObserver (trình duyệt tự tính, không chạy JS mỗi khung cuộn)
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || typeof IntersectionObserver === 'undefined') return;
+    const first = list.firstElementChild;
+    const last = list.lastElementChild;
+    if (!first || !last) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        setEdge((prev) => {
+          let next = prev;
+          for (const e of entries) {
+            const done = e.intersectionRatio >= EDGE_RATIO;
+            if (e.target === first && next.start !== done) next = { ...next, start: done };
+            if (e.target === last && next.end !== done) next = { ...next, end: done };
+          }
+          return next;
+        });
+      },
+      { root: list, threshold: [0, EDGE_RATIO] },
+    );
+    io.observe(first);
+    if (last !== first) io.observe(last);
+    return () => io.disconnect();
+  }, [count]);
+
+  const step = (dir: -1 | 1) => {
+    const list = listRef.current;
+    if (!list) return;
+    // Lật gần trọn khung nhìn, chừa một phần thẻ làm mốc để không mất dấu
+    list.scrollBy({
+      left: dir * Math.max(160, list.clientWidth - 80),
+      behavior: getMotionTier() === 'static' ? 'auto' : 'smooth',
+    });
+  };
+
+  const scrollable = !(edge.start && edge.end);
+  const mask = railMask(edge.start, edge.end);
+
   return (
     <section aria-label={title} data-testid={testId} className="min-w-0">
-      <h3 className="text-[15px] font-semibold text-ink-2">{title}</h3>
-      {subtitle && <p className="mt-0.5 text-caption text-ink-3">{subtitle}</p>}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-[15px] font-semibold text-ink-2">{title}</h3>
+          {subtitle && <p className="mt-0.5 text-caption text-ink-3">{subtitle}</p>}
+        </div>
+        {/* Nút ‹ › chỉ cho chuột/touchpad; cảm ứng vuốt như cũ */}
+        {scrollable && (
+          <div className="-my-1.5 hidden shrink-0 gap-1.5 [@media(hover:hover)_and_(pointer:fine)]:flex" data-testid="rail-nav">
+            <RailNavButton dir={-1} disabled={edge.start} label={t('discovery.railPrev')} onClick={() => step(-1)} />
+            <RailNavButton dir={1} disabled={edge.end} label={t('discovery.railNext')} onClick={() => step(1)} />
+          </div>
+        )}
+      </div>
       {header}
       <ul
+        ref={listRef}
         role="list"
         aria-label={t('discovery.railAria', { title })}
-        className="-mx-4 mt-2.5 flex snap-x scroll-pl-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-1"
+        data-edge-start={edge.start ? 'true' : undefined}
+        data-edge-end={edge.end ? 'true' : undefined}
+        style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
+        className="-mx-4 mt-1.5 flex snap-x scroll-pl-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-1 pt-1"
       >
         {React.Children.map(children, (child, i) => (
           <li key={i} className="shrink-0">
@@ -97,7 +179,10 @@ export interface DiscoveryRailsProps {
   onOpenItem: (item: DiscoveryItem) => void;
   /** Mở quán đã trong danh sách (dải "Nhóm đang để ý"). */
   onOpenPlace: (place: Place) => void;
-  onAddItem: (item: DiscoveryItem) => void;
+  /** Bấm ＋ trên thẻ; `anchor` là nút ＋ (để bảng chọn chặng neo vào). */
+  onAddItem: (item: DiscoveryItem, anchor: HTMLElement) => void;
+  /** Khoá của thẻ đang mở bảng "Thêm vào hoạt động nào?" (nút ＋ của nó ở trạng thái mở). */
+  pendingAddKey?: string | null;
   /** Khoá các thẻ đang gọi API thêm. */
   addingKeys: ReadonlySet<string>;
   /** Host: đặt điểm hẹn ở giữa bản đồ. */
@@ -125,6 +210,7 @@ export const DiscoveryRails: React.FC<DiscoveryRailsProps> = ({
   addingKeys,
   onSetOrigin,
   quota,
+  pendingAddKey = null,
   source,
 }) => {
   const { t } = useTranslation();
@@ -172,7 +258,8 @@ export const DiscoveryRails: React.FC<DiscoveryRailsProps> = ({
       added={findAddedPlace(it.poi, places) !== null}
       adding={addingKeys.has(it.key)}
       onOpen={() => onOpenItem(it)}
-      onAdd={() => onAddItem(it)}
+      onAdd={(anchor) => onAddItem(it, anchor)}
+      addExpanded={pendingAddKey === it.key}
       addLockedReason={quota?.reached ? t('algo.limit.reached', { limit: quota.limit }) : undefined}
     />
   );

@@ -19,6 +19,8 @@ import { ActivityTargetPicker } from '../activities/ActivityTargetPicker';
 import { GroupCenterWidget } from '../algo/GroupCenterWidget';
 import { useWorkspaceLayout } from '../shell/workspace';
 import { DiscoveryRails } from './DiscoveryRails';
+import { AddToActivityPopover } from './AddToActivityPopover';
+import { addTargetFor } from '../../room/discoveryAdd';
 
 export interface GatherPanelProps {
   room: Room;
@@ -81,12 +83,13 @@ export const GatherPanel: React.FC<GatherPanelProps> = ({
 }) => {
   const { t } = useTranslation();
   const searchRef = useRef<HTMLInputElement>(null);
-  const pickerRef = useRef<HTMLDivElement>(null);
+  // Khung chứa bảng "Thêm vào hoạt động nào?" (ngoài dải cuộn ngang nên không bị cắt, cuộn dọc cùng thẻ)
+  const rootRef = useRef<HTMLDivElement>(null);
   const [addingKeys, setAddingKeys] = useState<ReadonlySet<string>>(new Set());
   const activities = useActivityStore((s) => s.activities);
   const orderedActivities = useMemo(() => sortActivities(activities), [activities]);
   const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
-  const [pendingItem, setPendingItem] = useState<DiscoveryItem | null>(null);
+  const [addPopover, setAddPopover] = useState<{ item: DiscoveryItem; anchor: HTMLElement } | null>(null);
   const { origin } = railOrigin(room);
   const layout = useWorkspaceLayout();
   // CR-14: hạn mức đề xuất của mình
@@ -178,24 +181,22 @@ export const GatherPanel: React.FC<GatherPanelProps> = ({
     }
   };
 
-  const addItem = async (item: DiscoveryItem) => {
-    if (!selectedActivityId) {
-      setPendingItem(item);
-      pickerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // Bấm ＋: đã chọn chặng ở thanh trên → thêm luôn; chưa chọn → hỏi ngay tại thẻ bằng bảng nổi
+  // (không cuộn trang về đầu cột nữa — mất dấu quán).
+  const addItem = async (item: DiscoveryItem, anchor: HTMLElement) => {
+    const target = addTargetFor(selectedActivityId, orderedActivities);
+    if (target) {
+      setAddPopover(null);
+      await performAddItem(item, target);
       return;
     }
-    await performAddItem(item, selectedActivityId);
+    setAddPopover((cur) => (cur?.item.key === item.key ? null : { item, anchor }));
   };
 
-  const handleSelectTargetActivity = (activityId: string) => {
-    if (pendingItem) {
-      const toAdd = pendingItem;
-      setPendingItem(null);
-      setSelectedActivityId(null);
-      void performAddItem(toAdd, activityId);
-      return;
-    }
-    setSelectedActivityId(activityId);
+  const closeAddPopover = (restoreFocus: boolean) => {
+    const anchor = addPopover?.anchor;
+    setAddPopover(null);
+    if (restoreFocus) anchor?.focus({ preventScroll: true });
   };
 
   const setOriginHere = () => {
@@ -208,7 +209,7 @@ export const GatherPanel: React.FC<GatherPanelProps> = ({
   const n = places.length;
 
   return (
-    <div className="flex flex-col gap-6" data-testid="gather-panel" data-variant={variant}>
+    <div ref={rootRef} className="relative flex flex-col gap-6" data-testid="gather-panel" data-variant={variant}>
       <header className="space-y-3">
         {isColumn && (
           <div>
@@ -217,22 +218,14 @@ export const GatherPanel: React.FC<GatherPanelProps> = ({
           </div>
         )}
 
-        <div ref={pickerRef}>
-          <ActivityTargetPicker
-            selectedId={selectedActivityId}
-            onSelect={handleSelectTargetActivity}
-            label={
-              pendingItem
-                ? t('workspace.activities.pickActivityForPlace', { name: pendingItem.poi.name })
-                : t('workspace.activities.pickActivityLabel')
-            }
-            hint={!selectedActivityId && !pendingItem ? t('workspace.activities.pickActivityHint') : null}
-            highlight={Boolean(pendingItem)}
-            onCancelHighlight={() => setPendingItem(null)}
-            compact
-            testId="browse-activity-picker"
-          />
-        </div>
+        <ActivityTargetPicker
+          selectedId={selectedActivityId}
+          onSelect={setSelectedActivityId}
+          label={t('workspace.activities.pickActivityLabel')}
+          hint={!selectedActivityId ? t('workspace.activities.pickActivityHint') : null}
+          compact
+          testId="browse-activity-picker"
+        />
 
         <MapSearchBox
           size="large"
@@ -266,7 +259,8 @@ export const GatherPanel: React.FC<GatherPanelProps> = ({
         currentMemberId={currentMemberId}
         isHost={isHost}
         addingKeys={addingKeys}
-        onAddItem={(it) => void addItem(it)}
+        onAddItem={(it, anchor) => void addItem(it, anchor)}
+        pendingAddKey={addPopover?.item.key ?? null}
         onOpenItem={(it) => openPoi(it.poi)}
         onOpenPlace={(p) => {
           onOpenPlace(p);
@@ -291,6 +285,21 @@ export const GatherPanel: React.FC<GatherPanelProps> = ({
             </button>
           )}
         </section>
+      )}
+
+      {addPopover && rootRef.current && (
+        <AddToActivityPopover
+          key={addPopover.item.key}
+          anchor={addPopover.anchor}
+          container={rootRef.current}
+          placeName={addPopover.item.name}
+          onClose={closeAddPopover}
+          onSelect={(activityId) => {
+            const { item } = addPopover;
+            setAddPopover(null);
+            void performAddItem(item, activityId);
+          }}
+        />
       )}
 
       <div className="flex justify-center">
