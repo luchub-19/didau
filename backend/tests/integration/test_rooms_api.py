@@ -607,3 +607,90 @@ async def test_update_room_member_forbidden_and_invalid_window(client: AsyncClie
     )
     assert invalid.status_code == 422
     assert invalid.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+@pytest.mark.asyncio
+async def test_leave_room_deletes_member_and_their_data(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    """DELETE /rooms/{room_id}/members/me xoá hẳn thành viên, địa điểm & vote của họ, và chuyển HOST nếu cần."""
+    created = (
+        await client.post(
+            "/api/v1/rooms",
+            json={"title": "Kèo cuối tuần", "event_date": "2026-10-25", "creator_nickname": "ChuPhong"},
+        )
+    ).json()
+    room_id = created["room"]["id"]
+    host_token = created["member_token"]
+
+    joined = (
+        await client.post(
+            "/api/v1/rooms/join",
+            json={"room_code": created["room"]["code"], "nickname": "NguoiRoi"},
+        )
+    ).json()
+    member_token = joined["member_token"]
+    member_id = joined["member"]["id"]
+
+    # Thành viên đề xuất 1 quán + vote 1 quán của host
+    host_place_res = await client.post(
+        f"/api/v1/rooms/{room_id}/places",
+        json={"name": "Quán của Host", "category": "FOOD"},
+        headers={"X-Member-Token": host_token},
+    )
+    assert host_place_res.status_code == 201
+    host_place = host_place_res.json()
+
+    member_place_res = await client.post(
+        f"/api/v1/rooms/{room_id}/places",
+        json={"name": "Quán của Người Rời", "category": "DRINK"},
+        headers={"X-Member-Token": member_token},
+    )
+    assert member_place_res.status_code == 201
+    member_place = member_place_res.json()
+
+    vote_res = await client.post(
+        f"/api/v1/rooms/{room_id}/places/{host_place['id']}/votes",
+        json={"vote_value": 1},
+        headers={"X-Member-Token": member_token},
+    )
+    assert vote_res.status_code == 200
+
+    # Thành viên gọi quit (DELETE /members/me)
+    leave_res = await client.delete(
+        f"/api/v1/rooms/{room_id}/members/me",
+        headers={"X-Member-Token": member_token},
+    )
+    assert leave_res.status_code == 204
+
+    # Token cũ không còn hợp lệ
+    me_after = await client.get(
+        "/api/v1/members/me",
+        headers={"X-Member-Token": member_token},
+    )
+    assert me_after.status_code == 401
+
+    # Danh sách thành viên không còn người đã quit
+    room_detail = (
+        await client.get(
+            f"/api/v1/rooms/{room_id}",
+            headers={"X-Member-Token": host_token},
+        )
+    ).json()
+    assert [m["id"] for m in room_detail["members"]] == [created["creator_member"]["id"]]
+    assert all(m["id"] != member_id for m in room_detail["members"])
+
+    # Quán và vote của người đã quit đều bị xoá
+    places_after = (
+        await client.get(
+            f"/api/v1/rooms/{room_id}/places",
+            headers={"X-Member-Token": host_token},
+        )
+    ).json()
+    assert [p["id"] for p in places_after] == [host_place["id"]]
+    assert all(p["id"] != member_place["id"] for p in places_after)
+    assert places_after[0]["upvotes"] == 0
+
+    await db_session.execute(delete(Room).where(Room.id == room_id))
+    await db_session.commit()

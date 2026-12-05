@@ -927,6 +927,12 @@ export const en: Messages = {
     viewingCount_other: '{{count}} viewing',
     viewing: 'Viewing · {{count}}',
     away: 'Away · {{count}}',
+    quitRoom: 'Quit room',
+    quitRoomTitle: 'Quit this room?',
+    quitRoomConfirm:
+      'Your member profile, votes, starting location, and places you added in this room will be permanently deleted. To stay in the room, go back to Home instead.',
+    quitRoomAction: 'Quit & delete my data',
+    quitRoomSuccess: 'Left the room and removed your data.',
   },
   avatar: {
     reroll: 'Change character',

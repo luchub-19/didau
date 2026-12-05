@@ -926,6 +926,12 @@ export const vi = {
     viewingCount_other: '{{count}} người đang xem',
     viewing: 'Đang xem · {{count}}',
     away: 'Vắng · {{count}}',
+    quitRoom: 'Rời phòng (Quit)',
+    quitRoomTitle: 'Rời khỏi phòng này?',
+    quitRoomConfirm:
+      'Toàn bộ dữ liệu của bạn trong phòng (hồ sơ thành viên, lượt bình chọn, vị trí xuất phát và địa điểm bạn đã thêm) sẽ bị xoá vĩnh viễn. Nếu chỉ muốn thoát tạm mà vẫn ở trong phòng, hãy quay về trang chủ.',
+    quitRoomAction: 'Rời phòng & xoá dữ liệu',
+    quitRoomSuccess: 'Đã rời phòng và xoá dữ liệu của bạn.',
   },
   avatar: {
     reroll: 'Đổi nhân vật',

@@ -29,7 +29,6 @@ import { registerMapFlyer } from './flyToPlace';
 import { PinPickOverlay } from './PinPickOverlay';
 import { usePinPickStore } from '../../store/usePinPickStore';
 import { MapSearchBox } from './MapSearchBox';
-import { GroupCenterWidget } from '../algo/GroupCenterWidget';
 import { syncCenterRadius } from '../algo/CenterRadiusLayer';
 import { collectGroupFitPoints } from '../algo/MemberOriginsLayer';
 import { MemberOriginMarkers } from '../algo/MemberOriginMarkers';
@@ -37,7 +36,6 @@ import { buildRouteFeatures, syncAlgoRoutes } from '../algo/RouteLayer';
 import { useAlgoRoutes } from '../algo/useAlgoRoutes';
 import { searchCenter } from '../../room/origin';
 import { useRoomStore } from '../../store/useRoomStore';
-import { formatMinutes } from '../../i18n/format';
 import { useAlgoStore } from '../../store/useAlgoStore';
 import { CENTER_RADIUS_KM, centerVisible } from '../../room/groupCenter';
 import { formatDistance } from '../../i18n/format';
@@ -46,7 +44,7 @@ import { PlaceDetail } from '../places/PlaceDetail';
 import { useWorkspaceLayout } from '../shell/workspace';
 import { usePlaceUrlSync } from '../shell/useRoomTab';
 import { Button, EmptyState, Skeleton } from '../ui';
-import { MapPin, Moped, Users, WarningCircle } from '../ui/Icon';
+import { MapPin, Users, WarningCircle } from '../ui/Icon';
 
 /** Ghi công dữ liệu quán (Overture Maps Places, CDLA-Permissive-2.0) — tên riêng, không dịch. */
 const POI_ATTRIBUTION = '© <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a>';
@@ -567,75 +565,21 @@ export function MapView({
           <Users size={15} weight="bold" aria-hidden="true" />
         </button>
       )}
-      {/* Widget tam nhom (desktop); tren mobile chip nam o dinh tab Kham pha (GatherPanel) */}
-      {layout !== 'mobile' && <GroupCenterWidget variant="map" />}
-      {/* Đường của mình (T-96 + T1.4): chuỗi nối tiếp hoặc chú thích nhỏ, hoặc nhắc chia sẻ vị trí */}
-      {(algoRoutes.needShare || algoRoutes.chain || algoRoutes.mine.length > 0) && (
+      {/* Nhắc chia sẻ vị trí nếu cần (đã ẩn widget Group center và chip tổng thời gian di chuyển) */}
+      {algoRoutes.needShare && (
         <div
           className={`absolute left-3 z-10 flex max-w-[calc(100%-1.5rem)] flex-col items-start gap-1.5 ${showSearch ? 'top-16' : 'top-3'}`}
           data-testid="map-route-chips"
         >
-          {algoRoutes.needShare ? (
-            <button
-              type="button"
-              onClick={onEditOrigin}
-              data-testid="map-route-share"
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-3 text-label font-semibold text-ink shadow-float hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
-            >
-              <MapPin size={16} weight="fill" className="text-accent-text" aria-hidden="true" />
-              {t('algo.route.share')}
-            </button>
-          ) : algoRoutes.chain ? (
-            (() => {
-              const chain = algoRoutes.chain;
-              const to = formatMinutes(chain.toMinutes, lang);
-              const back = formatMinutes(chain.backMinutes, lang);
-              const total = formatMinutes(chain.totalMinutes, lang);
-              const aria = t('algo.route.chainAria', {
-                stops: chain.stopNames.join(' → '),
-                to,
-                back,
-                total,
-              });
-              return (
-                <p
-                  data-testid="map-route-chain"
-                  data-estimated={chain.estimated}
-                  aria-label={aria}
-                  title={aria}
-                  className="inline-flex min-h-9 max-w-full items-center gap-2 rounded-full bg-surface/95 px-3 text-caption font-semibold text-ink shadow-float"
-                >
-                  <Moped size={16} weight="fill" className="shrink-0 text-accent-text" aria-hidden="true" />
-                  <span className="truncate">
-                    {t(chain.estimated ? 'algo.route.chainEstimated' : 'algo.route.chain', {
-                      count: chain.stops.length,
-                      total,
-                    })}
-                  </span>
-                </p>
-              );
-            })()
-          ) : (
-            algoRoutes.mine.map((m) => {
-              const to = formatMinutes(m.routes.to_place.minutes, lang);
-              const back = formatMinutes(m.routes.to_home.minutes, lang);
-              const estimated = !m.routes.to_place.shape;
-              return (
-                <p
-                  key={m.routes.place_id}
-                  data-testid="map-route-mine"
-                  data-estimated={estimated}
-                  aria-label={t('algo.route.mineAria', { name: m.name, to, back })}
-                  className="inline-flex min-h-9 max-w-full items-center gap-2 rounded-full bg-surface/95 px-3 text-caption font-semibold text-ink shadow-float"
-                >
-                  <Moped size={16} weight="fill" className="shrink-0 text-accent-text" aria-hidden="true" />
-                  <span className="truncate">
-                    {t(estimated ? 'algo.route.mineEstimated' : 'algo.route.mine', { to, back })}
-                  </span>
-                </p>
-              );
-            })
-          )}
+          <button
+            type="button"
+            onClick={onEditOrigin}
+            data-testid="map-route-share"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-3 text-label font-semibold text-ink shadow-float hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
+          >
+            <MapPin size={16} weight="fill" className="text-accent-text" aria-hidden="true" />
+            {t('algo.route.share')}
+          </button>
         </div>
       )}
       {algoRoutes.schedule && algoRoutes.schedule.legs.length > 0 && (

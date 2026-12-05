@@ -81,6 +81,14 @@ class IMemberRepository(ABC):
         """Ghi vị trí xuất phát riêng và mức hiển thị của thành viên (cả hai toạ độ None = xoá) (CR-11)."""
         raise NotImplementedError
 
+    async def delete(self, member_id: UUID) -> bool:
+        """Xoá hẳn thành viên khỏi phòng (CASCADE dữ liệu gắn với thành viên đó)."""
+        raise NotImplementedError
+
+    async def update_role(self, member_id: UUID, role: str) -> Any | None:
+        """Cập nhật vai trò thành viên (vd: chuyển quyền HOST khi chủ phòng rời)."""
+        raise NotImplementedError
+
 
 class IPlaceRepository(ABC):
     """Interface quản trị truy vấn thực thể Place theo CONTRACTS.md."""

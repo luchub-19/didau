@@ -1,7 +1,7 @@
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.time_utils import now_utc
@@ -81,6 +81,23 @@ class MemberRepository(BaseRepository, IMemberRepository):
         member.origin_lng = origin_lng
         if origin_visibility is not None:
             member.origin_visibility = origin_visibility
+        await self.session.flush()
+        await self.session.refresh(member)
+        return member
+
+    async def delete(self, member_id: UUID) -> bool:
+        """Xoá hẳn thành viên khỏi phòng; DB FK ON DELETE CASCADE/SET NULL tự dọn dữ liệu liên quan."""
+        stmt = delete(Member).where(Member.id == member_id)
+        result = await self.session.execute(stmt)
+        await self.session.flush()
+        return bool(result.rowcount)
+
+    async def update_role(self, member_id: UUID, role: str) -> Member | None:
+        """Cập nhật vai trò của thành viên (vd: chuyển HOST cho người kế tiếp)."""
+        member = await self.session.get(Member, member_id)
+        if member is None:
+            return None
+        member.role = role
         await self.session.flush()
         await self.session.refresh(member)
         return member

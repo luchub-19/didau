@@ -199,6 +199,28 @@ export const tokenStorage = {
     }
   },
 
+  /** Xoá phiên phòng hiện tại và gỡ phòng khỏi danh sách gần đây (giữ nguyên các phòng khác). */
+  clearCurrentRoom(roomId?: string, roomCode?: string, userKey?: string | null): void {
+    try {
+      const storage = getStorage();
+      storage.removeItem(TOKEN_KEY);
+      storage.removeItem(LEGACY_TOKEN_KEY);
+      storage.removeItem(ROOM_CODE_KEY);
+      storage.removeItem(LEGACY_ROOM_CODE_KEY);
+      storage.removeItem(ROOM_ID_KEY);
+      if (roomId) {
+        this.removeRecentRoom(roomId, userKey);
+        if (userKey) this.removeRecentRoom(roomId, null);
+      }
+      if (roomCode) {
+        this.removeRecentRoom(roomCode, userKey);
+        if (userKey) this.removeRecentRoom(roomCode, null);
+      }
+    } catch {
+      // Ignored
+    }
+  },
+
   clearAll(): void {
     try {
       const storage = getStorage();

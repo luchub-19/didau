@@ -46,3 +46,18 @@ async def update_my_origin(
         payload.origin_visibility,
     )
     return SelfMemberResponse.model_validate(updated)
+
+
+@room_members_router.delete(
+    "/me",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Rời phòng và xoá toàn bộ dữ liệu của thành viên hiện tại trong phòng",
+)
+async def leave_room(
+    room_id: UUID,
+    current_member: Annotated[Member, Depends(get_current_member)],
+    member_service: Annotated[MemberService, Depends(get_member_service)],
+) -> None:
+    """Xoá thành viên khỏi phòng (CASCADE votes, địa điểm đã gửi, tin nhắn...), phát WS `MEMBER_LEFT`."""
+    ensure_room_access(current_member, room_id)
+    await member_service.leave_room(current_member)

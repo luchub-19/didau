@@ -49,10 +49,12 @@ interface RoomState {
       public_origin_lng?: number | null;
     },
   ) => void;
+  /** Rời phòng hẳn: xoá dữ liệu của mình trên server, xoá token & phòng gần đây, reset store. */
+  leaveRoom: (roomId: string, roomCode?: string) => Promise<void>;
   reset: () => void;
 }
 
-export const useRoomStore = create<RoomState>((set) => ({
+export const useRoomStore = create<RoomState>((set, get) => ({
   room: null,
   members: [],
   currentMember: null,
@@ -240,6 +242,19 @@ export const useRoomStore = create<RoomState>((set) => ({
             }
           : state.currentMember,
     }));
+  },
+  leaveRoom: async (roomId, roomCode) => {
+    await roomApi.leaveRoom(roomId);
+    const code = roomCode ?? get().room?.code;
+    tokenStorage.clearCurrentRoom(roomId, code, useAuthStore.getState().user?.id);
+    set({
+      room: null,
+      members: [],
+      currentMember: null,
+      totalPlaces: 0,
+      isLoading: false,
+      error: null,
+    });
   },
   reset: () =>
     set({

@@ -45,6 +45,11 @@ export const roomApi = {
     return res.data;
   },
 
+  /** Rời phòng hẳn và xoá toàn bộ dữ liệu của mình trong phòng trên server. */
+  async leaveRoom(roomId: string): Promise<void> {
+    await apiClient.delete(`/rooms/${roomId}/members/me`);
+  },
+
   /** Đồng bộ danh sách chặng (activities) của phòng lên server & phát WS tới thành viên khác. */
   async updateActivities(
     roomId: string,

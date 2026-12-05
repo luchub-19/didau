@@ -3,7 +3,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Member, Room } from '../../types';
-import { Avatar, Card, CaretDown, LanguageSwitcher, Segmented, Sheet } from '../ui';
+import { Avatar, Card, CaretDown, LanguageSwitcher, Segmented, Sheet, SignOut } from '../ui';
 import { InviteCard } from '../room/InviteCard';
 import { formatTimeRange } from '../../i18n/format';
 import { useLanguage } from '../../i18n/useLanguage';
@@ -208,6 +208,8 @@ export interface IdentityMenuProps {
   /** Link cũ `?tab=group`: mở sẵn menu. */
   defaultOpen?: boolean;
   onEditOrigin?: () => void;
+  /** Rời phòng hẳn và xoá dữ liệu của chính thành viên hiện tại trong phòng. */
+  onQuitRoom?: () => void;
 }
 
 export const IdentityMenu: React.FC<IdentityMenuProps> = ({
@@ -219,6 +221,7 @@ export const IdentityMenu: React.FC<IdentityMenuProps> = ({
   scheduleCount,
   defaultOpen = false,
   onEditOrigin,
+  onQuitRoom,
 }) => {
   const { t } = useTranslation();
   const { lang } = useLanguage();
@@ -333,6 +336,21 @@ export const IdentityMenu: React.FC<IdentityMenuProps> = ({
             />
           </div>
         </Card>
+
+        {onQuitRoom && currentMember && (
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              onQuitRoom();
+            }}
+            data-testid="quit-room-button"
+            className="w-full flex items-center justify-center gap-2 min-h-[44px] px-3 py-2.5 rounded-card border border-danger/30 bg-danger/10 text-danger hover:bg-danger/15 active:bg-danger/20 text-label font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-danger"
+          >
+            <SignOut size={18} aria-hidden="true" />
+            <span>{t('identity.quitRoom')}</span>
+          </button>
+        )}
       </PanelHost>
   );
 };

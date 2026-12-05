@@ -4,8 +4,14 @@ from uuid import UUID
 from app.core.exceptions import MemberNotFoundError, UnauthorizedError, ValidationError
 from app.domain.algorithms import compute_group_center
 from app.domain.algorithms.group_center import MIN_MEMBERS
+from app.domain.enums import MemberRole
 from app.domain.models.member import Member
-from app.domain.patterns.event_bus import GroupCenterUpdatedEvent, IEventBus, MemberUpdatedEvent
+from app.domain.patterns.event_bus import (
+    GroupCenterUpdatedEvent,
+    IEventBus,
+    MemberLeftEvent,
+    MemberUpdatedEvent,
+)
 from app.repositories import IMemberRepository, IRoomRepository
 from app.services.algorithm_service import shared_origins
 from app.services.route_service import warm_after_commit
@@ -113,6 +119,35 @@ class MemberService:
             # gđ7: km Valhalla nhà ↔ quán của người này — chạy nền SAU commit (cờ tắt thì không làm gì)
             warm_after_commit(self.member_repo, updated.room_id)
         return updated
+
+    async def leave_room(self, member: Member) -> None:
+        """Rời phòng hẳn: xoá bản ghi thành viên & dữ liệu gắn với họ trong phòng, phát MEMBER_LEFT."""
+        room_id = member.room_id
+        member_id = member.id
+        nickname = member.nickname
+        was_host = member.role == MemberRole.HOST.value
+
+        had_center = await self._center_available(room_id)
+        deleted = await self.member_repo.delete(member_id)
+        if not deleted:
+            raise MemberNotFoundError(details={"member_id": str(member_id)})
+
+        if was_host:
+            remaining = await self.member_repo.list_by_room(room_id)
+            if remaining:
+                await self.member_repo.update_role(remaining[0].id, MemberRole.HOST.value)
+
+        if self.room_repo is not None and self.event_bus is not None:
+            await publish_versioned(
+                self.room_repo,
+                self.event_bus,
+                MemberLeftEvent(
+                    room_id=room_id,
+                    member_id=member_id,
+                    nickname=nickname,
+                ),
+            )
+            await self._publish_group_center(room_id, had_center)
 
     async def _center_available(self, room_id: UUID) -> bool:
         """Hiện đã có tâm nhóm (≥2 người chia sẻ) chưa — để chỉ phát khi widget có gì để đổi."""

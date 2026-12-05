@@ -81,6 +81,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, inviteCode, onGoHome
   const deletePlace = usePlaceStore((s) => s.deletePlace);
   const updatePlace = usePlaceStore((s) => s.updatePlace);
   const updateRoom = useRoomStore((s) => s.updateRoom);
+  const leaveRoom = useRoomStore((s) => s.leaveRoom);
   const addScheduleItem = useScheduleStore((s) => s.addItem);
   const deleteScheduleItem = useScheduleStore((s) => s.deleteItem);
   const fetchSchedule = useScheduleStore((s) => s.fetchSchedule);
@@ -151,6 +152,22 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, inviteCode, onGoHome
   // Quản lý xác nhận xoá quán qua ConfirmSheet (DESIGN §5)
   const [placeToDelete, setPlaceToDelete] = useState<string | null>(null);
   const [isDeletingPlace, setIsDeletingPlace] = useState(false);
+  const [isQuitConfirmOpen, setIsQuitConfirmOpen] = useState(false);
+  const [isQuittingRoom, setIsQuittingRoom] = useState(false);
+
+  const handleConfirmQuitRoom = async () => {
+    setIsQuittingRoom(true);
+    try {
+      await leaveRoom(roomId, room?.code);
+      setIsQuitConfirmOpen(false);
+      toast.success(t('identity.quitRoomSuccess'));
+      onGoHome();
+    } catch (err) {
+      toast.error(describeApiError(err, t, 'LOAD_ROOM_FAILED'));
+    } finally {
+      setIsQuittingRoom(false);
+    }
+  };
 
   // Chọn quán từ danh sách: chuyển về tab Bản đồ, sáng ghim trên bản đồ và bay tới
   const handleViewOnMap = (p: Place) => {
@@ -530,6 +547,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, inviteCode, onGoHome
           scheduleCount={schedule.length}
           defaultOpen={openedFromGroupLink}
           onEditOrigin={openOriginSettings}
+          onQuitRoom={() => setIsQuitConfirmOpen(true)}
         />
       }
     >
@@ -643,6 +661,16 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, inviteCode, onGoHome
         description={t('room.deletePlaceConfirm')}
         confirmLabel={t('room.deletePlaceAction')}
         loading={isDeletingPlace}
+      />
+
+      <ConfirmSheet
+        isOpen={isQuitConfirmOpen}
+        onClose={() => setIsQuitConfirmOpen(false)}
+        onConfirm={handleConfirmQuitRoom}
+        title={t('identity.quitRoomTitle')}
+        description={t('identity.quitRoomConfirm')}
+        confirmLabel={t('identity.quitRoomAction')}
+        loading={isQuittingRoom}
       />
 
       <FocusDiscussionModal

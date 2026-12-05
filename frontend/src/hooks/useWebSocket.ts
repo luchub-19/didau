@@ -147,6 +147,9 @@ export function useWebSocket(roomId?: string, session = 0) {
       if (payload.member_id) {
         removeMember(payload.member_id);
         usePresenceStore.getState().remove(payload.member_id);
+        // Dữ liệu của thành viên vừa rời (votes, địa điểm đã gửi...) đã bị xoá ở server -> đồng bộ lại
+        void usePlaceStore.getState().fetchPlaces(roomId);
+        void useScheduleStore.getState().fetchSchedule(roomId);
       }
     });
 
