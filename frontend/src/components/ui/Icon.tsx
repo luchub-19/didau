@@ -55,6 +55,7 @@ export {
   ArrowsClockwise,
   Broom,
   ThumbsUp,
+  Smiley,
   ThumbsDown,
   Heart,
   Clock,

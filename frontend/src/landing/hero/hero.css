@@ -816,6 +816,20 @@
   }
 }
 
+@media (max-width: 520px) {
+  .hero {
+    padding-top: 144px;
+  }
+
+  .hero-body {
+    top: 108px;
+  }
+
+  .hero-sleigh {
+    display: none;
+  }
+}
+
 .hero-rider-tag {
   position: absolute;
   left: 50%;
@@ -956,6 +970,24 @@
   border-radius: 50%;
   border: 2px solid rgb(var(--color-bg));
   background: #fff;
+}
+
+@media (max-width: 520px) {
+  .hero-app-bar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 4px 8px;
+  }
+
+  .hero-app-title {
+    grid-column: 2 / -1;
+    white-space: normal;
+  }
+
+  .hero-app-chip {
+    grid-column: 2;
+    justify-self: start;
+  }
 }
 
 .hero-app-body {

@@ -1,5 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { FOCUS_PANEL_MIN_WIDTH } from '../../store/useDiscussionStore';
+
+export const RESIZE_HANDLE_WIDTH = 10;
 
 export interface ResizeHandleProps {
   side: 'left' | 'right';
@@ -9,8 +11,6 @@ export interface ResizeHandleProps {
   /** Direction multiplier when dragging right: default 1 for right edge, -1 for left edge. */
   deltaSign?: 1 | -1;
   ariaLabel: string;
-  onDragStart?: () => void;
-  onDragEnd?: () => void;
   onResize: (nextWidth: number) => void;
   testId?: string;
 }
@@ -22,8 +22,6 @@ export const ResizeHandle: React.FC<ResizeHandleProps> = ({
   maxWidth,
   deltaSign,
   ariaLabel,
-  onDragStart,
-  onDragEnd,
   onResize,
   testId,
 }) => {
@@ -35,15 +33,25 @@ export const ResizeHandle: React.FC<ResizeHandleProps> = ({
 
   const clamp = (value: number) => Math.max(minWidth, Math.min(effectiveMax, Math.round(value)));
 
+  useEffect(() => {
+    if (!dragging) return;
+    const { style } = document.body;
+    const previousUserSelect = style.userSelect;
+    const previousCursor = style.cursor;
+    style.userSelect = 'none';
+    style.cursor = 'col-resize';
+    return () => {
+      style.userSelect = previousUserSelect;
+      style.cursor = previousCursor;
+    };
+  }, [dragging]);
+
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     e.preventDefault();
     startXRef.current = e.clientX;
     startWidthRef.current = currentWidth;
-    onDragStart?.();
     setDragging(true);
-    document.body.style.userSelect = 'none';
-    document.body.style.cursor = 'col-resize';
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -61,9 +69,6 @@ export const ResizeHandle: React.FC<ResizeHandleProps> = ({
   const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!dragging) return;
     setDragging(false);
-    onDragEnd?.();
-    document.body.style.userSelect = '';
-    document.body.style.cursor = '';
     try {
       if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
@@ -94,12 +99,14 @@ export const ResizeHandle: React.FC<ResizeHandleProps> = ({
       aria-valuemax={effectiveMax}
       aria-valuenow={currentWidth}
       data-testid={testId ?? `focus-resize-handle-${side}`}
+      style={{ width: RESIZE_HANDLE_WIDTH }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
+      onLostPointerCapture={endDrag}
       onKeyDown={handleKeyDown}
-      className={`group relative z-20 flex h-full w-2.5 shrink-0 cursor-col-resize select-none items-center justify-center touch-none focus:outline-none ${
+      className={`group relative z-20 flex h-full shrink-0 cursor-col-resize select-none items-center justify-center touch-none focus:outline-none ${
         dragging ? 'bg-accent/20' : 'hover:bg-surface-2/80'
       }`}
     >

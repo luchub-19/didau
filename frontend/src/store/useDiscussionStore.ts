@@ -10,8 +10,7 @@ import type {
 } from '../types';
 
 export const FOCUS_PANEL_DEFAULT_WIDTH = 320;
-export const FOCUS_PANEL_MIN_WIDTH = 320;
-export const FOCUS_PANEL_MAX_WIDTH = 680;
+export const FOCUS_PANEL_MIN_WIDTH = 300;
 export const SEND_COOLDOWN_MS = 0;
 
 const PANEL_WIDTH_STORAGE_KEY = 'tripper.focus.panelWidth.v1';
@@ -20,7 +19,7 @@ function readCursorStorageKey(roomId: string, userId: string): string {
   return `tripper.focus.read.v1.${roomId}.${userId}`;
 }
 
-export function clampPanelWidth(width: number, maxWidth = FOCUS_PANEL_MAX_WIDTH): number {
+export function clampPanelWidth(width: number, maxWidth = Infinity): number {
   const upper = Math.max(FOCUS_PANEL_MIN_WIDTH, maxWidth);
   if (!Number.isFinite(width)) return Math.min(FOCUS_PANEL_DEFAULT_WIDTH, upper);
   return Math.max(FOCUS_PANEL_MIN_WIDTH, Math.min(upper, Math.round(width)));
@@ -115,7 +114,6 @@ export interface DiscussionStoreState {
   // FocusDiscussionState (Spec 2.2)
   activeChatVenueId: string | null;
   panelWidth: number;
-  isZoomed: boolean;
   unreadCountsByVenue: Record<string, number>;
 
   // DiscussionDataState (Spec 2.2)
@@ -140,7 +138,6 @@ export interface DiscussionStoreState {
   initRoomHistory: (roomId: string, userId: string | null, force?: boolean) => Promise<void>;
   openVenue: (venueId: string) => void;
   closePanel: () => void;
-  setZoomed: (zoomed: boolean) => void;
   setPanelWidth: (width: number, maxWidth?: number) => void;
   setDraft: (venueId: string, text: string) => void;
   setSelectedTag: (venueId: string, tag: ChatTag | null) => void;
@@ -158,7 +155,6 @@ export interface DiscussionStoreState {
 export const useDiscussionStore = create<DiscussionStoreState>((set, get) => ({
   activeChatVenueId: null,
   panelWidth: loadSavedPanelWidth(),
-  isZoomed: false,
   unreadCountsByVenue: {},
 
   messagesByVenue: {},
@@ -195,7 +191,6 @@ export const useDiscussionStore = create<DiscussionStoreState>((set, get) => ({
       ...(isSwitchingRoom
         ? {
             activeChatVenueId: null,
-            isZoomed: false,
             messagesByVenue: {},
             notesByVenue: {},
             unreadCountsByVenue: {},
@@ -284,11 +279,7 @@ export const useDiscussionStore = create<DiscussionStoreState>((set, get) => ({
   },
 
   closePanel: () => {
-    set({ activeChatVenueId: null, isZoomed: false });
-  },
-
-  setZoomed: (zoomed) => {
-    set({ isZoomed: zoomed });
+    set({ activeChatVenueId: null });
   },
 
   setPanelWidth: (width, maxWidth) => {
@@ -454,7 +445,6 @@ export const useDiscussionStore = create<DiscussionStoreState>((set, get) => ({
       const isRemovingActive = s.activeChatVenueId === venueId;
       return {
         activeChatVenueId: isRemovingActive ? null : s.activeChatVenueId,
-        isZoomed: isRemovingActive ? false : s.isZoomed,
       };
     });
   },
@@ -480,7 +470,6 @@ export const useDiscussionStore = create<DiscussionStoreState>((set, get) => ({
   resetRoom: () =>
     set({
       activeChatVenueId: null,
-      isZoomed: false,
       unreadCountsByVenue: {},
       messagesByVenue: {},
       notesByVenue: {},

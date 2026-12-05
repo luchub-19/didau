@@ -120,21 +120,17 @@ describe('FocusDiscussion Store & ResizeHandle (T2.1)', () => {
     expect(useDiscussionStore.getState().unreadCountsByVenue['venue-galaxy']).toBe(0);
   });
 
-  it('clampPanelWidth, Zoom full, đóng panel và xử lý xóa quán an toàn', () => {
-    expect(clampPanelWidth(100)).toBe(320);
-    expect(clampPanelWidth(900)).toBe(680);
+  it('giới hạn khung chat theo chỗ trống và đóng khi xóa quán đang thảo luận', () => {
+    expect(clampPanelWidth(100)).toBe(300);
+    expect(clampPanelWidth(900)).toBe(900);
     expect(clampPanelWidth(500, 480)).toBe(480);
 
     const store = useDiscussionStore.getState();
-    store.setZoomed(true);
-    expect(useDiscussionStore.getState().isZoomed).toBe(true);
-    store.setZoomed(false);
     expect(useDiscussionStore.getState().activeChatVenueId).toBe('venue-galaxy');
 
     // Xóa quán đang active -> đóng panel an toàn
     store.handleVenueRemoved('venue-galaxy');
     expect(useDiscussionStore.getState().activeChatVenueId).toBeNull();
-    expect(useDiscussionStore.getState().isZoomed).toBe(false);
   });
 
   it('ResizeHandle render đúng role separator và aria attributes', () => {
@@ -150,7 +146,7 @@ describe('FocusDiscussion Store & ResizeHandle (T2.1)', () => {
     );
     expect(html).toContain('role="separator"');
     expect(html).toContain('aria-orientation="vertical"');
-    expect(html).toContain('aria-valuemin="320"');
+    expect(html).toContain('aria-valuemin="300"');
     expect(html).toContain('aria-valuemax="680"');
     expect(html).toContain('aria-valuenow="420"');
     expect(html).toContain('cursor-col-resize');

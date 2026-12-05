@@ -132,6 +132,13 @@
   border-bottom-color: rgb(var(--night-line));
 }
 
+@media (max-width: 720px) {
+  .landing-top {
+    position: relative;
+    top: auto;
+  }
+}
+
 /* SoundToggle của app dùng token app (surface-2/line/ink): đổi nghĩa token ngay tại cụm nút để nó mặc áo đêm,
    không sửa component dùng chung. Modal mở từ đây portal ra body nên không bị ảnh hưởng. */
 .landing-top-actions {

@@ -434,88 +434,6 @@ export async function prepareChatImage(file: File): Promise<PreparedChatImage> {
   return { blob, w, h, thumb };
 }
 
-export type ChatThemeId = 'webui' | 'dark' | 'light';
-
-export interface ChatThemeConfig {
-  id: ChatThemeId;
-  labelVi: string;
-  labelEn: string;
-  swatch: string;
-  panelBg: string;
-  headerBg: string;
-  feedBg: string;
-  composerAreaBg: string;
-  composerPillBg: string;
-  textPrimary: string;
-  textMuted: string;
-  borderClass: string;
-  ownBubble: string;
-  otherBubble: string;
-  recalledBubble: string;
-  pollCard: string;
-  subBarBg: string;
-}
-
-export const CHAT_THEMES: Record<ChatThemeId, ChatThemeConfig> = {
-  webui: {
-    id: 'webui',
-    labelVi: 'Web UI',
-    labelEn: 'Web UI',
-    swatch: '#0f766e',
-    panelBg: 'bg-surface text-ink',
-    headerBg: 'bg-surface/95 border-line',
-    feedBg: 'bg-bg/40',
-    composerAreaBg: 'bg-surface border-line',
-    composerPillBg: 'bg-surface-2 border-line text-ink',
-    textPrimary: 'text-ink',
-    textMuted: 'text-ink-3',
-    borderClass: 'border-line',
-    ownBubble: 'bg-teal-700 text-white shadow-sm',
-    otherBubble: 'bg-surface-2 text-ink border border-line',
-    recalledBubble: 'border border-dashed border-line bg-surface-2/50 text-ink-3 italic',
-    pollCard: 'border-teal-600/40 bg-surface-2 text-ink',
-    subBarBg: 'bg-surface-2/60 border-line/70',
-  },
-  dark: {
-    id: 'dark',
-    labelVi: 'Tối',
-    labelEn: 'Dark',
-    swatch: '#4f46e5',
-    panelBg: 'bg-[#0b1120] text-slate-100',
-    headerBg: 'bg-[#0f172a] border-slate-800',
-    feedBg: 'bg-[radial-gradient(ellipse_at_top,_#1e1b4b_0%,_#0b1120_65%)]',
-    composerAreaBg: 'bg-[#0f172a] border-slate-800',
-    composerPillBg: 'bg-slate-800/90 border-slate-700 text-slate-100',
-    textPrimary: 'text-slate-100',
-    textMuted: 'text-slate-400',
-    borderClass: 'border-slate-800',
-    ownBubble: 'bg-indigo-600 text-white shadow-md shadow-indigo-950/40',
-    otherBubble: 'bg-slate-800 text-slate-100 border border-slate-700/80',
-    recalledBubble: 'border border-dashed border-slate-700 bg-slate-900/50 text-slate-400 italic',
-    pollCard: 'border-indigo-500/40 bg-slate-900/90 text-slate-100',
-    subBarBg: 'bg-slate-900/80 border-slate-800',
-  },
-  light: {
-    id: 'light',
-    labelVi: 'Sáng',
-    labelEn: 'Light',
-    swatch: '#2563eb',
-    panelBg: 'bg-white text-slate-900',
-    headerBg: 'bg-white border-slate-200',
-    feedBg: 'bg-slate-50',
-    composerAreaBg: 'bg-white border-slate-200',
-    composerPillBg: 'bg-slate-100 border-slate-300 text-slate-900',
-    textPrimary: 'text-slate-900',
-    textMuted: 'text-slate-500',
-    borderClass: 'border-slate-200',
-    ownBubble: 'bg-blue-600 text-white shadow-sm',
-    otherBubble: 'bg-white text-slate-900 border border-slate-200 shadow-xs',
-    recalledBubble: 'border border-dashed border-slate-300 bg-slate-100 text-slate-500 italic',
-    pollCard: 'border-blue-300 bg-white text-slate-900 shadow-xs',
-    subBarBg: 'bg-slate-100/80 border-slate-200',
-  },
-};
-
 export const QUICK_REACTIONS = ['❤️', '👍', '🤤', '😂', '🔥', '👎'] as const;
 export const EMOJI_PICKER_LIST = [
   '😄', '😂', '🥰', '🤤', '😋', '🔥', '👍', '👏',
@@ -531,7 +449,7 @@ export const OPINION_MOODS: Record<
     emoji: '👍',
     labelVi: 'Rất thích',
     labelEn: 'Love it',
-    badgeClass: 'bg-emerald-600/15 text-emerald-500 border-emerald-500/35',
+    badgeClass: 'bg-accent-soft text-accent-text border-accent/35',
   },
   fire: {
     emoji: '🔥',
@@ -543,13 +461,13 @@ export const OPINION_MOODS: Record<
     emoji: '🤔',
     labelVi: 'Cân nhắc',
     labelEn: 'Maybe',
-    badgeClass: 'bg-sky-500/15 text-sky-500 border-sky-500/35',
+    badgeClass: 'bg-surface-2 text-ink-2 border-line',
   },
   note: {
     emoji: '📝',
     labelVi: 'Lưu ý',
     labelEn: 'Note',
-    badgeClass: 'bg-violet-500/15 text-violet-400 border-violet-500/35',
+    badgeClass: 'bg-surface-2 text-ink-2 border-line',
   },
 };
 

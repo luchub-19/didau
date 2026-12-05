@@ -136,7 +136,7 @@ export const ViewersButton: React.FC<ViewersButtonProps> = ({ members, currentMe
           aria-label={label}
           className="inline-flex items-center gap-2 min-h-[44px] px-2 rounded-field text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
         >
-          <span className="flex -space-x-2" aria-hidden="true">
+          <span className="flex -space-x-2 max-[639px]:[&>*+*]:hidden" aria-hidden="true">
             {stack.map((m) => (
               <Avatar
                 key={m.id}
@@ -149,10 +149,10 @@ export const ViewersButton: React.FC<ViewersButtonProps> = ({ members, currentMe
               />
             ))}
           </span>
-          <span className="hidden sm:inline text-label tabular-nums" data-testid="viewers-count">
+          <span className="hidden lg:inline text-label tabular-nums" data-testid="viewers-count">
             {label}
           </span>
-          <span className="sm:hidden text-label tabular-nums" aria-hidden="true">
+          <span className="lg:hidden text-label tabular-nums" aria-hidden="true">
             {ids.length}
           </span>
         </button>
@@ -280,11 +280,11 @@ export const IdentityMenu: React.FC<IdentityMenuProps> = ({
                 showTitle={false}
               />
             </span>
-            <span className="hidden md:flex flex-col items-start text-left min-w-0 max-w-[9rem]" aria-hidden="true">
+            <span className="hidden lg:flex flex-col items-start text-left min-w-0 max-w-[9rem]" aria-hidden="true">
               <span className="text-label font-semibold text-ink truncate max-w-full">{name}</span>
               <span className="text-caption text-ink-2 leading-tight">{role}</span>
             </span>
-            <CaretDown size={14} className="hidden md:block text-ink-2" aria-hidden="true" />
+            <CaretDown size={14} className="hidden lg:block text-ink-2" aria-hidden="true" />
           </button>
         )}
       >

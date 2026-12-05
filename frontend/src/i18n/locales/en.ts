@@ -1705,7 +1705,6 @@ export const en: Messages = {
       ctaAria: 'Open discussion for {{name}}',
       headerSuffix: 'VENUE DISCUSSION',
       close: 'Close',
-      zoomFull: 'Zoom full',
       exitZoom: 'Exit zoom',
       switchVenue: 'Switch venue',
       switchVenueAria: 'Choose another venue to discuss',

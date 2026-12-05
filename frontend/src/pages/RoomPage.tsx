@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRoom } from '../hooks/useRoom';
 import { describeApiError, errorMessageKey } from '../i18n/serverText';
@@ -37,7 +37,7 @@ import { MapPanel, SchedulePanel } from './room';
 import { RoomJoinPage } from './RoomJoinPage';
 import { PlaceForm } from '../components/places';
 import { ActivitiesPanel } from '../components/activities';
-import { FocusDiscussionModal, FocusDiscussionPanel } from '../components/discussion';
+import { FocusDiscussionPanel } from '../components/discussion';
 import { AddScheduleItemModal } from '../components/schedule';
 import { OriginSetting } from '../components/algo/OriginSetting';
 import { hasMyOrigin } from '../room/origin';
@@ -99,13 +99,11 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, inviteCode, onGoHome
 
   // Focus Discussion (T2.1)
   const activeChatVenueId = useDiscussionStore((s) => s.activeChatVenueId);
-  const isFocusZoomed = useDiscussionStore((s) => s.isZoomed);
   const focusPanelWidth = useDiscussionStore((s) => s.panelWidth);
   const setFocusPanelWidth = useDiscussionStore((s) => s.setPanelWidth);
   const initDiscussionHistory = useDiscussionStore((s) => s.initRoomHistory);
   const syncReadCursorsFromStorage = useDiscussionStore((s) => s.syncReadCursorsFromStorage);
   const handleVenueRemoved = useDiscussionStore((s) => s.handleVenueRemoved);
-  const zoomTriggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (room) {
@@ -570,7 +568,6 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, inviteCode, onGoHome
         mobileTab={mobileTab}
         onMobileTabChange={setMobileTab}
         focusOpen={Boolean(activeChatVenueId)}
-        isFocusZoomed={isFocusZoomed}
         focusPanelWidth={focusPanelWidth}
         onFocusPanelWidthChange={setFocusPanelWidth}
         focusPanel={
@@ -584,7 +581,6 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, inviteCode, onGoHome
               typingMember={ws.isTypingMember}
               onSendMessage={ws.sendChatMessage}
               onTyping={ws.sendTyping}
-              zoomTriggerRef={zoomTriggerRef}
             />
           ) : null
         }
@@ -673,17 +669,6 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, inviteCode, onGoHome
         loading={isQuittingRoom}
       />
 
-      <FocusDiscussionModal
-        roomId={roomId}
-        places={places}
-        members={members}
-        currentMemberId={currentMember?.id}
-        isConnected={ws.isConnected}
-        typingMember={ws.isTypingMember}
-        onSendMessage={ws.sendChatMessage}
-        onTyping={ws.sendTyping}
-        zoomTriggerRef={zoomTriggerRef}
-      />
     </RoomShell>
   );
 };

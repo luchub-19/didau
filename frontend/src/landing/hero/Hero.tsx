@@ -205,7 +205,7 @@ export const Hero: React.FC<HeroProps> = ({
           {rooms.length > 0 ? (
             <div
               ref={dropdownRef}
-              className={`relative mt-5 inline-block ${intro(3).className}`}
+              className={`relative mt-5 block min-[601px]:inline-block ${intro(3).className}`}
               style={intro(3).style}
             >
               <button
@@ -236,7 +236,7 @@ export const Hero: React.FC<HeroProps> = ({
                   role="menu"
                   aria-label={t('landing.hero.recentRooms')}
                   data-testid="recent-rooms-dropdown"
-                  className="absolute left-0 top-full z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-night-moon/15 bg-night p-1.5 shadow-2xl"
+                  className="relative z-40 mt-2 w-80 max-w-full overflow-hidden rounded-2xl border border-night-moon/15 bg-night p-1.5 shadow-2xl min-[601px]:absolute min-[601px]:left-0 min-[601px]:top-full min-[601px]:max-w-[calc(100vw-2rem)]"
                 >
                   <div className="flex items-center justify-between px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-night-moon-3">
                     <span>{t('landing.hero.recentRooms')}</span>
@@ -256,10 +256,10 @@ export const Hero: React.FC<HeroProps> = ({
                             onClick={() => handlePickRoom(room)}
                             className="group flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-night-moon/10 focus-visible:bg-night-moon/10 focus-visible:outline-none"
                           >
-                            <span className="min-w-0 flex-1 truncate text-sm text-night-moon">
-                              <span className="font-semibold">{title}</span>
-                              <span className="mx-1.5 text-night-moon-3" aria-hidden="true">–</span>
-                              <span className="font-mono text-xs font-semibold tracking-wider text-lamp">
+                            <span className="flex min-w-0 flex-1 items-baseline gap-1.5 text-sm text-night-moon">
+                              <span className="min-w-0 truncate font-semibold">{title}</span>
+                              <span className="text-night-moon-3" aria-hidden="true">–</span>
+                              <span className="shrink-0 font-mono text-xs font-semibold tracking-wider text-lamp">
                                 {room.roomCode}
                               </span>
                             </span>

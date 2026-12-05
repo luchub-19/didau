@@ -1705,7 +1705,6 @@ export const vi = {
       ctaAria: 'Mở thảo luận cho {{name}}',
       headerSuffix: 'THẢO LUẬN QUÁN',
       close: 'Đóng',
-      zoomFull: 'Zoom full',
       exitZoom: 'Thu nhỏ',
       switchVenue: 'Đổi quán',
       switchVenueAria: 'Chọn quán khác để thảo luận',

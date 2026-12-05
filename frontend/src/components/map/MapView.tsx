@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import maplibregl from 'maplibre-gl';
 import type { Map as MapLibreMap } from 'maplibre-gl';
@@ -83,6 +84,7 @@ export function MapView({
   resolvedThemeRef.current = resolvedTheme;
   const containerRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
+  const [fitGroupControl, setFitGroupControl] = useState<HTMLDivElement | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
 
@@ -143,6 +145,13 @@ export function MapView({
       });
       instance = m;
       m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+      const fitControl = document.createElement('div');
+      fitControl.className = 'maplibregl-ctrl maplibregl-ctrl-group empty:hidden';
+      m.addControl({
+        onAdd: () => fitControl,
+        onRemove: () => fitControl.remove(),
+      }, 'bottom-right');
+      setFitGroupControl(fitControl);
 
       // Lớp quán đọc GeoJSON tĩnh (T-103) → pan/zoom KHÔNG gọi /pois?bbox. Chỉ tải MỘT lần quanh điểm mở bản đồ
       // để dải "gần bạn" có quán kèm giờ mở cửa/địa chỉ.
@@ -533,8 +542,9 @@ export function MapView({
 
       {/* O tim kiem noi phia tren */}
       {showSearch && !pinActive && (
-        <div className="absolute left-3 right-3 top-3 z-10 max-w-md">
+        <div className="room-map-search pointer-events-none absolute inset-3 z-20 max-w-md">
           <MapSearchBox
+            className="pointer-events-auto"
             getCenter={() => searchCenter(room, useRoomStore.getState().currentMember, getCenter())}
             city={room.city}
             onPick={flyToPoi}
@@ -553,33 +563,40 @@ export function MapView({
       />
 
       {/* Nut thu phong xem toan nhom (dat ngay tren cum +/- goc phai duoi, tach han khoi nut +) */}
-      {mapReady && fitPoints.length > 0 && !pinActive && !(selectedPoi || selectedPlace) && (
+      {fitGroupControl && mapReady && fitPoints.length > 0 && !pinActive && !(selectedPoi || selectedPlace) && createPortal(
         <button
           type="button"
           onClick={fitGroupOnMap}
           title={t('map.fitGroup')}
           aria-label={t('map.fitGroup')}
           data-testid="map-fit-group"
-          className="absolute right-[10px] bottom-[120px] z-10 inline-flex h-[29px] w-[29px] items-center justify-center rounded-[4px] border border-line bg-surface text-ink shadow-float transition-colors hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
         >
-          <Users size={15} weight="bold" aria-hidden="true" />
-        </button>
+          <Users size={15} className="mx-auto" weight="bold" aria-hidden="true" />
+        </button>,
+        fitGroupControl,
       )}
       {/* Nhắc chia sẻ vị trí nếu cần (đã ẩn widget Group center và chip tổng thời gian di chuyển) */}
-      {algoRoutes.needShare && (
+      {!pinActive && (algoRoutes.needShare || isLoading) && (
         <div
-          className={`absolute left-3 z-10 flex max-w-[calc(100%-1.5rem)] flex-col items-start gap-1.5 ${showSearch ? 'top-16' : 'top-3'}`}
-          data-testid="map-route-chips"
+          className={`pointer-events-none absolute inset-x-3 z-10 flex flex-wrap items-center justify-between gap-1.5 ${showSearch ? 'top-16' : 'top-3'}`}
+          data-testid={algoRoutes.needShare ? 'map-route-chips' : undefined}
         >
-          <button
-            type="button"
-            onClick={onEditOrigin}
-            data-testid="map-route-share"
-            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-3 text-label font-semibold text-ink shadow-float hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
-          >
-            <MapPin size={16} weight="fill" className="text-accent-text" aria-hidden="true" />
-            {t('algo.route.share')}
-          </button>
+          {algoRoutes.needShare && (
+            <button
+              type="button"
+              onClick={onEditOrigin}
+              data-testid="map-route-share"
+              className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-3 text-label font-semibold text-ink shadow-float hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
+            >
+              <MapPin size={16} weight="fill" className="text-accent-text" aria-hidden="true" />
+              {t('algo.route.share')}
+            </button>
+          )}
+          {isLoading && (
+            <span className="ml-auto rounded-full border border-line bg-surface/90 px-2.5 py-1 text-caption text-ink-3 shadow-float">
+              {t('map.loadingPlaces')}
+            </span>
+          )}
         </div>
       )}
       {algoRoutes.schedule && algoRoutes.schedule.legs.length > 0 && (
@@ -590,12 +607,6 @@ export function MapView({
       {radiusCenter && (
         <span className="sr-only" role="status">
           {t('algo.center.radiusAria', { radius: formatDistance(CENTER_RADIUS_KM, lang) })}
-        </span>
-      )}
-
-      {isLoading && (
-        <span className="absolute right-3 top-16 z-10 rounded-full bg-surface/90 border border-line px-2.5 py-1 text-caption text-ink-3 shadow-float">
-          {t('map.loadingPlaces')}
         </span>
       )}
 

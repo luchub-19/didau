@@ -72,7 +72,7 @@ export const RoomShell: React.FC<RoomShellProps> = ({
           Mobile chừa đáy cho thanh tab cố định. */}
       <main
         {...motionAttrs('tab.switch')}
-        className="room-panel-vt relative flex-1 min-h-0 pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] lg:pb-0"
+        className={`room-panel-vt relative flex-1 min-h-0 ${hideBottomBar ? '' : 'pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] lg:pb-0'}`}
       >
         {children}
       </main>

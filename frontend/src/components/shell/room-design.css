@@ -95,30 +95,15 @@
   visibility: hidden;
 }
 
+.room-map-search {
+  container-type: size;
+}
+
+.room-map-search [role='listbox'] {
+  max-height: min(20rem, max(0px, calc(100cqh - 6.5rem)));
+}
+
 @media (max-width: 600px) {
-  .room-heading-bar {
-    height: auto;
-    flex-wrap: wrap;
-    gap: 2px;
-    padding-block: 4px;
-  }
-
-  .room-heading-title {
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  .room-heading-title h1 {
-    max-width: none;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-
-  .room-heading-actions {
-    width: 100%;
-    justify-content: space-between;
-  }
-
   .room-activity-presets {
     flex-wrap: nowrap;
     overflow-x: auto;

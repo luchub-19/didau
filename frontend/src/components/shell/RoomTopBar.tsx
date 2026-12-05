@@ -51,7 +51,7 @@ export const RoomTopBar: React.FC<RoomTopBarProps> = ({
 
   return (
     <header className="bg-surface border-b border-line shrink-0 relative z-tabbar">
-      <div className="room-heading-bar flex h-14 items-center justify-between gap-3 px-3 sm:px-4">
+      <div className="grid grid-cols-1 gap-y-0.5 px-3 py-1 md:flex md:h-14 md:items-center md:justify-between md:gap-3 md:px-4 md:py-0">
         {/* Bên trái: Nút về trang chủ + Tên phòng + Mã phòng */}
         <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
           <IconButton
@@ -64,8 +64,8 @@ export const RoomTopBar: React.FC<RoomTopBarProps> = ({
           {/* Logo Tripper — ẩn ở điện thoại để nhường chỗ cho tên phòng */}
           <Wordmark variant="mark" size={30} className="hidden sm:inline-flex" />
 
-          <div className="room-heading-title flex min-w-0 items-center gap-2">
-            <h1 className="text-heading font-semibold text-ink truncate max-w-[140px] sm:max-w-xs md:max-w-md">
+          <div className="flex min-w-0 flex-1 items-center gap-2 md:flex-none">
+            <h1 className="min-w-0 flex-1 truncate text-heading font-semibold text-ink md:max-w-md md:flex-auto">
               {title}
             </h1>
 
@@ -82,7 +82,7 @@ export const RoomTopBar: React.FC<RoomTopBarProps> = ({
             </button>
 
             {timeWindow && (
-              <TimeWindowChip {...timeWindow} className="hidden md:inline-flex" />
+              <TimeWindowChip {...timeWindow} className="hidden lg:inline-flex" />
             )}
           </div>
         </div>
@@ -93,7 +93,7 @@ export const RoomTopBar: React.FC<RoomTopBarProps> = ({
         )}
 
         {/* Bên phải: N đang xem · giao diện · lịch sử · mời · avatar */}
-        <div className="room-heading-actions flex shrink-0 items-center gap-1 sm:gap-2">
+        <div className="flex shrink-0 items-center justify-between gap-1 sm:gap-2">
           {viewers}
           <ThemeSwitcher tone="app" />
           {historyButton}
