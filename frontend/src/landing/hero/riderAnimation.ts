@@ -4,7 +4,7 @@
 import type { MotionTier } from '../../motion/useMotionTier';
 
 /** Bề rộng một xe (px), khớp `.hero-rider` trong hero.css. */
-export const RIDER_W = 92;
+export const RIDER_W = 112;
 /** Ngưỡng màn rộng: trên ngưỡng này xe dừng dưới cửa sổ app (PLAN §4.7). */
 export const WIDE_MIN = 961;
 
@@ -16,7 +16,7 @@ export const ARRIVAL = {
   staggerMs: 90,
   easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
   /** Xe ra khỏi mép thêm bấy nhiêu px trước khi chạy vào. */
-  offscreenPx: 140,
+  offscreenPx: 160,
   tagsAtMs: 2050,
 } as const;
 
@@ -31,7 +31,7 @@ export interface SlotInput {
 /** Toạ độ `left` (px) của 4 xe. */
 export function riderSlots({ width, anchorCenterX, viewportWidth }: SlotInput): number[] {
   const cx = viewportWidth >= WIDE_MIN && anchorCenterX !== null ? anchorCenterX : width / 2;
-  const gap = Math.min(120, width / 4.4);
+  const gap = Math.min(124, width / 4.2);
   return [-1.5, -0.5, 0.5, 1.5].map((k) => Math.round(cx + k * gap - RIDER_W / 2));
 }
 

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useMotionTier } from '../motion/useMotionTier';
 import { ExploreTie } from './explore/ExploreTie';
 import { Hero } from './hero/Hero';
+import { useSky } from './hero/useSky';
 import { ChatStory } from './sections/ChatStory';
 import { Closing } from './sections/Closing';
 import { FourSteps } from './sections/FourSteps';
@@ -48,6 +49,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 }) => {
   const { t } = useTranslation();
   const tier = useMotionTier();
+  // Trời theo theme: bầu trời hero chuyển ~2 s, màu cả trang lật ở giữa màn chuyển (landing.css, useSky)
+  const rootRef = useRef<HTMLDivElement>(null);
+  const { sky, initialInk, animate, xmas } = useSky(rootRef, tier);
   const heroCtaRef = useRef<HTMLDivElement>(null);
   const endCtaRef = useRef<HTMLDivElement>(null);
   const heroCtaVisible = useInView(heroCtaRef);
@@ -69,7 +73,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   );
 
   return (
-    <div className="landing flex min-h-dvh flex-col bg-night font-sans text-night-moon" data-tier={tier}>
+    <div
+      ref={rootRef}
+      className="landing flex min-h-dvh flex-col bg-night font-sans text-night-moon"
+      data-tier={tier}
+      data-sky={sky}
+      data-ink={initialInk}
+      data-sky-anim={animate ? 'true' : undefined}
+    >
       <LandingHeader
         showCreate={showTopCreate(heroCtaVisible, endCtaVisible)}
         onCreate={onCreate}
@@ -88,6 +99,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           onResume={onResume}
           recentRooms={recentRooms}
           onSelectRoom={onSelectRoom}
+          sky={sky}
+          xmas={xmas}
         />
 
         {/* 2. Nhóm chat rối (T-126, sections/ChatStory.tsx) */}

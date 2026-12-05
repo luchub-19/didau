@@ -1,15 +1,21 @@
 // Hero landing (T-125, PLAN §4.1 dòng 1): tiêu đề 2 dòng nhấn mạnh dòng chính + 2 CTA + "vào lại phòng" ở cột
-// trái; cửa sổ phòng mẫu bấm được ở cột phải (> 960px) hoặc dưới chữ (≤ 960px); phố đêm + bốn bạn hội tụ ôm đáy.
-// Một khoảnh khắc cho màn này: bốn bạn hội tụ (một lần/lượt tải). Còn lại chỉ phản hồi thao tác.
+// trái; cửa sổ phòng mẫu bấm được ở cột phải (> 960px) hoặc dưới chữ (≤ 960px); phố Sài Gòn + bốn bạn hội tụ ôm đáy.
+// Sau chữ là bầu trời theo theme (2026-12-04): Tối = đêm sao + trăng, Sáng = ngày mây + mặt trời; đổi theme thì trăng
+// lặn/mặt trời mọc, mây bay vào từ hai mép (~2 s). Thỉnh thoảng có sự kiện trên trời (skyShow.ts); mùa Noel có tuyết,
+// xe tuần lộc và trang trí phố.
 // LCP phải là tiêu đề: bản đồ mini chụp sang canvas 2D (không phải <img>), nạp sau `load` của trang.
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, CaretDown, ClockCounterClockwise } from '../../components/ui/Icon';
-import type { MotionTier } from '../../motion/useMotionTier';
+import { downgradeMotionTier, type MotionTier } from '../../motion/useMotionTier';
 import { MAX_RECENT_ROOMS, type RecentRoomEntry } from '../../services/storage/tokenStorage';
-import { NightStreet } from './NightStreet';
+import { HeroSky, type HeroSkyRefs } from './HeroSky';
+import { HeroStreet } from './HeroStreet';
 import { Riders } from './Riders';
 import { RoomWindow } from './RoomWindow';
+import { createSkyMotion, probeFps, tierForFps, type SkyMotion } from './skyMotion';
+import { createSkyShow, type Sky, type SkyShow } from './skyShow';
+import { SKY_MS, SKY_MS_STATIC } from './useSky';
 import './hero.css';
 
 export interface HeroProps {
@@ -23,7 +29,13 @@ export interface HeroProps {
   onSelectRoom?: (room: RecentRoomEntry) => void;
   /** Mở sẵn dropdown (dùng cho test SSR). */
   defaultRecentOpen?: boolean;
+  /** Trời hiện tại (theo theme, LandingPage quyết qua useSky). */
+  sky?: Sky;
+  /** Mùa Noel: tuyết, xe tuần lộc, trang trí phố. */
+  xmas?: boolean;
 }
+
+const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 // Chữ hero "lên theo dòng" một lần lúc tải; --i = bậc trễ theo bước so le 90 ms (landing.css)
 const intro = (i: number) => ({ className: 'landing-intro', style: { '--i': i } as React.CSSProperties });
@@ -36,18 +48,90 @@ export const Hero: React.FC<HeroProps> = ({
   recentRooms,
   onSelectRoom,
   defaultRecentOpen = false,
+  sky = 'night',
+  xmas = false,
 }) => {
   const { t } = useTranslation();
   const appRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [recentOpen, setRecentOpen] = useState(defaultRecentOpen);
-  // Phố "bật đèn" ở khung hình sau mount để chuyển tiếp chạy; static thì sáng ngay
-  const [lit, setLit] = useState(tier === 'static');
+  const heroRef = useRef<HTMLElement>(null);
+  const snowRef = useRef<HTMLDivElement>(null);
+  const fxNight = useRef<HTMLDivElement>(null);
+  const fxDay = useRef<HTMLDivElement>(null);
+  const fxAll = useRef<HTMLDivElement>(null);
+  const fxTop = useRef<HTMLDivElement>(null);
+  const moon = useRef<HTMLDivElement>(null);
+  const sun = useRef<HTMLDivElement>(null);
+  const sunLow = useRef<HTMLDivElement>(null);
+  const dawn = useRef<HTMLDivElement>(null);
+  const streetDawn = useRef<HTMLDivElement>(null);
+  const skyRefs = useMemo<HeroSkyRefs>(() => ({ moon, sun, sunLow, dawn, fxNight, fxDay, fxAll, fxTop }), []);
+  const motionRef = useRef<SkyMotion | null>(null);
+  const prevSky = useRef(sky);
+  const showRef = useRef<SkyShow | null>(null);
+  // Trạng thái lúc mount (đổi sau đó đi qua setSky/setTier/setXmas, không dựng lại)
+  const startRef = useRef({ sky, tier, xmas });
+
+  // Sự kiện bầu trời + tuyết: tạo một lần khi mount; trời/mức/mùa đổi thì báo cho nó
   useEffect(() => {
-    if (lit) return;
-    const id = requestAnimationFrame(() => setLit(true));
-    return () => cancelAnimationFrame(id);
-  }, [lit]);
+    const hero = heroRef.current;
+    const [n, d, a, t, sn] = [fxNight.current, fxDay.current, fxAll.current, fxTop.current, snowRef.current];
+    if (!hero || !n || !d || !a || !t || !sn || typeof hero.animate !== 'function') return;
+    const show = createSkyShow({ hero, fxNight: n, fxDay: d, fxAll: a, fxTop: t, snow: sn }, startRef.current);
+    showRef.current = show;
+    // Bảng thử khi dev: window.__heroSky.fire('falcon' | 'santa' | ...)
+    if (import.meta.env.DEV) (window as unknown as { __heroSky?: SkyShow }).__heroSky = show;
+    return () => {
+      show.destroy();
+      showRef.current = null;
+    };
+  }, []);
+  useEffect(() => showRef.current?.setSky(sky), [sky]);
+
+  // Màn chuyển ngày/đêm của trăng/mặt trời/ráng hồng (skyMotion.ts): chạy trong layout effect để cùng khung với
+  // data-sky mới (không có khung nào hiện trạng thái cuối trước khi animation bắt đầu)
+  useIsoLayoutEffect(() => {
+    const [mo, su, sl, da, sd] = [moon.current, sun.current, sunLow.current, dawn.current, streetDawn.current];
+    if (!mo || !su || !sl || !da || !sd) return;
+    const motion = createSkyMotion({ moon: mo, sun: su, sunLow: sl, skyDawn: da, streetDawn: sd });
+    motionRef.current = motion;
+    return () => {
+      motion.destroy();
+      motionRef.current = null;
+    };
+  }, []);
+  useIsoLayoutEffect(() => {
+    if (prevSky.current === sky) return;
+    prevSky.current = sky;
+    const still = tier === 'static';
+    const ms = still ? SKY_MS_STATIC : SKY_MS;
+    motionRef.current?.go(sky, ms, still);
+    // Máy không theo kịp (thường là Firefox không có WebRender phần cứng) ⇒ tự hạ mức, không bao giờ nâng lại
+    if (tier === 'static') return;
+    return probeFps(ms, (fps) => {
+      const to = tierForFps(fps, 'transition');
+      if (to) downgradeMotionTier(to, `hero sky transition ${fps} fps`);
+    });
+  }, [sky, tier]);
+
+  // Đo thêm một lần lúc đứng yên (sau khi chữ/xe đã vào chỗ): tuyết, mây trôi, sao nhấp nháy chạy liên tục
+  useEffect(() => {
+    if (startRef.current.tier !== 'full') return;
+    let stop = () => {};
+    const id = setTimeout(() => {
+      stop = probeFps(2000, (fps) => {
+        const to = tierForFps(fps, 'idle');
+        if (to) downgradeMotionTier(to, `hero idle ${fps} fps`);
+      });
+    }, 4000);
+    return () => {
+      clearTimeout(id);
+      stop();
+    };
+  }, []);
+  useEffect(() => showRef.current?.setTier(tier), [tier]);
+  useEffect(() => showRef.current?.setXmas(xmas), [xmas]);
 
   // Hợp nhất danh sách phòng gần đây (tối đa 6); tương thích ngược nếu chỉ truyền `resumeCode`
   const rooms = useMemo<RecentRoomEntry[]>(() => {
@@ -96,7 +180,14 @@ export const Hero: React.FC<HeroProps> = ({
   };
 
   return (
-    <section id="hero" aria-labelledby="hero-title" className="hero">
+    <section
+      ref={heroRef}
+      id="hero"
+      aria-labelledby="hero-title"
+      className="hero"
+      data-xmas={xmas ? 'true' : undefined}
+    >
+      <HeroSky refs={skyRefs} />
       <div className="landing-wrap hero-grid">
         <div className="hero-copy">
           <h1 id="hero-title" className="landing-h1">
@@ -189,9 +280,10 @@ export const Hero: React.FC<HeroProps> = ({
         </div>
         <RoomWindow ref={appRef} tier={tier} />
       </div>
-      <NightStreet lit={lit}>
+      <HeroStreet dawnRef={streetDawn}>
         <Riders anchorRef={appRef} tier={tier} />
-      </NightStreet>
+      </HeroStreet>
+      <div ref={snowRef} className="hero-snow hero-xmas-only" aria-hidden="true" />
     </section>
   );
 };

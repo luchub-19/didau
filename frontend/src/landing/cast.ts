@@ -14,18 +14,20 @@ export interface CastMember {
   id: CastId;
   /** Quận xuất phát, chỉ cấp quận (CR-11). */
   district: DistrictCode;
-  /** Màu xe trên phố đêm (trang trí, không mang nghĩa). */
+  /** Màu xe trên phố hero (trang trí, không mang nghĩa). */
   rideColor: string;
+  /** Màu áo người lái trên phố hero. */
+  shirtColor: string;
   /** Chủ phòng của phòng mẫu. */
   host?: boolean;
 }
 
 /** Thứ tự cố định: chủ phòng trước, rồi theo thứ tự xuất hiện ở mock v3. */
 export const CAST: readonly CastMember[] = [
-  { id: 'cat', district: 'q1', rideColor: '#F2B544', host: true },
-  { id: 'bear', district: 'bt', rideColor: '#7CC4E8' },
-  { id: 'fox', district: 'td', rideColor: '#F29BB8' },
-  { id: 'bunny', district: 'q7', rideColor: '#9AD1B9' },
+  { id: 'cat', district: 'q1', rideColor: '#F2B544', shirtColor: '#2563EB', host: true },
+  { id: 'bear', district: 'bt', rideColor: '#7CC4E8', shirtColor: '#E11D48' },
+  { id: 'fox', district: 'td', rideColor: '#F29BB8', shirtColor: '#0F766E' },
+  { id: 'bunny', district: 'q7', rideColor: '#9AD1B9', shirtColor: '#7C3AED' },
 ];
 
 export const HOST: CastMember = CAST.find((m) => m.host) ?? CAST[0];

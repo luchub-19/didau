@@ -20,7 +20,10 @@ import {
   type HeroState,
 } from '../heroState';
 import { ARRIVAL, arrivalEndMs, riderSlots, runArrival, type Animatable, RIDER_W } from '../riderAnimation';
-import { SIGNS, SIGN_LIMIT, STREET_W, buildStreet } from '../street';
+import { SHOPS, STREET_W, XMAS_BANNER, buildStreet } from '../street';
+import { createSkyMotion, skyEase, skyKeyframes, tierForFps } from '../skyMotion';
+import { SKY_TILE_W, cityTile, clusterAviationLights, clusterXmas, landmarkCluster } from '../skyline';
+import { isXmasSeason } from '../useSky';
 
 const noop = () => {};
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/\x22/g, '&quot;').replace(/\x27/g, '&#x27;');
@@ -184,7 +187,7 @@ describe('T-125: four friends converge (riders)', () => {
 
   it('stops under the app window on wide screens, centered on narrow ones', () => {
     const wide = riderSlots({ width: 1440, anchorCenterX: 1000, viewportWidth: 1440 });
-    expect(wide).toEqual([1000 - 180 - RIDER_W / 2, 1000 - 60 - RIDER_W / 2, 1000 + 60 - RIDER_W / 2, 1000 + 180 - RIDER_W / 2]);
+    expect(wide).toEqual([1000 - 186 - RIDER_W / 2, 1000 - 62 - RIDER_W / 2, 1000 + 62 - RIDER_W / 2, 1000 + 186 - RIDER_W / 2]);
     const narrow = riderSlots({ width: 390, anchorCenterX: 300, viewportWidth: 390 });
     const centers = narrow.map((l) => l + RIDER_W / 2);
     expect((centers[1] + centers[2]) / 2).toBeCloseTo(195, 0);
@@ -195,22 +198,129 @@ describe('T-125: four friends converge (riders)', () => {
   });
 });
 
-describe('T-125: night street', () => {
+describe('Saigon street + day/night sky', () => {
   it('is deterministic from the fixed seed', () => {
     expect(buildStreet()).toEqual(buildStreet());
-    expect(buildStreet(7)).not.toEqual(buildStreet(8));
+    expect(buildStreet(7).day).not.toEqual(buildStreet(8).day);
   });
 
-  it(`${SIGN_LIMIT} Vietnamese signs, each text once, spread across the street`, () => {
+  it('tube houses cover the whole street, most carry a Vietnamese shop sign that fits the facade', () => {
+    const { houses } = buildStreet();
+    expect(houses[0].x).toBeLessThanOrEqual(0);
+    const last = houses[houses.length - 1];
+    // seamless horizontal tile: the last house closes the strip at the right edge (1.5px gap like every house)
+    expect(last.x + last.w).toBe(STREET_W - 1.5);
+    for (const h of houses) {
+      expect(h.floors).toBeGreaterThanOrEqual(3);
+      expect(h.floors).toBeLessThanOrEqual(5);
+      if (h.sign) expect(h.sign[0].length * 5 + 8).toBeLessThanOrEqual(h.w - 4);
+    }
+    const signed = houses.filter((h) => h.sign);
+    expect(signed.length).toBeGreaterThan(houses.length * 0.6);
+    expect(new Set(signed.map((h) => h.sign![0])).size).toBeGreaterThanOrEqual(10);
+    for (const h of signed) expect(SHOPS).toContain(h.sign);
+  });
+
+  it('every layer has content; Christmas banner sits on its own layer', () => {
     const s = buildStreet();
-    expect(s.signs).toHaveLength(SIGN_LIMIT);
-    expect(new Set(s.signs.map((x) => x.text)).size).toBe(SIGN_LIMIT);
-    expect(s.signs.map((x) => x.text)).toEqual(SIGNS.map(([t]) => t));
-    expect(Math.min(...s.signs.map((x) => x.x))).toBeLessThan(STREET_W / 4);
-    expect(Math.max(...s.signs.map((x) => x.x))).toBeGreaterThan((STREET_W * 3) / 4);
-    for (const w of s.windows) expect(w.delay).toBeLessThanOrEqual(900);
-    for (const g of s.signs) expect(g.delay).toBeLessThanOrEqual(900);
-    expect(s.houses[s.houses.length - 1].x + s.houses[s.houses.length - 1].w).toBeGreaterThanOrEqual(STREET_W - 2);
+    for (const k of ['day', 'night', 'win', 'glow', 'xmas'] as const) expect(s[k].length).toBeGreaterThan(100);
+    expect(s.lights[0].length).toBeGreaterThan(100);
+    expect(s.lights[1].length).toBeGreaterThan(100);
+    expect(s.xmas).toContain(XMAS_BANNER);
+    expect(s.day).not.toContain(XMAS_BANNER);
+  });
+
+  it('city tile + landmark cluster: deterministic, night adds lit windows, Christmas lights sit on their own layer', () => {
+    expect(cityTile(true)).toEqual(cityTile(true));
+    expect(cityTile(true).length).toBeGreaterThan(cityTile(false).length);
+    // towers crossing the right edge are drawn again at the left edge so the strip repeats seamlessly
+    expect(cityTile(false)).toMatch(new RegExp(`<rect x="-\\d`));
+    expect(SKY_TILE_W).toBe(STREET_W);
+    expect(landmarkCluster(false)).not.toEqual(landmarkCluster(true));
+    expect(clusterXmas().length).toBeGreaterThan(100);
+    for (const [x, y] of clusterAviationLights()) {
+      expect(x).toBeGreaterThan(0);
+      expect(x).toBeLessThan(600);
+      expect(y).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('perf rule: the hero never animates a CSS custom property and every raster layer it uses is on disk', () => {
+    // Firefox runs custom-property animations on the main thread (moon jumped at 4-6 fps); big SVG layers are
+    // rasterized on the CPU, so the static scene ships as pre-rendered WebP (scripts/hero-art.mjs)
+    const css = fs.readFileSync(path.resolve(__dirname, '../hero.css'), 'utf8');
+    expect(css).not.toMatch(/var\(--day\)|transition:\s*--/);
+    const urls = [...css.matchAll(/url\('\.\/(art\/[^']+)'\)/g)].map((m) => m[1]);
+    expect(urls.length).toBeGreaterThanOrEqual(20);
+    for (const u of urls) expect(fs.existsSync(path.resolve(__dirname, '..', u)), u).toBe(true);
+  });
+
+  it('Christmas season: Dec 1 through Jan 1, overridable with ?xmas=on|off', () => {
+    expect(isXmasSeason(new Date(2026, 11, 1))).toBe(true);
+    expect(isXmasSeason(new Date(2026, 11, 31))).toBe(true);
+    expect(isXmasSeason(new Date(2027, 0, 1))).toBe(true);
+    expect(isXmasSeason(new Date(2027, 0, 2))).toBe(false);
+    expect(isXmasSeason(new Date(2026, 10, 30))).toBe(false);
+    expect(isXmasSeason(new Date(2026, 6, 1), '?xmas=on')).toBe(true);
+    expect(isXmasSeason(new Date(2026, 11, 24), '?xmas=off')).toBe(false);
+  });
+
+  it('sun and moon travel left to right on an arc and set behind the roofs; dawn glows only mid-transition', () => {
+    expect(skyEase(0)).toBeCloseTo(0, 3);
+    expect(skyEase(1)).toBeCloseTo(1, 3);
+    expect(skyEase(0.44)).toBeGreaterThan(0.45);
+    expect(skyEase(0.44)).toBeLessThan(0.55);
+    const geo = { hx: 150, hy: 470 };
+    const xy = (k: Keyframe) => String(k.transform).match(/-?[\d.]+/g)!.map(Number);
+    const toDay = skyKeyframes('day', geo, false);
+    const last = (a: Keyframe[]) => a[a.length - 1];
+    expect(toDay.moon[0]).toMatchObject({ opacity: 1, offset: 0 });
+    expect(xy(last(toDay.moon))[0]).toBeGreaterThan(0); // the moon sets to the right
+    expect(xy(last(toDay.moon))[1]).toBeGreaterThan(400); // below the roofs
+    expect(last(toDay.moon).opacity).toBe(0);
+    expect(xy(toDay.sun[0])[0]).toBeLessThan(0); // the sun rises from the left
+    expect(last(toDay.sun)).toMatchObject({ opacity: 1, offset: 1 });
+    const toNight = skyKeyframes('night', geo, false);
+    expect(xy(toNight.moon[0])[0]).toBeLessThan(0); // the moon rises from the left
+    expect(xy(last(toNight.sun))[0]).toBeGreaterThan(0);
+    const dawn = toDay.skyDawn.map((k) => Number(k.opacity));
+    expect(dawn[0]).toBeCloseTo(0, 5);
+    expect(dawn[dawn.length - 1]).toBeCloseTo(0, 5);
+    expect(Math.max(...dawn)).toBeGreaterThan(0.9);
+    // reduced motion: fade only, no travel
+    expect(skyKeyframes('day', geo, true).moon.every((k) => k.transform === 'none')).toBe(true);
+  });
+
+  it('a flip before the transition ends reverses the running animations instead of jumping', () => {
+    const made: { reverse: ReturnType<typeof vi.fn>; cancel: ReturnType<typeof vi.fn>; playState: string }[] = [];
+    const el = () =>
+      ({
+        animate: vi.fn(() => {
+          const a = { reverse: vi.fn(), cancel: vi.fn(), playState: 'running' };
+          made.push(a);
+          return a;
+        }),
+      }) as unknown as HTMLElement;
+    const els = { moon: el(), sun: el(), sunLow: el(), skyDawn: el(), streetDawn: el() };
+    const m = createSkyMotion(els);
+    m.go('day', 2000, false);
+    expect(made).toHaveLength(5);
+    m.go('night', 2000, false);
+    expect(made).toHaveLength(5);
+    for (const a of made) expect(a.reverse).toHaveBeenCalledTimes(1);
+    // once finished, a new flip starts fresh animations
+    for (const a of made) a.playState = 'finished';
+    m.go('day', 2000, false);
+    expect(made).toHaveLength(10);
+    m.destroy();
+  });
+
+  it('slow machines step down by measured frame rate (never up)', () => {
+    expect(tierForFps(58, 'transition')).toBeNull();
+    expect(tierForFps(18, 'transition')).toBe('lite');
+    expect(tierForFps(6, 'transition')).toBe('static');
+    expect(tierForFps(45, 'idle')).toBeNull();
+    expect(tierForFps(20, 'idle')).toBe('lite');
   });
 });
 
@@ -226,24 +336,48 @@ describe('T-125: hero markup', () => {
     expect(html).toContain('hero-title-sub');
     expect(html).toContain(`role="group" aria-label="${esc(i18n.t('landing.hero.roomLabel'))}"`);
     expect(html).toContain(`aria-label="${esc(i18n.t('landing.room.online', { n: 3 }))}"`);
-    expect(html).toMatch(/<div class="hero-street" data-lit="false" aria-hidden="true">/);
+    expect(html).toContain('<div class="hero-street" aria-hidden="true">');
+    // day/night sky behind the copy, decorative
+    expect(html).toContain('<div class="hero-sky" aria-hidden="true"');
+    expect(html).toContain('hero-moon');
+    expect(html).toContain('hero-sun');
     expect(html.match(/class="hero-rider"/g)).toHaveLength(4);
     for (const id of ['cat', 'bear', 'fox', 'bunny'] as const) {
       expect(html).toContain(`<span class="hero-rider-tag">${esc(i18n.t(`landing.cast.${id}`))}</span>`);
     }
-    for (const [text] of SIGNS) expect(html).toContain(text);
+    // the street and skyline are pre-rendered images, not inline SVG
+    expect(html).toContain('hero-st hero-st-day');
+    expect(html).toContain('hero-sl hero-sl-night');
+    // Christmas decorations are hidden outside the season
+    expect(html).not.toContain('data-xmas');
     // the mini map is decorative for screen readers; the panel is the interactive part
     expect(html).toContain('class="hero-map" aria-hidden="true"');
     // never shows the real demo room code (T-124: only a saved code is shown)
     expect(html).not.toContain('NN64S8');
   });
 
-  it('static tier: street already lit, name tags shown', () => {
+  it('static tier: name tags shown at once', () => {
     const html = renderToStaticMarkup(
       <Hero tier="static" cta={() => null} resumeCode={null} onResume={noop} />,
     );
-    expect(html).toContain('data-lit="true"');
     expect(html).toContain('data-arrived="true"');
+  });
+
+  it('Christmas season marks the hero so snow, hats and street decorations show', () => {
+    const html = renderToStaticMarkup(
+      <Hero tier="full" cta={() => null} resumeCode={null} onResume={noop} xmas />,
+    );
+    expect(html).toContain('data-xmas="true"');
+    expect(html).toContain('hero-snow hero-xmas-only');
+    expect(html.match(/class="hero-xmas-only"/g)?.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('landing root carries the sky for the page-wide day/night colors', () => {
+    const html = renderToStaticMarkup(<LandingPage onCreate={noop} onJoin={noop} resumeCode={null} onResume={noop} />);
+    expect(html).toMatch(/class="landing [^"]*" data-tier="[a-z]+" data-sky="(day|night)" data-ink="(day|night)"/);
+    expect(html).toContain('<div class="hero-sky" aria-hidden="true">');
+    // no transition on the first frame: the page opens on the right sky
+    expect(html).not.toContain('data-sky-anim');
   });
 
   it('EN copy inside the sample room', async () => {

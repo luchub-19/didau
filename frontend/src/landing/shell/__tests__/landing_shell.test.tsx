@@ -211,7 +211,9 @@ describe('T-124: cast', () => {
     expect(HOST.id).toBe('cat');
     for (const c of CAST) {
       expect(DISTRICT_CODES).toContain(c.district);
-      expect(Object.keys(c).sort()).toEqual(c.host ? ['district', 'host', 'id', 'rideColor'] : ['district', 'id', 'rideColor']);
+      expect(Object.keys(c).sort()).toEqual(
+        c.host ? ['district', 'host', 'id', 'rideColor', 'shirtColor'] : ['district', 'id', 'rideColor', 'shirtColor'],
+      );
       expect(i18n.t(`landing.cast.${c.id}`, { lng: 'vi' })).not.toContain('landing.');
       expect(i18n.t(`landing.cast.${c.id}`, { lng: 'en' })).not.toContain('landing.');
     }

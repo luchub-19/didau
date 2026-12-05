@@ -1,7 +1,13 @@
-/* Landing "Sài Gòn về đêm" (gđ11, docs/phase11/PLAN.md §4.2, §4.5). Chỉ chứa thứ Tailwind không diễn đạt gọn:
+/* Landing "Sài Gòn" (gđ11, docs/phase11/PLAN.md §4.2, §4.5). Chỉ chứa thứ Tailwind không diễn đạt gọn:
    lề an toàn, cỡ chữ display, thanh đỉnh, núm VI/EN và ngữ pháp chuyển động một lần.
-   Landing luôn tối: mọi màu lấy từ --night-* / --lamp-* (không đổi theo data-theme). Cửa sổ app bên trong
-   (T-125, T-127) tự ép token sáng. */
+   Màu landing lấy từ --night-* / --lamp-* (mặc định tối ở tokens.css); cửa sổ app bên trong (T-125, T-127) tự ép
+   token sáng.
+
+   Ngày/đêm theo theme (2026-12-04), hai thuộc tính trên .landing do useSky đặt:
+   - data-sky: trạng thái cuối của bầu trời hero; mỗi lớp tự transition opacity/transform ~2 s (hero.css, skyMotion.ts).
+   - data-ink: màu cả trang (token dưới đây + color-scheme), lật MỘT lần ở giữa màn chuyển, lúc trời đang ráng hồng.
+     Đo trên trang thật (CPU ×4): mỗi khung token đổi là ~12 000 phần tử tính lại style (~300 ms) ⇒ nội suy màu qua
+     nhiều khung làm màn chuyển còn 7 fps; lật một lần chỉ tốn một khung. */
 
 .landing {
   color-scheme: dark;
@@ -14,15 +20,17 @@
   --landing-gutter-l: max(16px, env(safe-area-inset-left, 0px));
   --landing-gutter-r: max(16px, env(safe-area-inset-right, 0px));
   --landing-top-h: 73px;
+  /* Ngày/đêm: thời lượng khớp SKY_MS (useSky.ts) */
+  --sky-t: 2000ms;
+  --sky-ease: cubic-bezier(0.55, 0, 0.3, 1);
   font-size: 16px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   scrollbar-color: rgb(var(--night-line)) rgb(var(--night));
-  transition: background-color 240ms var(--ease-out), color 240ms var(--ease-out);
 }
 
-/* Chế độ Sáng (Light / System light) cho trang giới thiệu & đăng nhập: Cool Slate + Ocean Teal */
-:root[data-theme="light"] .landing {
+/* Chế độ Sáng: Cool Slate + Ocean Teal */
+.landing[data-ink='day'] {
   color-scheme: light;
   --night: 241 245 249;
   --night-2: 255 255 255;
@@ -35,30 +43,11 @@
   --lamp-ink: 255 255 255;
   --lamp-ink-2: 204 251 241;
   --coral-on-dark: 15 118 110;
-  --house-1: 226 232 240;
-  --house-2: 203 213 225;
-  --house-3: 241 245 249;
 }
 
-@media (prefers-color-scheme: light) {
-  :root[data-theme="system"] .landing,
-  :root:not([data-theme]) .landing {
-    color-scheme: light;
-    --night: 241 245 249;
-    --night-2: 255 255 255;
-    --night-3: 232 238 246;
-    --night-line: 203 213 225;
-    --night-moon: 15 23 42;
-    --night-moon-2: 71 85 105;
-    --night-moon-3: 82 97 118;
-    --lamp: 13 133 123;
-    --lamp-ink: 255 255 255;
-    --lamp-ink-2: 204 251 241;
-    --coral-on-dark: 15 118 110;
-    --house-1: 226 232 240;
-    --house-2: 203 213 225;
-    --house-3: 241 245 249;
-  }
+/* Mức static (giảm chuyển động): đổi trời nhanh, thiên thể không bay theo cung (hero.css) */
+.landing[data-tier='static'] {
+  --sky-t: 600ms;
 }
 
 .landing ::selection {
