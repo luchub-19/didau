@@ -1,0 +1,203 @@
+/* Thẻ "vé đi chơi" xuất PNG (docs/EXPORT-CARD.md). Màu ĐỘC LẬP với giao diện app (đổi sáng/tối ngay trong modal).
+   Mọi lớp đều dùng phần tử thật (không ::before/::after) để html-to-image chép đủ khi chụp. */
+
+.tk {
+  position: relative;
+  overflow: hidden;
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+  line-height: 1.35;
+  color: var(--tk-ink);
+  -webkit-font-smoothing: antialiased;
+}
+.tk-day {
+  --tk-sky: linear-gradient(180deg, #bfe3ee 0%, #e9f1ea 46%, #f9e2c2 100%);
+  --tk-paper: #fffbf3;
+  --tk-paper2: #f7efe2;
+  --tk-ink: #17202e;
+  --tk-ink2: #5a6474;
+  --tk-rule: #e3d7c4;
+  --tk-accent: #0d857b;
+  --tk-accent-text: #0f766e;
+  --tk-on-accent: #ffffff;
+  --tk-leg: #1f6fa8;
+  --tk-ink-red: #c4202b;
+  --tk-ink-blue: #35598f;
+  --tk-chip: #eaf6f3;
+  --tk-shadow: rgba(52, 40, 20, 0.28);
+}
+.tk-night {
+  --tk-sky: radial-gradient(1.5px 1.5px at 12% 18%, #fff9 50%, #0000 51%),
+    radial-gradient(1px 1px at 33% 8%, #fff8 50%, #0000 51%), radial-gradient(1.5px 1.5px at 71% 14%, #fffa 50%, #0000 51%),
+    radial-gradient(1px 1px at 88% 30%, #fff7 50%, #0000 51%), radial-gradient(1px 1px at 52% 26%, #fff6 50%, #0000 51%),
+    radial-gradient(1.2px 1.2px at 6% 60%, #fff6 50%, #0000 51%), radial-gradient(1.2px 1.2px at 94% 70%, #fff6 50%, #0000 51%),
+    linear-gradient(180deg, #070d1c 0%, #0d1830 55%, #1d2347 100%);
+  --tk-paper: #14223b;
+  --tk-paper2: #0f1b31;
+  --tk-ink: #f1f5f9;
+  --tk-ink2: #9fb0c8;
+  --tk-rule: rgba(148, 163, 184, 0.24);
+  --tk-accent: #2dd4bf;
+  --tk-accent-text: #5eead4;
+  --tk-on-accent: #0b1628;
+  --tk-leg: #7cc4f5;
+  --tk-ink-red: #ff6f61;
+  --tk-ink-blue: #8fb3e8;
+  --tk-chip: rgba(45, 212, 191, 0.12);
+  --tk-shadow: rgba(0, 0, 0, 0.55);
+}
+
+/* ── Nền sau vé ─────────────────────────────────────────────────────────────── */
+.tk-bg { position: absolute; inset: 0; background: var(--tk-sky); }
+.tk-city { position: absolute; left: 50%; top: 8px; width: 340px; height: 210px; transform: translateX(-50%); background: center bottom / contain no-repeat; }
+.tk-street { position: absolute; left: 0; right: 0; bottom: 0; height: 118px; background: -40px bottom / auto 118px repeat-x; }
+
+/* ── Tấm vé ─────────────────────────────────────────────────────────────────── */
+.tk-wrap { position: absolute; }
+.tk-post .tk-wrap { inset: 14px; }
+.tk-story .tk-wrap { left: 26px; right: 26px; top: 84px; height: 826px; transform: rotate(-1.4deg); }
+/* Bóng ở lớp riêng không đục lỗ: lỗ đục + hai khuyết nhìn xuyên thấy nền, không thấy bóng */
+.tk-shadow { position: absolute; inset: 0; border-radius: 20px; box-shadow: 0 2px 3px rgba(0, 0, 0, 0.08), 0 12px 24px var(--tk-shadow); }
+.tk-ticket {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--tk-paper);
+  /* Hai khuyết tròn ở mép + hàng lỗ đục dọc đường xé */
+  mask: radial-gradient(circle at 0 var(--tk-perf), #0000 13px, #000 13.5px),
+    radial-gradient(circle at 100% var(--tk-perf), #0000 13px, #000 13.5px),
+    linear-gradient(#000 calc(var(--tk-perf) - 5px), #0000 0 calc(var(--tk-perf) + 5px), #000 0),
+    radial-gradient(circle at 5px 5px, #0000 2.1px, #000 2.6px) 3px calc(var(--tk-perf) - 5px) / 10px 10px repeat-x;
+  mask-composite: intersect, intersect, add, add;
+}
+.tk-stubbg { position: absolute; left: 0; right: 0; bottom: 0; top: var(--tk-perf); background: var(--tk-paper2); }
+/* Giấy: sợi + vân mây (dưới chữ), hạt in (trên chữ), ánh bóng + mép tối */
+.tk-tex { position: absolute; inset: 0; pointer-events: none; }
+.tk-tex-under { mix-blend-mode: soft-light; opacity: 0.9; }
+.tk-night .tk-tex-under { opacity: 0.75; }
+.tk-tex-over { z-index: 6; background-size: 128px 128px; mix-blend-mode: soft-light; opacity: 0.32; }
+.tk-sheen {
+  z-index: 7;
+  background: linear-gradient(118deg, #fff0 22%, #ffffff2e 38%, #fff0 52%),
+    radial-gradient(120% 80% at 50% 40%, #0000 60%, rgba(110, 80, 30, 0.1) 100%);
+  box-shadow: inset 0 0 0 1px #ffffff80;
+}
+.tk-night .tk-sheen {
+  background: linear-gradient(118deg, #fff0 22%, #ffffff0d 38%, #fff0 52%),
+    radial-gradient(120% 80% at 50% 40%, #0000 55%, rgba(0, 0, 0, 0.28) 100%);
+  box-shadow: inset 0 0 0 1px #ffffff12;
+}
+.tk-fold {
+  position: absolute; left: 0; right: 0; z-index: 1; height: 14px; top: calc(var(--tk-perf) - 7px); pointer-events: none;
+  background: linear-gradient(#0000, rgba(90, 60, 20, 0.07) 45%, rgba(255, 255, 255, 0.25) 55%, #0000);
+}
+.tk-night .tk-fold { background: linear-gradient(#0000, rgba(0, 0, 0, 0.25) 45%, rgba(255, 255, 255, 0.04) 55%, #0000); }
+.tk-guil { position: absolute; left: 0; right: 0; pointer-events: none; color: var(--tk-accent); opacity: 0.13; }
+.tk-night .tk-guil { opacity: 0.16; }
+
+/* ── Phần trên: dải phố, tiêu đề, giờ lớn, ô thông tin ─────────────────────── */
+.tk-band { position: relative; height: 58px; background-repeat: repeat-x; background-size: auto 92px; background-position: -60px -10px; }
+.tk-band-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 20px; background: linear-gradient(#0000, var(--tk-paper)); }
+.tk-pass { position: relative; padding: 10px 22px 0; }
+.tk-story .tk-pass { padding: 18px 24px 0; }
+.tk-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tk-kind { text-align: right; line-height: 1.15; }
+.tk-kind b { display: block; font-size: 12.5px; font-weight: 800; letter-spacing: 0.16em; color: var(--tk-accent-text); }
+.tk-kind span { font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; color: var(--tk-ink2); }
+.tk-title {
+  margin: 8px 0 0;
+  font-family: 'Bricolage Grotesque', 'Be Vietnam Pro', system-ui, sans-serif;
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tk-story .tk-title { margin-top: 10px; }
+
+.tk-route { display: grid; grid-template-columns: auto 1fr auto; align-items: end; gap: 10px; margin-top: 10px; }
+.tk-story .tk-route { margin-top: 12px; }
+.tk-end .tk-t { font-family: 'Bricolage Grotesque', 'Be Vietnam Pro', system-ui, sans-serif; font-weight: 800; font-size: 46px; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tk-story .tk-end .tk-t { font-size: 52px; }
+.tk-end .tk-t small { font-size: 0.4em; letter-spacing: 0; margin-left: 3px; }
+.tk-end .tk-p { margin-top: 4px; max-width: 150px; font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-story .tk-end .tk-p { font-size: 15px; max-width: 170px; }
+.tk-end.tk-r { text-align: right; }
+.tk-end.tk-r .tk-p { margin-left: auto; }
+.tk-mid { position: relative; height: 66px; min-width: 60px; display: flex; flex-direction: column; justify-content: center; align-items: center; padding-bottom: 18px; }
+.tk-dots-x { position: absolute; left: 0; right: 0; top: 24px; height: 4px; background: radial-gradient(circle, var(--tk-accent) 1.5px, #0000 1.9px) 0 0 / 7px 4px repeat-x; }
+.tk-dot-a, .tk-dot-b { position: absolute; top: 21.5px; width: 9px; height: 9px; border-radius: 50%; }
+.tk-dot-a { left: -2px; background: var(--tk-accent); }
+.tk-dot-b { right: -2px; background: var(--tk-paper); border: 2.5px solid var(--tk-accent); box-sizing: border-box; }
+.tk-mid svg { position: relative; width: 30px; height: 30px; margin-top: -6px; padding: 0 4px; box-sizing: content-box; color: var(--tk-accent); background: var(--tk-paper); }
+.tk-cap { position: absolute; bottom: 0; font-size: 11.5px; font-weight: 700; color: var(--tk-ink2); white-space: nowrap; }
+
+.tk-grid { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; column-gap: 22px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--tk-rule); }
+.tk-story .tk-grid { column-gap: 18px; }
+.tk-l { font-size: 9.5px; font-weight: 800; letter-spacing: 0.14em; color: var(--tk-ink2); text-transform: uppercase; }
+.tk-v { max-width: 112px; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-story .tk-v { font-size: 15px; }
+
+/* ── Con dấu: vắt qua đường xé ở góc phải ──────────────────────────────────── */
+.tk-stamp { position: absolute; z-index: 5; width: 116px; height: 116px; right: 10px; top: calc(var(--tk-perf) - 60px); transform: rotate(-14deg); color: var(--tk-ink-red); mix-blend-mode: multiply; opacity: 0.92; pointer-events: none; }
+.tk-night .tk-stamp { mix-blend-mode: screen; opacity: 0.9; }
+.tk-stamp.tk-draft { color: var(--tk-ink-blue); transform: rotate(9deg); }
+.tk-stamp svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.tk-story .tk-stamp { width: 124px; height: 124px; right: 10px; top: calc(var(--tk-perf) - 18px); }
+
+/* ── Cuống vé ───────────────────────────────────────────────────────────────── */
+.tk-stub { position: absolute; left: 0; right: 0; bottom: 0; top: var(--tk-perf); padding: 18px 22px 16px; display: grid; grid-template-columns: minmax(0, 1fr) 168px; gap: 16px; }
+.tk-story .tk-stub { display: block; padding: 16px 24px; }
+.tk-lab { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 9.5px; font-weight: 800; letter-spacing: 0.16em; color: var(--tk-ink2); text-transform: uppercase; }
+
+.tk-stops { list-style: none; margin: 0; padding: 0; }
+.tk-stop { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 9px; }
+/* Đường chấm nối số này tới số sau: chạy hết chiều cao khối điểm, nối tiếp vào hàng chặng */
+.tk-join { position: absolute; left: 10px; top: 27px; bottom: 0; width: 4px; background: radial-gradient(circle, var(--tk-accent) 1.5px, #0000 1.9px) 0 1px / 4px 7px repeat-y; }
+.tk-n { position: relative; z-index: 1; width: 24px; height: 24px; margin-top: 1px; border-radius: 50%; background: var(--tk-accent); color: var(--tk-on-accent); font-size: 13px; font-weight: 800; line-height: 24px; text-align: center; box-shadow: 0 0 0 3px var(--tk-paper2); }
+.tk-tm { font-size: 13px; font-weight: 800; line-height: 18px; color: var(--tk-accent-text); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+.tk-nm { font-size: 17px; font-weight: 800; line-height: 22px; letter-spacing: -0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-ad { font-size: 12.5px; line-height: 17px; color: var(--tk-ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-nt { display: flex; align-items: center; gap: 5px; width: fit-content; max-width: 100%; margin-top: 4px; padding: 1px 7px; border-radius: 6px; background: var(--tk-chip); color: var(--tk-ink); font-size: 12px; font-weight: 600; line-height: 19px; white-space: nowrap; overflow: hidden; }
+.tk-nt span { overflow: hidden; text-overflow: ellipsis; }
+.tk-nt svg { flex: none; width: 12px; height: 12px; color: var(--tk-accent-text); }
+.tk-compact .tk-nt, .tk-tight .tk-nt, .tk-tight .tk-ad { display: none; }
+.tk-leg { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 9px; align-items: center; height: 24px; }
+.tk-story .tk-leg { height: 21px; }
+.tk-rail { justify-self: center; width: 4px; height: 100%; background: radial-gradient(circle, var(--tk-accent) 1.5px, #0000 1.9px) 0 1px / 4px 7px repeat-y; }
+.tk-lg { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--tk-leg); white-space: nowrap; overflow: hidden; }
+.tk-lg svg { flex: none; width: 15px; height: 15px; }
+.tk-more { margin: 6px 0 0 33px; font-size: 12.5px; font-weight: 700; color: var(--tk-accent-text); }
+
+.tk-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.tk-side.tk-nomap { padding-top: 64px; }
+.tk-map { overflow: hidden; border-radius: 12px; border: 1px solid var(--tk-rule); background: var(--tk-paper); }
+.tk-map img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tk-sketch { display: block; width: 100%; height: 100%; }
+
+.tk-pax { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 8px; }
+.tk-story .tk-pax { grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.tk-px { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tk-story .tk-px { flex-direction: column; gap: 3px; text-align: center; }
+.tk-avw { position: relative; flex: none; display: block; line-height: 0; }
+.tk-avw img { width: 24px; height: 24px; border-radius: 50%; background: var(--tk-paper); border: 1.5px solid var(--tk-rule); }
+.tk-story .tk-avw img { width: 28px; height: 28px; }
+.tk-crown { position: absolute; right: -5px; top: -5px; width: 14px; height: 14px; border-radius: 50%; background: var(--tk-ink-red); color: #fff; font-size: 9px; font-weight: 800; font-style: normal; line-height: 14px; text-align: center; box-shadow: 0 0 0 1.5px var(--tk-paper2); }
+.tk-pn { font-size: 12.5px; font-weight: 700; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-story .tk-pn { max-width: 72px; font-size: 13.5px; }
+.tk-seat { display: block; font-size: 9.5px; font-weight: 800; letter-spacing: 0.1em; color: var(--tk-ink2); white-space: nowrap; }
+.tk-pmore { display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: var(--tk-ink2); }
+
+.tk-qrrow { display: flex; align-items: center; gap: 9px; margin-top: auto; }
+.tk-qr { flex: none; width: 58px; height: 58px; padding: 4px; border-radius: 7px; background: #fff; color: #0f172a; }
+.tk-qr svg { display: block; width: 100%; height: 100%; }
+.tk-qrtx { font-size: 11px; font-weight: 600; line-height: 1.3; color: var(--tk-ink2); }
+.tk-qrtx b { display: block; font-size: 12.5px; font-weight: 800; color: var(--tk-ink); }
+
+.tk-maprow { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; align-items: stretch; height: 124px; margin-bottom: 12px; }
+.tk-qrcol { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; font-size: 11px; font-weight: 600; line-height: 1.25; color: var(--tk-ink2); }
+.tk-qrcol b { display: block; font-size: 12px; font-weight: 800; color: var(--tk-ink); }
+.tk-qrcol .tk-qr { width: 84px; height: 84px; }
+.tk-bottom { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--tk-rule); }

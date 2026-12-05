@@ -1,4 +1,5 @@
-// Modal "Xuất kế hoạch" (DESIGN gđ6 §5): tab Ảnh (thẻ PNG) · tab Văn bản (emoji) + hàng chung .ics / gửi link.
+// Modal "Xuất kế hoạch" (docs/EXPORT-CARD.md): tab Ảnh (vé PNG, chat 4:5 / story 9:16, sáng / tối) · tab Văn bản
+// (emoji) + hàng chung .ics / gửi link.
 // Chunk lười: chỉ tải khi bấm nút ở chân cột Kế hoạch. Lỗi dựng ảnh chỉ làm tab Ảnh báo lỗi, các dạng khác vẫn dùng được.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -13,13 +14,15 @@ import { CalendarBlank, Copy, Moon, ShareNetwork, Sun } from '../../components/u
 import { buildInviteUrl, copyText } from '../../components/room/shareRoom';
 import { RoomShareDialog } from '../../components/room/RoomShareDialog';
 import { useLanguage } from '../../i18n/useLanguage';
-import { curatedPhotos, findCurated, loadCurated } from '../../room/curated';
 import { buildScheduleIcs, downloadIcs, icsFileName, type IcsLeg } from '../reveal/actions';
-import { CARD_MAP_H, CARD_MAP_W, MAX_CARD_STOPS, TripCard, type CardPalette } from './TripCard';
+import { TripCard, type CardPalette } from './TripCard';
+import type { CardFormat } from './ticketCopy';
+import { CARD_SIZE, mapSpec, maxStopsFor } from './ticketLayout';
 import { cardFileName, renderCardPng } from './exportCard';
 import { buildPlanText, legLine, limitList, sortPlanItems } from './planText';
 import type { PlanFeasibility, PlanLeg } from './planText';
 import { renderRouteMapSnapshot, type RouteMapStop } from './routeMapSnapshot';
+import { qrPath } from './qr';
 
 export interface ExportPlanModalProps {
   isOpen: boolean;
@@ -66,21 +69,22 @@ export const ExportPlanModal: React.FC<ExportPlanModalProps> = ({
   const { lang } = useLanguage();
   const [tab, setTab] = useState<Tab>('image');
   const [palette, setPalette] = useState<CardPalette>('light');
+  const [format, setFormat] = useState<CardFormat>('post');
   const [state, setState] = useState<RenderState>('rendering');
   const [blob, setBlob] = useState<Blob | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [photo, setPhoto] = useState<string | null>(null);
   const [mapImage, setMapImage] = useState<string | null>(null);
   const [mapReadyKey, setMapReadyKey] = useState<string>('');
   const cardRef = useRef<HTMLDivElement>(null);
 
   const url = buildInviteUrl(room.id, room.code);
+  const qr = useMemo(() => qrPath(url), [url]);
   const sorted = useMemo(() => sortPlanItems(items), [items]);
 
-  // Danh sách điểm có toạ độ hiện trên thẻ (tối đa MAX_CARD_STOPS) để dựng bản đồ nền light/dark
+  // Danh sách điểm có toạ độ hiện trên vé (tối đa MAX_STOPS của khung) để dựng bản đồ nền light/dark
   const mapStops = useMemo<RouteMapStop[]>(() => {
     const placeOf = new Map(places.map((p) => [p.id, p]));
-    const { shown } = limitList(sorted, MAX_CARD_STOPS);
+    const { shown } = limitList(sorted, maxStopsFor(format, room.title));
     const out: RouteMapStop[] = [];
     shown.forEach((item, index) => {
       const p = placeOf.get(item.place_id);
@@ -89,22 +93,23 @@ export const ExportPlanModal: React.FC<ExportPlanModalProps> = ({
       }
     });
     return out;
-  }, [sorted, places]);
+  }, [sorted, places, format, room.title]);
+  const spec = useMemo(() => mapSpec(format, sorted.length > 1), [format, sorted.length]);
 
   const mapRequestKey = useMemo(
-    () => `${palette}|${mapStops.map((s) => `${s.index}:${s.lat.toFixed(4)},${s.lng.toFixed(4)}`).join(';')}`,
-    [palette, mapStops],
+    () => `${palette}|${format}|${mapStops.map((s) => `${s.index}:${s.lat.toFixed(4)},${s.lng.toFixed(4)}`).join(';')}`,
+    [palette, format, mapStops],
   );
 
   useEffect(() => {
     if (!isOpen) return;
-    if (mapStops.length < 2) {
+    if (mapStops.length < 1) {
       setMapImage(null);
       setMapReadyKey(mapRequestKey);
       return;
     }
     let alive = true;
-    renderRouteMapSnapshot(mapStops, palette, CARD_MAP_W, CARD_MAP_H)
+    renderRouteMapSnapshot(mapStops, palette, spec)
       .then((img) => {
         if (!alive) return;
         setMapImage(img);
@@ -118,30 +123,9 @@ export const ExportPlanModal: React.FC<ExportPlanModalProps> = ({
     return () => {
       alive = false;
     };
-  }, [isOpen, mapStops, palette, mapRequestKey]);
+  }, [isOpen, mapStops, palette, spec, mapRequestKey]);
 
-  // Ảnh tuyển chọn cho điểm đầu (nếu quán khớp bộ tuyển chọn)
-  const firstPlace = places.find((p) => p.id === sorted[0]?.place_id);
-  useEffect(() => {
-    if (!isOpen || !firstPlace) {
-      setPhoto(null);
-      return;
-    }
-    let alive = true;
-    loadCurated()
-      .then((data) => {
-        if (!alive) return;
-        const entry = findCurated(firstPlace, data);
-        const cover = entry ? curatedPhotos(entry, data)[0] : undefined;
-        setPhoto(cover?.thumb ?? null);
-      })
-      .catch(() => alive && setPhoto(null));
-    return () => {
-      alive = false;
-    };
-  }, [isOpen, firstPlace]);
-
-  // Dựng lại PNG khi mở, đổi palette/ngôn ngữ/dữ liệu. Đợi bản đồ nền dựng xong để chụp 1 lần sắc nét.
+  // Dựng lại PNG khi mở, đổi khung/palette/ngôn ngữ/dữ liệu. Đợi bản đồ nền dựng xong để chụp 1 lần sắc nét.
   useEffect(() => {
     if (!isOpen) return;
     if (mapReadyKey !== mapRequestKey) {
@@ -153,7 +137,7 @@ export const ExportPlanModal: React.FC<ExportPlanModalProps> = ({
     const timer = setTimeout(() => {
       const node = cardRef.current;
       if (!node) return;
-      renderCardPng(node)
+      renderCardPng(node, format)
         .then((png) => {
           if (!alive) return;
           setBlob(png);
@@ -171,7 +155,7 @@ export const ExportPlanModal: React.FC<ExportPlanModalProps> = ({
       alive = false;
       clearTimeout(timer);
     };
-  }, [isOpen, palette, lang, items, members, places, photo, mapImage, mapReadyKey, mapRequestKey, legs, feasibility, room.title, t]);
+  }, [isOpen, palette, format, lang, items, members, places, mapImage, mapReadyKey, mapRequestKey, legs, room.title, room.status, t]);
 
   useEffect(() => {
     if (!blob) {
@@ -183,7 +167,7 @@ export const ExportPlanModal: React.FC<ExportPlanModalProps> = ({
     return () => URL.revokeObjectURL(href);
   }, [blob]);
 
-  const fileName = cardFileName(room.code);
+  const fileName = cardFileName(room.code, format);
   const file = useMemo(() => (blob ? new File([blob], fileName, { type: 'image/png' }) : null), [blob, fileName]);
 
   const planText = useMemo(
@@ -249,6 +233,19 @@ export const ExportPlanModal: React.FC<ExportPlanModalProps> = ({
           {tab === 'image' ? (
             <div className="space-y-3" role="tabpanel">
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-line/70 bg-surface-2/60 px-3 py-2">
+                <span className="text-caption font-semibold text-ink-2">{t('export.format.label')}</span>
+                <Segmented<CardFormat>
+                  size="sm"
+                  aria-label={t('export.format.label')}
+                  value={format}
+                  onChange={setFormat}
+                  options={[
+                    { value: 'post', label: t('export.format.post') },
+                    { value: 'story', label: t('export.format.story') },
+                  ]}
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-line/70 bg-surface-2/60 px-3 py-2">
                 <div className="flex items-center gap-1.5 text-caption font-semibold text-ink-2">
                   {palette === 'light' ? (
                     <Sun size={15} weight="duotone" className="text-amber-500" aria-hidden="true" />
@@ -268,10 +265,10 @@ export const ExportPlanModal: React.FC<ExportPlanModalProps> = ({
                   ]}
                 />
               </div>
-              {/* Khung cố định tỉ lệ 4:5 → dựng xong không nhảy bố cục */}
+              {/* Khung cố định theo tỉ lệ đang chọn → dựng xong không nhảy bố cục */}
               <div
                 className="relative mx-auto overflow-hidden rounded-card bg-surface-2"
-                style={{ aspectRatio: '4 / 5', height: 'min(44vh, 540px)' }}
+                style={{ aspectRatio: `${CARD_SIZE[format].width} / ${CARD_SIZE[format].height}`, height: 'min(48vh, 560px)' }}
                 data-testid="export-preview"
               >
                 {previewUrl && state !== 'rendering' ? (
@@ -332,7 +329,7 @@ export const ExportPlanModal: React.FC<ExportPlanModalProps> = ({
       {isOpen &&
         typeof document !== 'undefined' &&
         createPortal(
-          // Thẻ thật nằm ngoài màn hình ở kích thước gốc 540×675; người dùng chỉ thấy ảnh PNG đã dựng
+          // Vé thật nằm ngoài màn hình ở kích thước gốc (540×675 / 540×960); người dùng chỉ thấy ảnh PNG đã dựng
           <div aria-hidden="true" style={{ position: 'fixed', left: -10000, top: 0, pointerEvents: 'none' }}>
             <TripCard
               ref={cardRef}
@@ -342,10 +339,10 @@ export const ExportPlanModal: React.FC<ExportPlanModalProps> = ({
               members={members}
               palette={palette}
               lang={lang}
-              photo={photo}
+              format={format}
+              qr={qr}
               mapImage={mapImage}
               legs={legs}
-              feasibility={feasibility}
             />
           </div>,
           document.body,

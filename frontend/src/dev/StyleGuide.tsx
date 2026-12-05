@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -46,7 +46,8 @@ import {
   type MotionTier,
 } from '../motion';
 import { Wordmark } from '../components/shell/Wordmark';
-import { TripCard } from '../stage/card/TripCard';
+// Vé xuất ảnh nạp lười: App import tĩnh trang này, nạp thẳng sẽ kéo CSS + ảnh giấy của vé vào bundle chính
+const TripCard = lazy(() => import('../stage/card/TripCard').then((m) => ({ default: m.TripCard })));
 import { mockGuestMember, mockHostMember, mockPlaces, mockRoom, mockScheduleItems } from '../mocks/mockData';
 
 interface ColorSwatchProps {
@@ -471,20 +472,22 @@ export const StyleGuide: React.FC = () => {
           </div>
         </div>
 
-        {/* T-98: chân thẻ PNG có wordmark — xem cả hai palette */}
-        <div data-testid="styleguide-trip-cards" className="flex flex-wrap gap-4 my-6">
-          {(['light', 'dark'] as const).map((palette) => (
-            <TripCard
-              key={palette}
-              room={mockRoom}
-              items={mockScheduleItems}
-              places={mockPlaces}
-              members={[mockHostMember, mockGuestMember]}
-              palette={palette}
-              lang="vi"
-            />
-          ))}
-        </div>
+        {/* Vé xuất ảnh (docs/EXPORT-CARD.md) — xem cả hai palette */}
+        <Suspense fallback={null}>
+          <div data-testid="styleguide-trip-cards" className="flex flex-wrap gap-4 my-6">
+            {(['light', 'dark'] as const).map((palette) => (
+              <TripCard
+                key={palette}
+                room={mockRoom}
+                items={mockScheduleItems}
+                places={mockPlaces}
+                members={[mockHostMember, mockGuestMember]}
+                palette={palette}
+                lang="vi"
+              />
+            ))}
+          </div>
+        </Suspense>
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
           <div className="p-3 rounded-field bg-surface-2 border border-line">
             <span className="text-caption text-ink-3 block mb-1">common (hành động mẫu)</span>

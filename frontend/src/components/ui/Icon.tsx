@@ -82,6 +82,8 @@ export {
 
   // Dải di chuyển trên lịch (T-90)
   Moped,
+  // Ghi chú của mục trên vé xuất ảnh
+  NotePencil,
 
   // Công cụ chọn hộ
   DiceFive,

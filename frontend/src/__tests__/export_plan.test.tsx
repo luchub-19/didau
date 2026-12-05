@@ -16,6 +16,7 @@ import {
 } from '../stage/card/planText';
 import { cardFileName } from '../stage/card/exportCard';
 import { MAX_CARD_STOPS, TripCard } from '../stage/card/TripCard';
+import { qrPath } from '../stage/card/qr';
 import { buildScheduleIcs } from '../stage/reveal/actions';
 import type { Member, ScheduleItem } from '../types';
 
@@ -103,7 +104,7 @@ describe('T-82: routeSketch', () => {
 describe('T-82: cắt danh sách, tên tệp, địa chỉ', () => {
   it('limitList', () => {
     expect(limitList([1, 2, 3], 6)).toEqual({ shown: [1, 2, 3], extra: 0 });
-    expect(limitList([1, 2, 3, 4, 5, 6, 7, 8], MAX_CARD_STOPS)).toEqual({ shown: [1, 2, 3, 4, 5, 6], extra: 2 });
+    expect(limitList([1, 2, 3, 4, 5, 6, 7, 8], 6)).toEqual({ shown: [1, 2, 3, 4, 5, 6], extra: 2 });
     expect(limitList([], 6)).toEqual({ shown: [], extra: 0 });
   });
 
@@ -190,7 +191,7 @@ describe('T-82: planText', () => {
   });
 });
 
-describe('T-82: TripCard markup tĩnh', () => {
+describe('Vé đi chơi: TripCard markup tĩnh', () => {
   const render = (over: Partial<Parameters<typeof TripCard>[0]> = {}) =>
     renderToStaticMarkup(
       <TripCard
@@ -200,25 +201,30 @@ describe('T-82: TripCard markup tĩnh', () => {
         members={members(2)}
         palette="light"
         lang="vi"
+        qr={qrPath(URL_ROOM)}
         {...over}
       />,
     );
 
-  it('kích thước 540×675 và palette theo prop', () => {
+  it('khung chat 540×675 mặc định, story 540×960; palette theo prop', () => {
     const html = render();
     expect(html).toMatch(/data-palette="light"/);
+    expect(html).toMatch(/data-format="post"/);
     expect(html).toMatch(/width:540px;height:675px/);
-    expect(render({ palette: 'dark' })).toMatch(/data-palette="dark"/);
-    expect(render({ palette: 'dark' })).toContain('--c-paper:15 23 42');
+    expect(render({ format: 'story' })).toMatch(/width:540px;height:960px/);
+    expect(render({ palette: 'dark' })).toMatch(/tk-night/);
   });
 
-  it('VI: tên buổi, ngày, giờ bắt đầu, ẩn mã phòng & danh sách user, có phác thảo hoặc ảnh bản đồ', () => {
+  it('VI: tên buổi, giờ đầu–cuối cỡ lớn, nhãn vé, ô chơi chữ, QR, dấu bản nháp', () => {
     const html = render();
     expect(html).toContain('Tối thứ Bảy');
-    expect(html).toContain('Thứ Bảy (07/11/2026)');
+    expect(html).toContain('THẺ LÊN XE');
+    expect(html).toContain('CHUYẾN TRP ABC123');
+    expect(html).toContain('T7 · 07/11');
     expect(html).toContain('19:10'); // giờ bắt đầu điểm thứ hai
-    expect(html).not.toContain('Mã phòng ABC123');
-    expect(html).not.toContain('trip-card-members');
+    expect(html).toContain('Bụng đói'); // quán đầu là FOOD
+    expect(html).toContain('data-testid="trip-card-qr"');
+    expect(html).toContain('BẢN NHÁP'); // phòng mock chưa chốt
     expect(html).toContain('aria-label="Tripper"');
     expect(html).toContain('data-testid="trip-card-sketch"');
     expect(html).not.toContain('trip-card-more');
@@ -226,33 +232,57 @@ describe('T-82: TripCard markup tĩnh', () => {
     const withMap = render({ mapImage: 'data:image/png;base64,abc' });
     expect(withMap).toContain('data-testid="trip-card-map"');
     expect(withMap).not.toContain('data-testid="trip-card-sketch"');
+    expect(render({ qr: null })).not.toContain('trip-card-qr');
   });
 
-  it('EN: giờ 12h, ẩn mã phòng trên ảnh', async () => {
+  it('phòng đã chốt → dấu ĐÃ CHỐT kèm ngày', () => {
+    const html = render({ room: { ...room, status: 'FINALIZED' } });
+    expect(html).toContain('ĐÃ CHỐT');
+    expect(html).toContain('07·11·2026');
+    expect(html).toContain('data-done="true"');
+  });
+
+  it('EN: giờ 12h tách hậu tố, nhãn tiếng Anh', async () => {
     await i18n.changeLanguage('en');
     const html = render({ lang: 'en' });
-    expect(html).toContain('Saturday (Nov 7, 2026)');
+    expect(html).toContain('BOARDING PASS');
+    expect(html).toContain('Sat · Nov 7');
     expect(html).toContain('7:10 PM');
-    expect(html).not.toContain('Room code ABC123');
+    expect(html).toContain('<small>PM</small>');
+    expect(html).not.toContain('THẺ LÊN XE');
   });
 
-  it('hơn 6 điểm: chỉ 6 hàng + "+N điểm nữa"; một điểm → không có phác thảo', () => {
+  it('nhiều điểm: tối đa MAX_CARD_STOPS + "+N điểm nữa"; một điểm → không phác thảo, "Về nhà"', () => {
     const html = render({ items: items(9), places: places(9), members: members(12) });
-    expect(html.match(/<li /g)).toHaveLength(MAX_CARD_STOPS);
-    expect(html).toContain('+3 điểm nữa');
-    expect(html).not.toContain('trip-card-members');
+    expect(html.match(/class="tk-stop"/g)).toHaveLength(MAX_CARD_STOPS);
+    expect(html).toContain(`+${9 - MAX_CARD_STOPS} điểm nữa`);
+    expect(html).toContain('tk-tight');
     const one = render({ items: items(1), places: places(1) });
     expect(one).not.toContain('trip-card-sketch');
+    expect(one).toContain('Về nhà');
+    expect(one).toContain('1 điểm · ở lì');
   });
 
-  it('có legs: dòng chặng và "Còn dư"; thiếu thì bỏ', () => {
-    const withLegs = render({
-      legs: [{ fromId: 'it-0', toId: 'it-1', minutes: 12, km: 3.2 }],
-      feasibility: { spareMinutes: 65 },
-    });
+  it('hành khách: ghế theo thứ tự vào phòng, ★ cho host, quá 6 người → "+N"', () => {
+    const ms = [
+      { ...member(0), joined_at: '2026-11-02T00:00:00Z' },
+      { ...member(1), role: 'HOST' as const, joined_at: '2026-11-01T00:00:00Z' },
+    ];
+    const html = render({ members: ms });
+    expect(html.indexOf('Bạn 1')).toBeLessThan(html.indexOf('Bạn 0'));
+    expect(html).toContain('GHẾ A1');
+    expect(html).toContain('Nhà Bạn 1'); // ô CỔNG = nhà host
+    expect(html.match(/tk-crown/g)).toHaveLength(1);
+    expect(render({ members: members(9) })).toContain('+4');
+  });
+
+  it('có legs: dòng chặng + tổng phút đi xe; thiếu thì chỉ số điểm', () => {
+    const withLegs = render({ legs: [{ fromId: 'it-0', toId: 'it-1', minutes: 12, km: 3.2 }] });
     expect(withLegs).toContain('~12′ · 3,2 km');
-    expect(withLegs).toContain('Còn dư 65′ dự phòng');
-    expect(render()).not.toContain('Còn dư');
+    expect(withLegs).toContain('3 điểm · 12′ đi xe');
+    const plain = render();
+    expect(plain).not.toContain('trip-card-leg');
+    expect(plain).toContain('3 điểm');
   });
 });
 

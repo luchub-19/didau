@@ -1,4 +1,4 @@
-// Dựng thẻ chuyến đi thành PNG (DESIGN gđ6 §5). `html-to-image` chỉ được import động ở trong hàm → nằm chunk riêng,
+// Dựng thẻ "vé đi chơi" thành PNG (docs/EXPORT-CARD.md). `html-to-image` chỉ được import động ở trong hàm → nằm chunk riêng,
 // entry bundle không chứa nó. Phần thuần (tên tệp, kích thước) test được không cần DOM.
 import bricolageLatin800 from '@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-800-normal.woff2?url';
 import bricolageVi800 from '@fontsource/bricolage-grotesque/files/bricolage-grotesque-vietnamese-800-normal.woff2?url';
@@ -8,19 +8,23 @@ import bvpLatin600 from '@fontsource/be-vietnam-pro/files/be-vietnam-pro-latin-6
 import bvpVi600 from '@fontsource/be-vietnam-pro/files/be-vietnam-pro-vietnamese-600-normal.woff2?url';
 import bvpLatin700 from '@fontsource/be-vietnam-pro/files/be-vietnam-pro-latin-700-normal.woff2?url';
 import bvpVi700 from '@fontsource/be-vietnam-pro/files/be-vietnam-pro-vietnamese-700-normal.woff2?url';
+import bvpLatin800 from '@fontsource/be-vietnam-pro/files/be-vietnam-pro-latin-800-normal.woff2?url';
+import bvpVi800 from '@fontsource/be-vietnam-pro/files/be-vietnam-pro-vietnamese-800-normal.woff2?url';
+import type { CardFormat } from './ticketCopy';
+import { CARD_SIZE } from './ticketLayout';
 
-/** Kích thước dựng (CSS px); xuất 1080×1350 nhờ `pixelRatio: 2`. */
-export const CARD_WIDTH = 540;
-export const CARD_HEIGHT = 675;
+/** Kích thước dựng khung chat (CSS px); xuất ×2 = 1080×1350. Story xem `CARD_SIZE.story` (1080×1920). */
+export const CARD_WIDTH = CARD_SIZE.post.width;
+export const CARD_HEIGHT = CARD_SIZE.post.height;
 export const CARD_PIXEL_RATIO = 2;
 
-/** `tripper-<mã phòng>.png`, mã phòng chỉ giữ chữ-số. */
-export function cardFileName(code: string): string {
+/** `tripper-<mã phòng>.png` (story: `tripper-<mã>-story.png`), mã phòng chỉ giữ chữ-số. */
+export function cardFileName(code: string, format: CardFormat = 'post'): string {
   const slug = code
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '')
     .slice(0, 12);
-  return `tripper-${slug || 'plan'}.png`;
+  return `tripper-${slug || 'plan'}${format === 'story' ? '-story' : ''}.png`;
 }
 
 const LATIN_RANGE =
@@ -45,6 +49,8 @@ const FACES: FontFace[] = [
   { family: 'Be Vietnam Pro', weight: 600, url: bvpVi600, range: VI_RANGE },
   { family: 'Be Vietnam Pro', weight: 700, url: bvpLatin700, range: LATIN_RANGE },
   { family: 'Be Vietnam Pro', weight: 700, url: bvpVi700, range: VI_RANGE },
+  { family: 'Be Vietnam Pro', weight: 800, url: bvpLatin800, range: LATIN_RANGE },
+  { family: 'Be Vietnam Pro', weight: 800, url: bvpVi800, range: VI_RANGE },
 ];
 
 function blobToDataUrl(blob: Blob): Promise<string> {
@@ -88,6 +94,7 @@ async function waitForAssets(node: HTMLElement): Promise<void> {
     await Promise.all([
       document.fonts.load("800 32px 'Bricolage Grotesque'", sample).catch(() => []),
       document.fonts.load("600 16px 'Be Vietnam Pro'", sample).catch(() => []),
+      document.fonts.load("800 16px 'Be Vietnam Pro'", sample).catch(() => []),
     ]);
     await document.fonts.ready;
   }
@@ -95,15 +102,15 @@ async function waitForAssets(node: HTMLElement): Promise<void> {
   await Promise.all(imgs.map((img) => img.decode().catch(() => undefined)));
 }
 
-/** Chụp `node` (đã có kích thước 540×675) ra PNG 1080×1350. Ném lỗi khi dựng hỏng — nơi gọi báo toast. */
-export async function renderCardPng(node: HTMLElement): Promise<Blob> {
+/** Chụp `node` (540×675 hoặc 540×960) ra PNG ×2. Ném lỗi khi dựng hỏng — nơi gọi báo toast. */
+export async function renderCardPng(node: HTMLElement, format: CardFormat = 'post'): Promise<Blob> {
   await waitForAssets(node);
   const [{ toBlob }, fontEmbedCSS] = await Promise.all([import('html-to-image'), embeddedFontCss()]);
   const options = {
     pixelRatio: CARD_PIXEL_RATIO,
     cacheBust: true,
-    width: CARD_WIDTH,
-    height: CARD_HEIGHT,
+    width: CARD_SIZE[format].width,
+    height: CARD_SIZE[format].height,
     fontEmbedCSS,
   };
   if (isWebKit()) await toBlob(node, options); // lần khởi động, bỏ kết quả
