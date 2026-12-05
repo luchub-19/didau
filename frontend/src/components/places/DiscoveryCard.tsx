@@ -6,7 +6,7 @@ import { Avatar } from '../ui/Avatar';
 import { Check, Plus } from '../ui/Icon';
 import { useLiveVenuePhoto } from '../../hooks/useVenuePhoto';
 import { useMapThumb } from '../../room/mapThumb';
-import { mapThumbTarget } from '../../room/placeView';
+import { cardPhotoSrc, mapThumbTarget } from '../../room/placeView';
 
 /** Ô ảnh 4:3 của thẻ 200 px. */
 const CARD_THUMB_SIZE = { width: 200, height: 150 };
@@ -67,7 +67,8 @@ export const DiscoveryCard: React.FC<DiscoveryCardProps> = ({
   const livePhoto = useLiveVenuePhoto(name, !thumb, city);
   const resolvedPhoto = thumb ?? livePhoto.url;
   const mapThumb = useMapThumb(mapThumbTarget(resolvedPhoto, category, lat, lng), CARD_THUMB_SIZE);
-  const src = resolvedPhoto ?? mapThumb.src;
+  // Ảnh Wikimedia tra trực tiếp: tải bậc 330 px thay vì ~960 px (nhẹ ~6×, máy yếu/mạng chậm hiện nhanh hơn)
+  const src = resolvedPhoto ? cardPhotoSrc(resolvedPhoto) : mapThumb.src;
 
   return (
     <div

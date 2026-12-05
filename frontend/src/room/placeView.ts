@@ -128,6 +128,21 @@ export function mapThumbTarget(
   return { lat, lng, category };
 }
 
+/** Bậc chuẩn của Wikimedia vừa ô 200 px (~1,65× mật độ điểm ảnh); cỡ lẻ (vd. 320) bị trả 400. */
+const CARD_WIKIMEDIA_WIDTH = 330;
+const WIKIMEDIA_THUMB = /^(https:\/\/(?:upload|thumb)\.wikimedia\.org\/.+\/thumb\/.+\/)(\d+)px-([^/?#]+)((?:[?#].*)?)$/;
+
+/**
+ * Ảnh tra trực tiếp (`/pois/photo`) là bản thu nhỏ Wikimedia ~960 px (API làm tròn 640 lên bậc 960), 200–370 KB/ảnh
+ * — thẻ 200 px chỉ cần bậc 330 (~30–50 KB). Chỉ thu nhỏ URL đã là ảnh thu nhỏ rộng hơn 330 (gốc chắc chắn đủ rộng);
+ * ảnh gốc / ảnh tĩnh trong repo (đã 320×240 WebP) giữ nguyên.
+ */
+export function cardPhotoSrc(url: string): string {
+  const m = WIKIMEDIA_THUMB.exec(url);
+  if (!m || Number(m[2]) <= CARD_WIKIMEDIA_WIDTH) return url;
+  return `${m[1]}${CARD_WIKIMEDIA_WIDTH}px-${m[3]}${m[4]}`;
+}
+
 /**
  * Ảnh thu nhỏ theo thứ tự tầng (PLAN gđ10 §4.1): ảnh tuyển chọn (T-71 nối, dữ liệu T-70) khi `loadCurated()` đã xong và
  * quán khớp + có ảnh → ảnh nguồn mở của đúng quán (T-119, theo `external_id`, nạp cùng bộ tuyển chọn) → ảnh đại diện thương hiệu (T-118, theo `brand_key` hoặc tên) → ảnh minh hoạ theo món (`dishes/`) → bản đồ thu nhỏ

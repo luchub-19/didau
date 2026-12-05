@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect } from 'vitest';
 import { addTargetFor, popoverPosition, railMask } from '../room/discoveryAdd';
 import { DiscoveryCard } from '../components/places/DiscoveryCard';
+import { cardPhotoSrc } from '../room/placeView';
 import { ActivityTargetPicker } from '../components/activities/ActivityTargetPicker';
 
 // Ô chữ nhật màn hình: khung chứa (cột) bắt đầu ở x=100, y=50, rộng 400
@@ -97,5 +98,27 @@ describe('ActivityTargetPicker size="lg" bare', () => {
     expect(html).toContain('min-h-[36px]');
     expect(html).toContain('h-10');
     expect(html).not.toContain('rounded-card border');
+  });
+});
+
+describe('cardPhotoSrc — thẻ gợi ý tải ảnh Wikimedia bậc 330 px thay vì ~960 px', () => {
+  const thumb = (w: number, host = 'thumb') =>
+    `https://${host}.wikimedia.org/wikipedia/commons/thumb/1/1a/Beef_Pho.jpg/${w}px-Beef_Pho.jpg`;
+  it('bản thu nhỏ rộng hơn 330 → 330, giữ query', () => {
+    expect(cardPhotoSrc(`${thumb(960)}?utm_source=x&a=1`)).toBe(`${thumb(330)}?utm_source=x&a=1`);
+    expect(cardPhotoSrc(thumb(640, 'upload'))).toBe(thumb(330, 'upload'));
+  });
+  it('đã ≤ 330, ảnh gốc (không /thumb/), ảnh tĩnh trong repo → giữ nguyên', () => {
+    expect(cardPhotoSrc(thumb(250))).toBe(thumb(250));
+    const original = 'https://upload.wikimedia.org/wikipedia/commons/1/1a/Beef_Pho.jpg';
+    expect(cardPhotoSrc(original)).toBe(original);
+    expect(cardPhotoSrc('/dishes/pho-0.thumb.webp')).toBe('/dishes/pho-0.thumb.webp');
+  });
+  it('thẻ dùng URL đã thu nhỏ', () => {
+    const html = renderToStaticMarkup(
+      <DiscoveryCard name="Phở" category="FOOD" thumb={thumb(960)} meta="" added={false} onOpen={() => {}} />,
+    );
+    expect(html).toContain('/330px-Beef_Pho.jpg');
+    expect(html).not.toContain('/960px-');
   });
 });
