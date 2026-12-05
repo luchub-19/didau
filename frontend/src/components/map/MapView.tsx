@@ -35,7 +35,6 @@ import { collectGroupFitPoints } from '../algo/MemberOriginsLayer';
 import { MemberOriginMarkers } from '../algo/MemberOriginMarkers';
 import { buildRouteFeatures, syncAlgoRoutes } from '../algo/RouteLayer';
 import { useAlgoRoutes } from '../algo/useAlgoRoutes';
-import { OriginSetting } from '../algo/OriginSetting';
 import { searchCenter } from '../../room/origin';
 import { useRoomStore } from '../../store/useRoomStore';
 import { formatMinutes } from '../../i18n/format';
@@ -59,6 +58,7 @@ export interface MapViewProps {
   isVotingDisabled?: boolean;
   /** Host keo ghim diem hen xong: goi `PATCH /rooms/{id}`. */
   onOriginChange?: (lat: number, lng: number) => void;
+  onEditOrigin: () => void;
   /** Ô tìm kiếm nổi trên bản đồ; giai đoạn ① đã có ô tìm kiếm lớn ở cột trái nên ẩn (T-72). */
   showSearch?: boolean;
 }
@@ -76,6 +76,7 @@ export function MapView({
   room,
   places,
   isVotingDisabled = false,
+  onEditOrigin,
   showSearch = true,
 }: MapViewProps) {
   const { t } = useTranslation();
@@ -102,7 +103,6 @@ export function MapView({
   const radiusCenter = showRadius && centerVisible(groupCenter) ? groupCenter.center : null;
   // T-96: đường của mình tới quán đề xuất + đường giữa các mục lịch (CR-15 mục 37/38)
   const algoRoutes = useAlgoRoutes(room.id);
-  const [originOpen, setOriginOpen] = useState(false);
   // T4.2: đang ghim vị trí quán tự thêm ⇒ ẩn ô tìm (chỗ đó dành cho dòng hướng dẫn ghim)
   const pinActive = usePinPickStore((s) => s.active);
 
@@ -403,7 +403,7 @@ export function MapView({
 
   // Tuyen duong theo lich trinh hoac ban xem truoc tu len lich. Lich that da co lop duong o tren (T-96) thi lop
   // thang nay chi con cho ban xem truoc tu xep lich, hoac khi chua tai duoc `schedule/routes`.
-  const hasScheduleRoutes = algoRoutes.schedule !== null;
+  const hasScheduleRoutes = algoRoutes.schedule !== null || algoRoutes.chain !== null;
   const routeCoordinates = useMemo<[number, number][]>(() => {
     const placeMap = new Map<string, Place>(places.map((p) => [p.id, p]));
     let orderedIds: string[] = [];
@@ -551,6 +551,7 @@ export function MapView({
         members={members}
         currentMember={currentMember}
         resolvedTheme={resolvedTheme}
+        onEditOrigin={onEditOrigin}
       />
 
       {/* Nut thu phong xem toan nhom (dat ngay tren cum +/- goc phai duoi, tach han khoi nut +) */}
@@ -577,7 +578,7 @@ export function MapView({
           {algoRoutes.needShare ? (
             <button
               type="button"
-              onClick={() => setOriginOpen(true)}
+              onClick={onEditOrigin}
               data-testid="map-route-share"
               className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-3 text-label font-semibold text-ink shadow-float hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text"
             >
@@ -642,8 +643,6 @@ export function MapView({
           {t('algo.route.scheduleAria', { count: algoRoutes.schedule.legs.length })}
         </span>
       )}
-      <OriginSetting room={room} isOpen={originOpen} onClose={() => setOriginOpen(false)} />
-
       {radiusCenter && (
         <span className="sr-only" role="status">
           {t('algo.center.radiusAria', { radius: formatDistance(CENTER_RADIUS_KM, lang) })}

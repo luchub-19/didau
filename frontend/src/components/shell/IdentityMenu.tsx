@@ -10,7 +10,7 @@ import { useLanguage } from '../../i18n/useLanguage';
 import { useTheme, type Theme } from '../../theme/useTheme';
 import { usePresenceStore } from '../../store/usePresenceStore';
 import { MemberList } from '../room/MemberList';
-import { OriginRow, OriginSetting } from '../algo/OriginSetting';
+import { OriginRow } from '../algo/OriginSetting';
 import { splitViewers, viewerIds } from './identity';
 import { useWorkspaceLayout } from './workspace';
 
@@ -207,8 +207,7 @@ export interface IdentityMenuProps {
   scheduleCount: number;
   /** Link cũ `?tab=group`: mở sẵn menu. */
   defaultOpen?: boolean;
-  /** Chuyển sang tab bản đồ khi chọn vị trí xuất phát trên bản đồ. */
-  onRevealMap?: () => void;
+  onEditOrigin?: () => void;
 }
 
 export const IdentityMenu: React.FC<IdentityMenuProps> = ({
@@ -219,13 +218,12 @@ export const IdentityMenu: React.FC<IdentityMenuProps> = ({
   placesCount,
   scheduleCount,
   defaultOpen = false,
-  onRevealMap,
+  onEditOrigin,
 }) => {
   const { t } = useTranslation();
   const { lang } = useLanguage();
   const { theme, setTheme } = useTheme();
   const [open, setOpen] = useState(defaultOpen);
-  const [originOpen, setOriginOpen] = useState(false);
 
   const name = currentMember?.nickname ?? t('place.defaultMember');
   const role = t('member.guest');
@@ -251,13 +249,6 @@ export const IdentityMenu: React.FC<IdentityMenuProps> = ({
   );
 
   return (
-    <>
-    <OriginSetting
-      room={room}
-      isOpen={originOpen}
-      onClose={() => setOriginOpen(false)}
-      onRevealMap={onRevealMap}
-    />
       <PanelHost
         title={t('identity.menuTitle')}
         open={open}
@@ -311,13 +302,14 @@ export const IdentityMenu: React.FC<IdentityMenuProps> = ({
           </dl>
         </Card>
 
-        <OriginRow
-          onOpen={() => {
-            // Sheet nằm ngoài popover (portal) nên đóng menu trước, rồi mở Sheet
-            setOpen(false);
-            setOriginOpen(true);
-          }}
-        />
+        {onEditOrigin && (
+          <OriginRow
+            onOpen={() => {
+              setOpen(false);
+              onEditOrigin();
+            }}
+          />
+        )}
 
         <Card as="section" aria-labelledby="settings-heading">
           <h2 id="settings-heading" className="text-heading text-ink">
@@ -342,6 +334,5 @@ export const IdentityMenu: React.FC<IdentityMenuProps> = ({
           </div>
         </Card>
       </PanelHost>
-    </>
   );
 };

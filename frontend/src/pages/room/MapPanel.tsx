@@ -10,6 +10,7 @@ export interface MapPanelProps {
   isHost: boolean;
   isVotingDisabled?: boolean;
   onOriginChange: (lat: number, lng: number) => void;
+  onEditOrigin: () => void;
   /** Ẩn ô tìm kiếm nổi khi cột trái đã có ô tìm kiếm lớn (giai đoạn ①). */
   showSearch?: boolean;
 }
@@ -21,6 +22,7 @@ export const MapPanel: React.FC<MapPanelProps> = ({
   isHost,
   isVotingDisabled = false,
   onOriginChange,
+  onEditOrigin,
   showSearch = true,
 }) => {
   return (
@@ -31,6 +33,7 @@ export const MapPanel: React.FC<MapPanelProps> = ({
         isHost={isHost}
         isVotingDisabled={isVotingDisabled}
         onOriginChange={onOriginChange}
+        onEditOrigin={onEditOrigin}
         showSearch={showSearch}
       />
     </Suspense>

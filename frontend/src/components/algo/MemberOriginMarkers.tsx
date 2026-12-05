@@ -17,6 +17,7 @@ export interface MemberOriginMarkersProps {
   members: readonly Member[];
   currentMember: SelfMember | null;
   resolvedTheme: 'light' | 'dark';
+  onEditOrigin: () => void;
 }
 
 interface ActiveAreaPopup {
@@ -35,6 +36,7 @@ export function MemberOriginMarkers({
   members,
   currentMember,
   resolvedTheme,
+  onEditOrigin,
 }: MemberOriginMarkersProps) {
   const { t } = useTranslation();
   const [activeExactId, setActiveExactId] = useState<string | null>(null);
@@ -213,11 +215,13 @@ export function MemberOriginMarkers({
     let lngLat: [number, number] | null = null;
     let text = '';
     let offset = 20;
+    let isSelf = false;
 
     if (activeExactId) {
       const target = exactMarkers.find((m) => m.id === activeExactId);
       if (target) {
         lngLat = [target.lng, target.lat];
+        isSelf = target.isSelf;
         text = target.isSelf
           ? t('map.memberOriginSelf', { name: target.nickname })
           : target.nickname;
@@ -247,6 +251,20 @@ export function MemberOriginMarkers({
       'box-shadow:var(--shadow-float)',
     ].join(';');
 
+    if (isSelf) {
+      pill.className = 'flex items-center gap-2';
+      const editButton = document.createElement('button');
+      editButton.type = 'button';
+      editButton.textContent = t('algo.origin.editLocation');
+      editButton.className = 'min-h-11 rounded-full px-2 text-accent-text hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-text';
+      editButton.addEventListener('click', (event) => {
+        event.stopPropagation();
+        setActiveExactId(null);
+        onEditOrigin();
+      });
+      pill.appendChild(editButton);
+    }
+
     const popup = new maplibregl.Popup({
       closeButton: false,
       closeOnClick: false,
@@ -262,7 +280,7 @@ export function MemberOriginMarkers({
       popup.remove();
       popupRef.current = null;
     };
-  }, [map, mapReady, activeExactId, activeArea, exactMarkers, t, resolvedTheme]);
+  }, [map, mapReady, activeExactId, activeArea, exactMarkers, t, resolvedTheme, onEditOrigin]);
 
   return null;
 }

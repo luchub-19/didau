@@ -4,22 +4,21 @@ import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Member, Place, Room, ScheduleItem } from '../../types';
 import { CATEGORY_METADATA } from '../../components/common/categoryMetadata';
-import { characterDataUri, resolveAvatarSeed } from '../../components/ui/characterAvatarUtils';
 import { formatDistance, formatTimeWindow, formatTime } from '../../i18n/format';
 import type { Language } from '../../i18n/useLanguage';
 import { CARD_HEIGHT, CARD_WIDTH } from './exportCard';
-import { MAX_NAMES, describeLongDate, limitList, shortAddress, sortPlanItems } from './planText';
+import { describeLongDate, limitList, shortAddress, sortPlanItems } from './planText';
 import type { PlanFeasibility, PlanLeg } from './planText';
 import { routeSketch } from './routeSketch';
 import { Wordmark } from '../../components/shell/Wordmark';
 
 export type CardPalette = 'light' | 'dark';
 
-/** Số điểm, avatar tối đa trên thẻ (DESIGN §5). */
+/** Số điểm tối đa trên thẻ (DESIGN §5). */
 export const MAX_CARD_STOPS = 6;
 export const MAX_CARD_AVATARS = 8;
-const SKETCH_W = CARD_WIDTH - 72;
-const SKETCH_H = 100;
+export const CARD_MAP_W = CARD_WIDTH - 72;
+export const CARD_MAP_H = 148;
 
 // Bảng màu thẻ xuất ảnh: Cool Slate & Ocean/Mint Teal, độc lập với giao diện app để đổi sáng ↔ tối ngay trong modal.
 const PALETTES: Record<CardPalette, Record<string, string>> = {
@@ -62,31 +61,31 @@ export interface TripCardProps {
   lang: Language;
   /** Ảnh tuyển chọn (cùng origin) cho điểm đầu; thiếu thì bỏ. */
   photo?: string | null;
+  /** Ảnh nền bản đồ tối giản (light / dark) đã vẽ sẵn tuyến nối + ghim 1..N (data URL PNG). */
+  mapImage?: string | null;
   legs?: readonly PlanLeg[];
   feasibility?: PlanFeasibility | null;
 }
 
 export const TripCard = React.forwardRef<HTMLDivElement, TripCardProps>(function TripCard(
-  { room, items, places, members, palette, lang, photo = null, legs = [], feasibility = null },
+  { room, items, places, palette, lang, photo = null, mapImage = null, legs = [], feasibility = null },
   ref,
 ) {
   const { t } = useTranslation();
   const sorted = useMemo(() => sortPlanItems(items), [items]);
   const placeOf = useMemo(() => new Map(places.map((p) => [p.id, p])), [places]);
   const { shown, extra } = limitList(sorted, MAX_CARD_STOPS);
-  const { shown: avatars, extra: avatarExtra } = limitList(members, MAX_CARD_AVATARS);
-  const { shown: names, extra: nameExtra } = limitList(members, MAX_NAMES);
   const legAfter = new Map(legs.map((l) => [l.fromId, l]));
 
-  // Phác thảo chỉ nối các điểm đang hiện trên thẻ; khung SVG co theo chỗ còn trống (viewBox + meet)
+  // Phác thảo SVG dự phòng khi chưa dựng được ảnh bản đồ nền (hoặc thiếu WebGL)
   const sketch = routeSketch(
     shown.map((i) => {
       const p = placeOf.get(i.place_id);
       return { lat: p?.latitude, lng: p?.longitude };
     }),
-    SKETCH_W,
-    SKETCH_H,
-    16,
+    CARD_MAP_W,
+    CARD_MAP_H,
+    18,
   );
 
   const date = describeLongDate(room.event_date, lang);
@@ -207,29 +206,50 @@ export const TripCard = React.forwardRef<HTMLDivElement, TripCardProps>(function
         </p>
       )}
 
-      {/* Chỗ còn trống giữa danh sách và chân thẻ: ảnh phác thảo chiếm phần này (không có toạ độ thì để trống) */}
-      <div style={{ flex: '1 1 0', minHeight: 0, marginTop: 14, marginBottom: 14 }}>
-        {sketch && (
-          <svg
-            data-testid="trip-card-sketch"
-            width="100%"
-            height="100%"
-            viewBox={`0 0 ${sketch.width} ${sketch.height}`}
-            preserveAspectRatio="xMidYMid meet"
-            role="img"
-            aria-label={t('export.card.routeLabel')}
-            style={{ display: 'block', borderRadius: 14, background: col('paper-2') }}
+      {/* Bản đồ tối giản (light / dark theo theme ảnh) + ghim số thứ tự; rơi về SVG phác thảo khi thiếu WebGL */}
+      <div style={{ flex: '1 1 0', minHeight: 0, marginTop: 14, marginBottom: 14, display: 'flex', alignItems: 'center' }}>
+        {mapImage ? (
+          <div
+            data-testid="trip-card-map"
+            style={{
+              width: '100%',
+              height: '100%',
+              maxHeight: CARD_MAP_H,
+              borderRadius: 14,
+              overflow: 'hidden',
+              border: `1px solid ${palette === 'dark' ? 'rgba(148, 163, 184, 0.22)' : 'rgba(15, 23, 42, 0.1)'}`,
+              background: col('paper-2'),
+            }}
           >
-            <polyline points={sketch.points} fill="none" stroke={col('sky')} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="1 7" />
-            {sketch.nodes.map((n) => (
-              <g key={n.index}>
-                <circle cx={n.x} cy={n.y} r={11} fill={col('accent')} stroke={col('ink')} strokeWidth={1.5} />
-                <text x={n.x} y={n.y + 4.5} textAnchor="middle" fontSize={13} fontWeight={700} fill={col('on-accent')} style={{ fontFamily: BODY_FONT }}>
-                  {n.index + 1}
-                </text>
-              </g>
-            ))}
-          </svg>
+            <img
+              src={mapImage}
+              alt={t('export.card.routeLabel')}
+              style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }}
+            />
+          </div>
+        ) : (
+          sketch && (
+            <svg
+              data-testid="trip-card-sketch"
+              width="100%"
+              height="100%"
+              viewBox={`0 0 ${sketch.width} ${sketch.height}`}
+              preserveAspectRatio="xMidYMid meet"
+              role="img"
+              aria-label={t('export.card.routeLabel')}
+              style={{ display: 'block', borderRadius: 14, background: col('paper-2') }}
+            >
+              <polyline points={sketch.points} fill="none" stroke={col('sky')} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="1 7" />
+              {sketch.nodes.map((n) => (
+                <g key={n.index}>
+                  <circle cx={n.x} cy={n.y} r={11} fill={col('accent')} stroke={col('ink')} strokeWidth={1.5} />
+                  <text x={n.x} y={n.y + 4.5} textAnchor="middle" fontSize={13} fontWeight={700} fill={col('on-accent')} style={{ fontFamily: BODY_FONT }}>
+                    {n.index + 1}
+                  </text>
+                </g>
+              ))}
+            </svg>
+          )
         )}
       </div>
 
@@ -239,42 +259,11 @@ export const TripCard = React.forwardRef<HTMLDivElement, TripCardProps>(function
         </p>
       )}
 
-      {members.length > 0 && (
-        <div className="flex items-center gap-3" data-testid="trip-card-members">
-          <div className="flex shrink-0 items-center" style={{ paddingLeft: 8 }}>
-            {avatars.map((m) => (
-              <img
-                key={m.id}
-                src={characterDataUri(resolveAvatarSeed(m.avatar_url, m.id))}
-                alt=""
-                width={34}
-                height={34}
-                style={{ width: 34, height: 34, borderRadius: 999, marginLeft: -8, border: `2px solid ${col('paper')}`, background: col('paper-2') }}
-              />
-            ))}
-            {avatarExtra > 0 && (
-              <span
-                style={{ marginLeft: -8, width: 34, height: 34, borderRadius: 999, border: `2px solid ${col('paper')}`, background: col('paper-2'), fontSize: 12, fontWeight: 700, lineHeight: '30px', textAlign: 'center' }}
-              >
-                +{avatarExtra}
-              </span>
-            )}
-          </div>
-          <p style={{ margin: 0, minWidth: 0, fontSize: 13, fontWeight: 600, lineHeight: 1.35, color: col('ink-2') }}>
-            {names.map((m) => m.nickname).join(', ')}
-            {nameExtra > 0 ? ` +${nameExtra}` : ''}
-          </p>
-        </div>
-      )}
-
       <div
         data-testid="trip-card-footer"
-        style={{ margin: '16px 0 0', paddingTop: 12, borderTop: '1px solid rgb(var(--c-ink-2) / 0.25)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
+        style={{ margin: '10px 0 0', paddingTop: 12, borderTop: '1px solid rgb(var(--c-ink-2) / 0.25)', display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: 12 }}
       >
         <Wordmark size={27} inkColor={col('ink')} accentColor={col('accent-text')} />
-        <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: col('ink-2') }}>
-          {t('export.card.footer', { code: room.code })}
-        </p>
       </div>
     </div>
   );

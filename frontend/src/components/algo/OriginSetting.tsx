@@ -5,11 +5,13 @@ import { useTranslation } from 'react-i18next';
 import type { Member, OriginVisibility, Room, SelfMember } from '../../types';
 import { Button, Sheet, toast } from '../ui';
 import { CaretDown, Compass, Eye, MapPin, ShieldCheck } from '../ui/Icon';
+import { LocationField } from '../places/LocationField';
 import { useAlgoStore } from '../../store/useAlgoStore';
 import { usePinPickStore } from '../../store/usePinPickStore';
 import { useRoomStore } from '../../store/useRoomStore';
 import { describeApiError } from '../../i18n/serverText';
 import { locateOnce, originStatus, type GeoFailure } from '../../room/origin';
+import type { PlaceLocation } from '../../room/placeLocation';
 
 /* ---------- Hàng trong menu ---------- */
 
@@ -111,7 +113,8 @@ export const OriginSetting: React.FC<OriginSettingProps> = ({
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
   const [visibility, setVisibility] = useState<OriginVisibility>(me?.origin_visibility ?? 'HIDDEN');
-  const shared = originStatus(me) === 'shared';
+  const [enteringAddress, setEnteringAddress] = useState(false);
+  const [address, setAddress] = useState<PlaceLocation | null>(null);
 
   useEffect(() => {
     if (me?.origin_visibility) {
@@ -121,12 +124,14 @@ export const OriginSetting: React.FC<OriginSettingProps> = ({
 
   const close = useCallback(() => {
     setError(null);
+    setEnteringAddress(false);
+    setAddress(null);
     onClose();
   }, [onClose]);
 
   const save = useCallback(
     async (
-      point: { lat: number; lng: number } | null,
+      point: { lat: number; lng: number },
       label: string | null,
       nextVisibility: OriginVisibility = visibility,
     ) => {
@@ -135,7 +140,7 @@ export const OriginSetting: React.FC<OriginSettingProps> = ({
       try {
         await updateMyOrigin(room.id, point, nextVisibility);
         setOriginLabel(label);
-        toast.success(point ? t('algo.origin.saved') : t('algo.origin.cleared'));
+        toast.success(t('algo.origin.saved'));
         close();
       } catch (err: unknown) {
         setError(describeApiError(err, t, 'UPDATE_ORIGIN_FAILED'));
@@ -281,15 +286,38 @@ export const OriginSetting: React.FC<OriginSettingProps> = ({
           </button>
         </div>
 
-        {shared && !required && (
+        {enteringAddress ? (
+          <fieldset disabled={busy !== null} className="min-w-0 space-y-3 border-t border-line pt-3">
+            <LocationField
+              roomId={room.id}
+              city={room.city ?? undefined}
+              location={address}
+              onChange={setAddress}
+              showLocationLabel={false}
+              autoFocus
+            />
+            {address && (
+              <Button
+                fullWidth
+                loading={busy === 'saving'}
+                onClick={() => void save(address, address.address)}
+              >
+                {t('algo.origin.saveAddress')}
+              </Button>
+            )}
+          </fieldset>
+        ) : (
           <Button
             variant="ghost"
             fullWidth
-            onClick={() => void save(null, null)}
+            onClick={() => {
+              setError(null);
+              setEnteringAddress(true);
+            }}
             disabled={busy !== null}
-            data-testid="origin-clear"
+            data-testid="origin-enter-address"
           >
-            {t('algo.origin.clear')}
+            {t('algo.origin.enterAddress')}
           </Button>
         )}
       </div>

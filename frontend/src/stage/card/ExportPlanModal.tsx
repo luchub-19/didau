@@ -9,15 +9,17 @@ import { Segmented } from '../../components/ui/Segmented';
 import { Sheet } from '../../components/ui/Sheet';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { toast } from '../../components/ui/toastStore';
-import { CalendarBlank, Copy, ShareNetwork } from '../../components/ui/Icon';
-import { buildInviteUrl, copyText, shareRoom } from '../../components/room/shareRoom';
+import { CalendarBlank, Copy, Moon, ShareNetwork, Sun } from '../../components/ui/Icon';
+import { buildInviteUrl, copyText } from '../../components/room/shareRoom';
+import { RoomShareDialog } from '../../components/room/RoomShareDialog';
 import { useLanguage } from '../../i18n/useLanguage';
 import { curatedPhotos, findCurated, loadCurated } from '../../room/curated';
 import { buildScheduleIcs, downloadIcs, icsFileName, type IcsLeg } from '../reveal/actions';
-import { TripCard, type CardPalette } from './TripCard';
+import { CARD_MAP_H, CARD_MAP_W, MAX_CARD_STOPS, TripCard, type CardPalette } from './TripCard';
 import { cardFileName, renderCardPng } from './exportCard';
-import { buildPlanText, legLine, sortPlanItems } from './planText';
+import { buildPlanText, legLine, limitList, sortPlanItems } from './planText';
 import type { PlanFeasibility, PlanLeg } from './planText';
+import { renderRouteMapSnapshot, type RouteMapStop } from './routeMapSnapshot';
 
 export interface ExportPlanModalProps {
   isOpen: boolean;
@@ -68,10 +70,55 @@ export const ExportPlanModal: React.FC<ExportPlanModalProps> = ({
   const [blob, setBlob] = useState<Blob | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
+  const [mapImage, setMapImage] = useState<string | null>(null);
+  const [mapReadyKey, setMapReadyKey] = useState<string>('');
   const cardRef = useRef<HTMLDivElement>(null);
 
   const url = buildInviteUrl(room.id, room.code);
   const sorted = useMemo(() => sortPlanItems(items), [items]);
+
+  // Danh sách điểm có toạ độ hiện trên thẻ (tối đa MAX_CARD_STOPS) để dựng bản đồ nền light/dark
+  const mapStops = useMemo<RouteMapStop[]>(() => {
+    const placeOf = new Map(places.map((p) => [p.id, p]));
+    const { shown } = limitList(sorted, MAX_CARD_STOPS);
+    const out: RouteMapStop[] = [];
+    shown.forEach((item, index) => {
+      const p = placeOf.get(item.place_id);
+      if (typeof p?.latitude === 'number' && typeof p?.longitude === 'number') {
+        out.push({ index, lat: p.latitude, lng: p.longitude });
+      }
+    });
+    return out;
+  }, [sorted, places]);
+
+  const mapRequestKey = useMemo(
+    () => `${palette}|${mapStops.map((s) => `${s.index}:${s.lat.toFixed(4)},${s.lng.toFixed(4)}`).join(';')}`,
+    [palette, mapStops],
+  );
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (mapStops.length < 2) {
+      setMapImage(null);
+      setMapReadyKey(mapRequestKey);
+      return;
+    }
+    let alive = true;
+    renderRouteMapSnapshot(mapStops, palette, CARD_MAP_W, CARD_MAP_H)
+      .then((img) => {
+        if (!alive) return;
+        setMapImage(img);
+        setMapReadyKey(mapRequestKey);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setMapImage(null);
+        setMapReadyKey(mapRequestKey);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [isOpen, mapStops, palette, mapRequestKey]);
 
   // Ảnh tuyển chọn cho điểm đầu (nếu quán khớp bộ tuyển chọn)
   const firstPlace = places.find((p) => p.id === sorted[0]?.place_id);
@@ -94,9 +141,13 @@ export const ExportPlanModal: React.FC<ExportPlanModalProps> = ({
     };
   }, [isOpen, firstPlace]);
 
-  // Dựng lại PNG khi mở, đổi palette/ngôn ngữ/dữ liệu. Chờ 120 ms để gộp các lần đổi liên tiếp (vd. WS đẩy cập nhật).
+  // Dựng lại PNG khi mở, đổi palette/ngôn ngữ/dữ liệu. Đợi bản đồ nền dựng xong để chụp 1 lần sắc nét.
   useEffect(() => {
     if (!isOpen) return;
+    if (mapReadyKey !== mapRequestKey) {
+      setState('rendering');
+      return;
+    }
     let alive = true;
     setState('rendering');
     const timer = setTimeout(() => {
@@ -120,7 +171,7 @@ export const ExportPlanModal: React.FC<ExportPlanModalProps> = ({
       alive = false;
       clearTimeout(timer);
     };
-  }, [isOpen, palette, lang, items, members, places, photo, legs, feasibility, room.title, t]);
+  }, [isOpen, palette, lang, items, members, places, photo, mapImage, mapReadyKey, mapRequestKey, legs, feasibility, room.title, t]);
 
   useEffect(() => {
     if (!blob) {
@@ -179,8 +230,6 @@ export const ExportPlanModal: React.FC<ExportPlanModalProps> = ({
     downloadIcs(buildScheduleIcs({ room, items, places, legs: icsLegs, url }), icsFileName(room.title));
   }, [sorted, legs, t, lang, room, items, places, url]);
 
-  const handleSendLink = () => void shareRoom({ roomId: room.id, code: room.code, title: room.title, t });
-
   const handleCopyText = () => void copyText(planText, t('export.textCopied'), t('invite.copyFailed'));
 
   return (
@@ -199,16 +248,26 @@ export const ExportPlanModal: React.FC<ExportPlanModalProps> = ({
 
           {tab === 'image' ? (
             <div className="space-y-3" role="tabpanel">
-              <Segmented<CardPalette>
-                size="sm"
-                aria-label={t('export.palette.label')}
-                value={palette}
-                onChange={setPalette}
-                options={[
-                  { value: 'light', label: t('export.palette.light') },
-                  { value: 'dark', label: t('export.palette.dark') },
-                ]}
-              />
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-line/70 bg-surface-2/60 px-3 py-2">
+                <div className="flex items-center gap-1.5 text-caption font-semibold text-ink-2">
+                  {palette === 'light' ? (
+                    <Sun size={15} weight="duotone" className="text-amber-500" aria-hidden="true" />
+                  ) : (
+                    <Moon size={15} weight="duotone" className="text-sky-400" aria-hidden="true" />
+                  )}
+                  <span>{t('export.palette.label')}</span>
+                </div>
+                <Segmented<CardPalette>
+                  size="sm"
+                  aria-label={t('export.palette.label')}
+                  value={palette}
+                  onChange={setPalette}
+                  options={[
+                    { value: 'light', label: t('export.palette.light') },
+                    { value: 'dark', label: t('export.palette.dark') },
+                  ]}
+                />
+              </div>
               {/* Khung cố định tỉ lệ 4:5 → dựng xong không nhảy bố cục */}
               <div
                 className="relative mx-auto overflow-hidden rounded-card bg-surface-2"
@@ -260,9 +319,13 @@ export const ExportPlanModal: React.FC<ExportPlanModalProps> = ({
             <Button variant="secondary" onClick={handleIcs} leftIcon={<CalendarBlank size={16} />} data-testid="export-ics">
               {t('export.ics.button')}
             </Button>
-            <Button variant="secondary" onClick={handleSendLink} leftIcon={<ShareNetwork size={16} />} data-testid="export-send-link">
-              {t('export.sendLink')}
-            </Button>
+            <RoomShareDialog roomId={room.id} code={room.code} title={room.title}>
+              {(open) => (
+                <Button variant="secondary" onClick={open} aria-haspopup="dialog" leftIcon={<ShareNetwork size={16} aria-hidden="true" />} data-testid="export-send-link">
+                  {t('export.sendLink')}
+                </Button>
+              )}
+            </RoomShareDialog>
           </div>
         </div>
       </Sheet>
@@ -280,6 +343,7 @@ export const ExportPlanModal: React.FC<ExportPlanModalProps> = ({
               palette={palette}
               lang={lang}
               photo={photo}
+              mapImage={mapImage}
               legs={legs}
               feasibility={feasibility}
             />

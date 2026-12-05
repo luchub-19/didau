@@ -41,6 +41,7 @@ import { useRoomStore } from '../../store/useRoomStore';
 import { useDiscussionStore } from '../../store/useDiscussionStore';
 import { useScheduleStore } from '../../store/useScheduleStore';
 import { useLanguage } from '../../i18n/useLanguage';
+import { useTheme } from '../../theme/useTheme';
 import { CATEGORY_METADATA } from '../common/categoryMetadata';
 import { CharacterAvatar } from '../ui/CharacterAvatar';
 import { toast } from '../ui/toastStore';
@@ -92,7 +93,7 @@ function loadSavedVoteChartMode(): VoteChartMode {
 const NAME_PALETTE_DARK = [
   'text-emerald-400',
   'text-sky-400',
-  'text-amber-400',
+  'text-cyan-300',
   'text-violet-400',
   'text-rose-400',
   'text-teal-400',
@@ -101,7 +102,7 @@ const NAME_PALETTE_DARK = [
 const NAME_PALETTE_LIGHT = [
   'text-emerald-700',
   'text-blue-700',
-  'text-amber-700',
+  'text-cyan-800',
   'text-purple-700',
   'text-rose-700',
   'text-teal-700',
@@ -237,7 +238,9 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [voteChartMode, setVoteChartMode] = useState<VoteChartMode>(() => loadSavedVoteChartMode());
   const theme = CHAT_THEMES[chatThemeId] ?? CHAT_THEMES.webui;
-  const isLightChatSurface = chatThemeId === 'light';
+  const { resolvedTheme } = useTheme();
+  const isLightChatSurface = (chatThemeId === 'webui' ? resolvedTheme : chatThemeId) === 'light';
+  const pinnedTextColor = isLightChatSurface ? 'text-teal-700' : 'text-teal-300';
 
   const handleSelectVoteChartMode = (mode: VoteChartMode) => {
     setVoteChartMode(mode);
@@ -958,7 +961,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                   </h2>
                   <span
                     className={`inline-block h-2 w-2 shrink-0 rounded-full ${
-                      isConnected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
+                      isConnected ? 'bg-emerald-500 animate-pulse' : 'bg-warning'
                     }`}
                     title={isConnected ? 'Online' : isVi ? 'Đang kết nối lại...' : 'Reconnecting...'}
                   />
@@ -1196,13 +1199,13 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
           data-testid="focus-pinned-note"
           className={`rounded-field border transition-all ${
             pinnedTextClean || isEditingNote
-              ? 'border-amber-500/45 bg-amber-500/12 px-2.5 py-1.5'
-              : `border-dashed ${theme.borderClass} px-2.5 py-1 hover:border-amber-500/50`
+              ? 'border-teal-500/40 bg-teal-500/10 px-2.5 py-1.5'
+              : `border-dashed ${theme.borderClass} px-2.5 py-1 hover:border-teal-500/50`
           }`}
         >
           {isEditingNote ? (
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] font-bold text-amber-500">
+              <div className={`flex items-center justify-between text-[11px] font-bold ${pinnedTextColor}`}>
                 <span className="inline-flex items-center gap-1">
                   <PushPin size={12} weight="fill" aria-hidden="true" />
                   <span>{isVi ? 'GHIM LƯU Ý NHÓM' : 'PINNED NOTE'}</span>
@@ -1254,7 +1257,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
           ) : pinnedTextClean ? (
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
-                <p className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-amber-500">
+                <p className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide ${pinnedTextColor}`}>
                   <PushPin size={11} weight="fill" aria-hidden="true" />
                   <span>{isVi ? 'Đã ghim' : 'Pinned'}</span>
                 </p>
@@ -1267,7 +1270,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                   type="button"
                   onClick={startEditingNote}
                   title={t('common.edit')}
-                  className="inline-flex h-6 w-6 items-center justify-center rounded-field text-amber-500 hover:bg-amber-500/20 cursor-pointer"
+                  className={`inline-flex h-6 w-6 items-center justify-center rounded-field hover:bg-teal-500/20 cursor-pointer ${pinnedTextColor}`}
                 >
                   <PencilSimple size={13} aria-hidden="true" />
                 </button>
@@ -1275,7 +1278,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                   type="button"
                   onClick={() => void handleClearNote(false)}
                   title={isVi ? 'Tắt ghim' : 'Unpin'}
-                  className="inline-flex h-6 w-6 items-center justify-center rounded-field text-amber-500 hover:bg-rose-500/20 hover:text-rose-500 cursor-pointer"
+                  className={`inline-flex h-6 w-6 items-center justify-center rounded-field hover:bg-rose-500/20 hover:text-rose-500 cursor-pointer ${pinnedTextColor}`}
                 >
                   <X size={13} aria-hidden="true" />
                 </button>
@@ -1287,7 +1290,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
               onClick={startEditingNote}
               className={`flex w-full items-center gap-1.5 text-left text-[11px] font-medium transition-colors cursor-pointer ${theme.textMuted} hover:opacity-90`}
             >
-              <PushPin size={12} className="shrink-0 text-amber-500" aria-hidden="true" />
+              <PushPin size={12} className={`shrink-0 ${pinnedTextColor}`} aria-hidden="true" />
               <span className="truncate">
                 {isVi ? 'Ghim lưu ý chung cho quán này...' : 'Pin a shared note for this place...'}
               </span>
@@ -1596,11 +1599,6 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
               {isVi
                 ? `Cả nhóm nghĩ sao về ${activeVenue.name}?`
                 : `What does everyone think about ${activeVenue.name}?`}
-            </p>
-            <p className={`mt-1 text-caption ${theme.textMuted}`}>
-              {isVi
-                ? 'Chọn nhanh một câu gợi ý bên dưới, gửi ảnh hoặc tạo bình chọn 1 chạm!'
-                : 'Pick a quick starter below, share a photo, or launch a 1-tap poll!'}
             </p>
 
             <div className="mt-4 grid w-full max-w-sm grid-cols-1 gap-2">
@@ -1999,8 +1997,8 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
                             }
                             className={`inline-flex h-6 w-6 items-center justify-center rounded-full transition-colors cursor-pointer ${
                               isCurrentlyPinned
-                                ? 'bg-amber-500/20 text-amber-500 hover:bg-amber-500/30'
-                                : 'text-ink-2 hover:bg-amber-500/15 hover:text-amber-500'
+                                ? `bg-teal-500/20 hover:bg-teal-500/30 ${pinnedTextColor}`
+                                : 'text-ink-2 hover:bg-accent-soft hover:text-accent-text'
                             }`}
                           >
                             <PushPin size={13} weight={isCurrentlyPinned ? 'fill' : 'regular'} />
@@ -2102,7 +2100,7 @@ export const FocusDiscussionPanel: React.FC<FocusDiscussionPanelProps> = ({
             className={`rounded-card border p-2.5 text-caption space-y-2 ${
               mismatchResult.isComparison
                 ? 'border-sky-500/40 bg-sky-500/10'
-                : 'border-amber-500/45 bg-amber-500/12'
+                : 'border-warning/35 bg-warning-soft'
             }`}
           >
             {mismatchResult.isComparison ? (

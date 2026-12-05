@@ -114,14 +114,30 @@ export function useAlgoRoutes(roomId: string | undefined): AlgoRoutesView {
       return Boolean(p && p.status !== 'REJECTED' && coordOf(p));
     });
   }, [omp, places]);
-  const recKey = recommendedIds.join(',');
+
+  // Khi đã chốt lịch (không có gợi ý OMP) vẫn tải đường Nhà → Chặng 1 → … → Chặng N
+  const schedulePlaceIds = useMemo(() => {
+    const byId = new Map(places.map((p) => [p.id, p]));
+    const sorted = [...dayItems(items)].sort((a, b) => a.order_index - b.order_index);
+    const ids: string[] = [];
+    for (const item of sorted) {
+      const p = byId.get(item.place_id);
+      if (!p || p.status === 'REJECTED' || !coordOf(p)) continue;
+      if (ids[ids.length - 1] !== p.id) ids.push(p.id);
+    }
+    return ids;
+  }, [items, places]);
+
+  const activeTargetIds = recommendedIds.length > 0 ? recommendedIds : schedulePlaceIds;
+  const usingScheduleChain = recommendedIds.length === 0 && schedulePlaceIds.length > 0;
+  const recKey = activeTargetIds.join(',');
   const myOrigin = useMemo<LatLng | null>(
     () => (me?.has_origin && me.origin_lat != null && me.origin_lng != null ? { lat: me.origin_lat, lng: me.origin_lng } : null),
     [me?.has_origin, me?.origin_lat, me?.origin_lng],
   );
   const originKey = myOrigin ? `${myOrigin.lat},${myOrigin.lng}` : '';
 
-  // Đường của mình: K = 1 → nhà ↔ quán (mục 37); K ≥ 2 → cả vòng nhà → quán 1 → … → quán K → nhà (mục 41)
+  // Đường của mình: K = 1 → nhà → quán; K ≥ 2 → nhà → quán 1 → … → quán K
   useEffect(() => {
     if (!roomId) return;
     const st = useAlgoStore.getState();
@@ -144,20 +160,29 @@ export function useAlgoRoutes(roomId: string | undefined): AlgoRoutesView {
   }, [roomId, sKey, enoughItems]);
 
   const mine = useMemo(() => {
-    if (!myOrigin || recommendedIds.length !== 1) return [];
+    if (!myOrigin || activeTargetIds.length !== 1) return [];
     const byId = new Map(places.map((p) => [p.id, p]));
-    const id = recommendedIds[0];
+    const id = activeTargetIds[0];
     const r: MyRoutes | undefined = myRoutes[id];
     const p = byId.get(id);
     return r && p ? [{ routes: r, origin: myOrigin, place: coordOf(p), name: p.name }] : [];
-  }, [recommendedIds, myRoutes, myOrigin, places]);
+  }, [activeTargetIds, myRoutes, myOrigin, places]);
 
   const chain = useMemo(
-    () => deriveChainSummary({ myOrigin, recommendedIds, places, myChain, me, omp }),
-    [myOrigin, recommendedIds, places, myChain, me, omp],
+    () =>
+      deriveChainSummary({
+        myOrigin,
+        recommendedIds: activeTargetIds,
+        places,
+        myChain,
+        me,
+        omp: usingScheduleChain ? null : omp,
+      }),
+    [myOrigin, activeTargetIds, places, myChain, me, omp, usingScheduleChain],
   );
 
   const schedule = useMemo<ScheduleRouteInput | null>(() => {
+    if (usingScheduleChain && chain) return null;
     if (!enoughItems || !scheduleRoutes) return null;
     const byId = new Map(places.map((p) => [p.id, p]));
     const itemCoords = new Map<string, LatLng>();
@@ -168,14 +193,14 @@ export function useAlgoRoutes(roomId: string | undefined): AlgoRoutesView {
     // Chỉ giữ chặng mà cả hai mục còn trên lịch (bản cũ trong lúc chờ tải lại)
     const legs = scheduleRoutes.legs.filter((l) => itemCoords.has(l.from_item_id) && itemCoords.has(l.to_item_id));
     return { legs, itemCoords };
-  }, [enoughItems, scheduleRoutes, items, places]);
+  }, [usingScheduleChain, chain, enoughItems, scheduleRoutes, items, places]);
 
   return {
     myOrigin,
-    recommendedIds,
+    recommendedIds: activeTargetIds,
     mine,
     chain,
     schedule,
-    needShare: recommendedIds.length > 0 && (!myOrigin || noOrigin),
+    needShare: activeTargetIds.length > 0 && (!myOrigin || noOrigin),
   };
 }

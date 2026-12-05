@@ -624,7 +624,7 @@ describe('OriginSetting', () => {
     expect(html).toContain('Đã chia sẻ nơi xuất phát');
   });
 
-  it('OriginSetting: bỏ tìm địa điểm, thay bằng chọn vị trí trên bản đồ (classic) và ép chia sẻ', () => {
+  it('OriginSetting: cho nhập địa chỉ mới hoặc chọn vị trí trên bản đồ', () => {
     const html = renderToStaticMarkup(
       <OriginSetting room={mockRoom} isOpen={true} onClose={() => {}} required />,
     );
@@ -632,6 +632,8 @@ describe('OriginSetting', () => {
     expect(html).not.toContain('Hoặc tìm một địa điểm');
     expect(html).toContain('data-testid="origin-pick-on-map"');
     expect(html).toContain('Hoặc chọn vị trí trên bản đồ');
+    expect(html).toContain('Nhập địa chỉ mới');
+    expect(html).not.toContain('Xoá vị trí của tôi');
     expect(html).not.toContain('origin-skip');
   });
 });

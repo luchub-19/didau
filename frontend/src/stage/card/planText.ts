@@ -91,11 +91,9 @@ export function legLine(leg: PlanLeg, lang: Language, t: TFn): string {
   return `${base}${km}${est}`;
 }
 
-/** Chuỗi emoji theo ngôn ngữ đang chọn. Dòng 🛵 và 💡/⚠️ chỉ có khi có `legs`/`feasibility`. */
-export function buildPlanText({ room, items, members, url, lang, t, legs = [], feasibility = null }: PlanTextInput): string {
+/** Chuỗi văn bản gọn theo mẫu chuẩn: tiêu đề, ngày/khung giờ, và các điểm dừng thụt lề 4 dấu cách. */
+export function buildPlanText({ room, items, lang, t }: PlanTextInput): string {
   const sorted = sortPlanItems(items);
-  const nameOf = new Map(sorted.map((i) => [i.id, i.place_name]));
-  const legAfter = new Map(legs.map((l) => [l.fromId, l]));
   const start = room.start_minute ?? 1020;
   const end = room.end_minute ?? 1380;
 
@@ -104,37 +102,11 @@ export function buildPlanText({ room, items, members, url, lang, t, legs = [], f
   const windowText = t('export.text.window', { window: formatTimeWindow(start, end, lang) });
   lines.push(`📅 ${date ? `${date} | ` : ''}${windowText}`);
 
-  sorted.forEach((item, i) => {
+  sorted.forEach((item) => {
     const addr = shortAddress(item.place_address);
     const when = formatTimeWindow(item.start_minute, item.end_minute, lang);
-    lines.push(`📍 ${when}: ${item.place_name}${addr ? ` (${addr})` : ''}`);
-    const next = sorted[i + 1];
-    const leg = legAfter.get(item.id);
-    if (next && leg && leg.toId === next.id) lines.push(`🛵 ${legLine(leg, lang, t)}`);
+    lines.push(`    📍 ${when}: ${item.place_name}${addr ? ` (${addr})` : ''}`);
   });
 
-  if (members.length > 0) {
-    const { shown, extra } = limitList(members, MAX_NAMES);
-    const names = shown.map((m) => m.nickname).join(', ');
-    lines.push(`👥 ${names}${extra > 0 ? ` (+${extra})` : ''}`);
-  }
-
-  if (feasibility) {
-    const est = feasibility.estimated ? ` ${t('export.text.estimated')}` : '';
-    if (feasibility.shortfall && feasibility.shortfall.minutes > 0) {
-      const { fromId, toId, minutes } = feasibility.shortfall;
-      lines.push(
-        `⚠️ ${t('export.text.short', {
-          from: nameOf.get(fromId) ?? '',
-          to: nameOf.get(toId) ?? '',
-          minutes: Math.round(minutes),
-        })}${est}`,
-      );
-    } else if (feasibility.spareMinutes != null && feasibility.spareMinutes >= 0) {
-      lines.push(`💡 ${t('export.text.ok', { minutes: Math.round(feasibility.spareMinutes) })}${est}`);
-    }
-  }
-
-  lines.push(`👉 ${url}`);
   return lines.join('\n');
 }

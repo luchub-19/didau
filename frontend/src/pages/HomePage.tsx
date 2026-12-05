@@ -10,12 +10,14 @@ import { useAuthStore } from '../store/useAuthStore';
 import { LandingPage } from '../landing/LandingPage';
 import { HOME_MODAL_INITIAL, homeModalReducer } from '../landing/shell/ctaState';
 
+const PUBLIC_SIGN_IN_ENABLED = false;
+
 export interface HomePageProps {
   onNavigateToRoom: (roomId: string, code: string | null) => void;
 }
 
 /**
- * Trang chủ (gđ11): landing "Sài Gòn về đêm". Tạo phòng / Nhập mã / Vào lại phòng / Đăng nhập mở đúng modal thật của app.
+ * Trang chủ (gđ11): landing "Sài Gòn về đêm". Tạo phòng / Nhập mã / Vào lại phòng mở đúng modal của app.
  */
 export const HomePage: React.FC<HomePageProps> = ({ onNavigateToRoom }) => {
   const { t } = useTranslation();
@@ -63,7 +65,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToRoom }) => {
       <LandingPage
         onCreate={() => dispatch({ type: 'create' })}
         onJoin={() => dispatch({ type: 'join' })}
-        onSignIn={() => dispatch({ type: 'auth' })}
+        onSignIn={PUBLIC_SIGN_IN_ENABLED ? () => dispatch({ type: 'auth' }) : undefined}
         currentUser={currentUser}
         onSignOut={handleSignOut}
         resumeCode={savedRoomCode}
@@ -72,10 +74,12 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToRoom }) => {
         onSelectRoom={handleSelectRecentRoom}
       />
 
-      <AuthModal
-        isOpen={modals.modal === 'auth'}
-        onClose={() => dispatch({ type: 'close' })}
-      />
+      {PUBLIC_SIGN_IN_ENABLED && (
+        <AuthModal
+          isOpen={modals.modal === 'auth'}
+          onClose={() => dispatch({ type: 'close' })}
+        />
+      )}
 
       <CreateRoomModal
         isOpen={modals.modal === 'create'}

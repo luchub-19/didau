@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import type { OmpMemberTrip, OmpRecommendResponse, Place, SelfMember } from '../../types';
 import { useActivityStore } from '../../store/useActivityStore';
 import { useAlgoStore } from '../../store/useAlgoStore';
@@ -141,7 +141,15 @@ export const MultiStageOmpCard: React.FC<MultiStageOmpCardProps> = ({
           </summary>
           <div className="space-y-2 pb-1 pt-1 text-caption text-ink-2" data-testid="omp-why-panel">
             <p>{t('workspace.omp.whySummary')}</p>
-            {farthest && <p>{t('workspace.omp.whyFarthest', { name: farthest.nickname, minutes: farthest.minutes })}</p>}
+            {farthest && (
+              <p>
+                <Trans
+                  i18nKey="workspace.omp.whyFarthest"
+                  values={{ name: farthest.nickname, minutes: farthest.minutes }}
+                  components={{ person: <strong className="font-bold text-ink" /> }}
+                />
+              </p>
+            )}
           </div>
         </details>
         {isHost && (

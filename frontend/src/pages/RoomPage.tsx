@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRoom } from '../hooks/useRoom';
 import { describeApiError, errorMessageKey } from '../i18n/serverText';
@@ -139,6 +139,10 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, inviteCode, onGoHome
   }, [activeChatVenueId, places, handleVenueRemoved]);
 
   const [isAddPlaceOpen, setIsAddPlaceOpen] = useState(false);
+  const [isOriginOpen, setIsOriginOpen] = useState(false);
+  const openOriginSettings = useCallback(() => setIsOriginOpen(true), []);
+  const closeOriginSettings = useCallback(() => setIsOriginOpen(false), []);
+  const needsOrigin = currentMember != null && !hasMyOrigin(currentMember);
   const [addPlaceTargetActivityId, setAddPlaceTargetActivityId] = useState<string | null>(null);
   const [isAddScheduleOpen, setIsAddScheduleOpen] = useState(false);
   const [rightTab, setRightTab] = useState<DesktopRightTab>('map');
@@ -525,16 +529,16 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, inviteCode, onGoHome
           placesCount={places.length}
           scheduleCount={schedule.length}
           defaultOpen={openedFromGroupLink}
-          onRevealMap={handleRevealMap}
+          onEditOrigin={openOriginSettings}
         />
       }
     >
       <OriginSetting
         room={room}
-        isOpen={currentMember != null && !hasMyOrigin(currentMember)}
-        onClose={() => {}}
+        isOpen={needsOrigin || isOriginOpen}
+        onClose={closeOriginSettings}
         onRevealMap={handleRevealMap}
-        required
+        required={needsOrigin}
       />
       {/* Bo cuc linh hoat 2 cot <-> 3 cot khi mo Focus Discussion (T2.1) */}
       <ActivityRoomLayout
@@ -592,6 +596,7 @@ export const RoomPage: React.FC<RoomPageProps> = ({ roomId, inviteCode, onGoHome
             isHost={canEdit}
             isVotingDisabled={false}
             onOriginChange={handleOriginChange}
+            onEditOrigin={openOriginSettings}
             showSearch
           />
         }

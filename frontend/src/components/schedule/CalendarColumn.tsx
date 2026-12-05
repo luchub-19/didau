@@ -48,7 +48,8 @@ import { useWorkspaceLayout } from '../shell/workspace';
 import { useLanguage, type Language } from '../../i18n/useLanguage';
 import { formatTime, formatTimeWindow } from '../../i18n/format';
 import { describeConflict } from '../../i18n/serverText';
-import { buildInviteUrl, shareRoom } from '../room/shareRoom';
+import { buildInviteUrl } from '../room/shareRoom';
+import { RoomShareDialog } from '../room/RoomShareDialog';
 import { buildScheduleIcs, downloadIcs, icsFileName } from '../../stage/reveal/actions';
 import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/Skeleton';
@@ -56,6 +57,11 @@ import { toast } from '../ui/toastStore';
 import { CalendarBlank, Clock, ImageSquare, Plus, ShareNetwork, Sparkle, WarningCircle } from '../ui/Icon';
 import { AutoPlanButton } from './AutoPlanButton';
 import { AutoPlanPreview } from './AutoPlanPreview';
+import {
+  consumeReopenExport,
+  hasSubmittedProductFeedback,
+  saveFeedbackContext,
+} from '../feedback/feedbackStorage';
 import { CalendarEvent } from './CalendarEvent';
 import { TravelStrip, type TravelNote } from './TravelStrip';
 
@@ -179,6 +185,16 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   // `undefined` = chưa mở lần nào (chưa tải chunk); sau đó giữ mount để Sheet chạy hoạt ảnh đóng
   const [exportOpen, setExportOpen] = useState<boolean | undefined>(undefined);
+  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const feedbackTriggeredRef = useRef(false);
+
+  // Khi quay về từ trang đánh giá → tự mở lại modal Export plan cho người dùng xem tiếp
+  useEffect(() => {
+    if (consumeReopenExport(roomId)) {
+      feedbackTriggeredRef.current = true;
+      setExportOpen(true);
+    }
+  }, [roomId]);
   const [openCluster, setOpenCluster] = useState<number | null>(null);
   // Popup ô: `undefined` = chưa mở lần nào (chưa tải chunk); `null` = đóng nhưng lớp còn sống (thanh Hoàn tác)
   const [popup, setPopup] = useState<{ id: string; rect: DOMRect | null } | null | undefined>(undefined);
@@ -424,6 +440,43 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
     [travel.legs, travel.bufferTotal],
   );
 
+  // Chuyển sang trang đánh giá (/feedback) sau ~5s kể từ khi bấm "Export plan" (một lần / nếu chưa gửi)
+  useEffect(() => {
+    if (
+      !exportOpen ||
+      hasBlockingConflict ||
+      feedbackTriggeredRef.current ||
+      hasSubmittedProductFeedback()
+    ) {
+      return;
+    }
+    if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    feedbackTimerRef.current = setTimeout(() => {
+      feedbackTimerRef.current = null;
+      if (hasSubmittedProductFeedback() || typeof window === 'undefined') return;
+      feedbackTriggeredRef.current = true;
+      const totalTravelMin = Math.round(
+        exportPlan.legs.reduce((sum, l) => sum + (l.minutes || 0), 0),
+      );
+      saveFeedbackContext({
+        roomId,
+        roomCode: room?.code,
+        roomTitle: room?.title,
+        returnPath: window.location.pathname + window.location.search + window.location.hash,
+        stopsCount: items.length,
+        totalTravelMin,
+      });
+      window.history.pushState(null, '', '/feedback');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }, 5000);
+  }, [exportOpen, hasBlockingConflict, roomId, room?.code, room?.title, items.length, exportPlan.legs]);
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    };
+  }, []);
+
   // Bàn phím đổi thứ tự DOM (sắp theo giờ) → trình duyệt có thể rơi focus khi ô bị dời chỗ: trả về đúng ô
   useClientLayoutEffect(() => {
     const id = refocusId.current;
@@ -537,9 +590,6 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
     }
   };
 
-  const handleSend = () => {
-    if (room) void shareRoom({ roomId: room.id, code: room.code, title: room.title, t });
-  };
   const handleAddToCalendar = () => {
     if (!room) return;
     const ics = buildScheduleIcs({ room, items, places, url: buildInviteUrl(room.id, room.code) });
@@ -1034,15 +1084,20 @@ export const CalendarColumn: React.FC<CalendarColumnProps> = ({
             )}
             <div className={`grid gap-2 ${room ? 'grid-cols-3' : 'grid-cols-1'}`}>
               {room && (
-                <Button
-                  variant="secondary"
-                  onClick={handleSend}
-                  data-testid="send-plan-btn"
-                  className="px-2"
-                  leftIcon={<ShareNetwork size={16} />}
-                >
-                  {t('plan.sendLink')}
-                </Button>
+                <RoomShareDialog roomId={room.id} code={room.code} title={room.title}>
+                  {(open) => (
+                    <Button
+                      variant="secondary"
+                      onClick={open}
+                      aria-haspopup="dialog"
+                      data-testid="send-plan-btn"
+                      className="px-2"
+                      leftIcon={<ShareNetwork size={16} aria-hidden="true" />}
+                    >
+                      {t('plan.sendLink')}
+                    </Button>
+                  )}
+                </RoomShareDialog>
               )}
               {room && (
                 <Button

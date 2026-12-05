@@ -15,6 +15,7 @@ import {
   Sheet,
   ShieldCheck,
   SignOut,
+  Star,
   TextField,
   ThemeSwitcher,
   Trash,
@@ -24,17 +25,21 @@ import {
 import {
   adminApi,
   type AdminCleanupResponse,
+  type AdminFeedbackItem,
+  type AdminFeedbackSummaryResponse,
   type AdminOverviewResponse,
   type AdminRoomDetailResponse,
   type AdminRoomItem,
 } from '../services/api/adminApi';
+import { AdminFeedbackTab } from '../components/feedback/AdminFeedbackTab';
+import { useLanguage } from '../i18n/useLanguage';
 import { authStorage, type AuthUser } from '../services/storage/authStorage';
 
 export interface AdminPageProps {
   onGoHome: () => void;
 }
 
-type AdminTab = 'overview' | 'rooms' | 'users';
+type AdminTab = 'overview' | 'rooms' | 'users' | 'feedback';
 type ChartMetric = 'page_views' | 'api_requests' | 'rooms_created';
 
 function formatShortDate(iso: string | null | undefined): string {
@@ -58,6 +63,7 @@ function formatDayLabel(dayStr: string): string {
 
 export const AdminPage: React.FC<AdminPageProps> = ({ onGoHome }) => {
   const { t } = useTranslation();
+  const { lang } = useLanguage();
 
   const [token, setToken] = useState<string | null>(() => authStorage.getAdminToken());
   const [adminUser, setAdminUser] = useState<string>(
@@ -110,6 +116,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onGoHome }) => {
   const [userEditError, setUserEditError] = useState<string | null>(null);
   const [userToDelete, setUserToDelete] = useState<AuthUser | null>(null);
   const [deletingUser, setDeletingUser] = useState(false);
+
+  // Product feedback summary state
+  const [feedbackSummary, setFeedbackSummary] = useState<AdminFeedbackSummaryResponse | null>(null);
+  const [feedbackLoading, setFeedbackLoading] = useState(false);
 
   const handleAuthFailure = useCallback((err: unknown): boolean => {
     const code = (err as { code?: string; status?: number } | null)?.code;
@@ -167,10 +177,38 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onGoHome }) => {
     }
   }, [userQuery, userStatusFilter, handleAuthFailure]);
 
+  const fetchFeedback = useCallback(async () => {
+    setFeedbackLoading(true);
+    try {
+      const res = await adminApi.listFeedback(200);
+      setFeedbackSummary(res);
+    } catch (err) {
+      handleAuthFailure(err);
+    } finally {
+      setFeedbackLoading(false);
+    }
+  }, [handleAuthFailure]);
+
+  const handleDeleteFeedback = useCallback(
+    async (item: AdminFeedbackItem) => {
+      try {
+        await adminApi.deleteFeedback(item.id);
+        toast.success(lang === 'vi' ? 'Đã xoá phản hồi' : 'Feedback deleted');
+        await fetchFeedback();
+      } catch (err) {
+        if (!handleAuthFailure(err)) {
+          toast.error(lang === 'vi' ? 'Không thể xoá phản hồi' : 'Failed to delete feedback');
+        }
+      }
+    },
+    [fetchFeedback, handleAuthFailure, lang],
+  );
+
   useEffect(() => {
     if (!token) return;
     fetchOverview();
-  }, [token, fetchOverview]);
+    fetchFeedback();
+  }, [token, fetchOverview, fetchFeedback]);
 
   useEffect(() => {
     if (!token || tab !== 'rooms') return;
@@ -181,6 +219,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onGoHome }) => {
     if (!token || tab !== 'users') return;
     fetchUsers();
   }, [token, tab, fetchUsers]);
+
+  useEffect(() => {
+    if (!token || tab !== 'feedback') return;
+    fetchFeedback();
+  }, [token, tab, fetchFeedback]);
 
   const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -210,6 +253,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onGoHome }) => {
     fetchOverview();
     if (tab === 'rooms') fetchRooms();
     if (tab === 'users') fetchUsers();
+    if (tab === 'feedback') fetchFeedback();
   };
 
   const handleInspectRoom = async (roomId: string) => {
@@ -498,6 +542,23 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onGoHome }) => {
             {overview && (
               <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs text-ink-2">
                 {overview.totals.users}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('feedback')}
+            className={`inline-flex min-h-[40px] items-center gap-2 rounded-field px-4 text-label font-semibold transition-colors ${
+              tab === 'feedback'
+                ? 'bg-accent text-ink'
+                : 'bg-surface text-ink-2 border border-line hover:text-ink'
+            }`}
+          >
+            <Star size={16} weight="fill" aria-hidden="true" />
+            {lang === 'vi' ? 'Đánh giá' : 'Feedback'}
+            {feedbackSummary && (
+              <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs text-ink-2">
+                {feedbackSummary.total}
               </span>
             )}
           </button>
@@ -1051,6 +1112,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onGoHome }) => {
               </table>
             </div>
           </div>
+        )}
+
+        {/* ── TAB 4: PRODUCT FEEDBACK SUMMARY ─────────────────────────────── */}
+        {tab === 'feedback' && (
+          <AdminFeedbackTab
+            summary={feedbackSummary}
+            loading={feedbackLoading}
+            onRefresh={() => void fetchFeedback()}
+            onDelete={(item) => void handleDeleteFeedback(item)}
+          />
         )}
       </main>
 

@@ -1,7 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Copy, ShareNetwork, IconButton, ThemeSwitcher } from '../ui';
-import { copyText, shareRoom } from '../room/shareRoom';
+import { RoomShareDialog } from '../room/RoomShareDialog';
+import { copyText } from '../room/shareRoom';
 import { useRoomPhase, type UseRoomPhaseResult } from '../../room/useRoomPhase';
 import { PhaseStepper } from './PhaseStepper';
 import { TimeWindowChip } from './TimeWindowChip';
@@ -47,8 +48,6 @@ export const RoomTopBar: React.FC<RoomTopBarProps> = ({
 
   const handleCopyCode = () =>
     copyText(code, t('room.codeCopied'), t('invite.copyFailed'));
-
-  const handleShare = () => shareRoom({ roomId, code, title, t });
 
   return (
     <header className="bg-surface border-b border-line shrink-0 relative z-tabbar">
@@ -99,11 +98,16 @@ export const RoomTopBar: React.FC<RoomTopBarProps> = ({
           <ThemeSwitcher tone="app" />
           {historyButton}
 
-          <IconButton
-            icon={<ShareNetwork size={20} />}
-            aria-label={t('room.share')}
-            onClick={handleShare}
-          />
+          <RoomShareDialog roomId={roomId} code={code} title={title}>
+            {(open) => (
+              <IconButton
+                icon={<ShareNetwork size={20} />}
+                aria-label={t('room.share')}
+                aria-haspopup="dialog"
+                onClick={open}
+              />
+            )}
+          </RoomShareDialog>
 
           {identity}
         </div>
